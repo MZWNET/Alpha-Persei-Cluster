@@ -17,6 +17,7 @@
 5. **Test Suite Cleanup**: Renamed the `verify_*.py` scripts to `test_*.py` so CI runs them, moved shared fixtures into `server/tests/support/`, and removed source-text, duplicate, and implementation-detail tests; `unittest discover` now runs 1201 tests.
 6. **Server Fixes**: Minigame operations are registered at startup instead of on the first login payload; PT Scroll no longer claims Citong voyage (type 84) stages; save generation config hashes ignore CRLF line endings; daily, weekly and monthly 05:00 resets, sign-in dates and other game calendar logic now always use UTC+8 instead of the host time zone.
 7. **Dependency Updates**: Updated cryptography to 50.0.2 and Werkzeug to 3.1.9; CI now uses `actions/checkout@v7`, `actions/setup-node@v7`, `actions/setup-dotnet@v6`, `pnpm/action-setup@v6`, and `astral-sh/setup-uv@v10.4.0`.
+8. **Build 334 Manifests**: Bundled the official Build 334 (v5.3.6) manifests for PC, Android and iOS as the automatic default, so 334 clients no longer receive the 321 profile and re-download resources after switching between official and private servers ([#25](https://github.com/Mint-ARK/Alpha-Persei-Cluster/issues/25)).
 
 ---
 

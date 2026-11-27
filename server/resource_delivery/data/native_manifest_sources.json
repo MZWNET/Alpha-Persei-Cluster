@@ -150,6 +150,57 @@
       "provenance": "official-download",
       "registered_at": 1794569564295,
       "manual_only": true
+    },
+    {
+      "id": "native-pc-419d365058ec",
+      "platform": "pc",
+      "channel_id": "9",
+      "app_version": "307",
+      "resource_version": "334",
+      "version_name": "v5.3.6",
+      "assethash": "assethash_307_334_9511a7ad55656197cbd72ac532c867ea.bytes",
+      "sha256": "fcc63a741184f93f7aa4c23d91ecfcd24ad41fdbdc4c88bc4bc12513ac03e039",
+      "voice_files": {
+        "voice_package_list_307_334.bytes": "2832b467d3d2f6df5ec5cb4549a429f9c61c978634185e6aab329bebb51b0214",
+        "voice_hash_zh_30700334.bytes": "da17058bcf22e2f68059cf0a06ccc3f3ca3d504c091f814f40817eeecb667112",
+        "voice_hash_ja_30700334.bytes": "073a2979145a23c76de46f80218c0f077a1e79e24f15b92460d5e143365c2575"
+      },
+      "provenance": "official-download",
+      "registered_at": 1795807608718
+    },
+    {
+      "id": "native-android-f972966b9f82",
+      "platform": "android",
+      "channel_id": "7",
+      "app_version": "307",
+      "resource_version": "334",
+      "version_name": "v5.3.6",
+      "assethash": "assethash_307_334_0caabb3da445f29a6ca6446b1c6f0083.bytes",
+      "sha256": "d12ac31fe3101f2ecc7e44db59e5790571a5bc8e158b6d5103e2942723d30e85",
+      "voice_files": {
+        "voice_package_list_307_334.bytes": "3e0ca4e29f92a0a4c699dd7541c37de0d1760313839fc4fd36200a0461413926",
+        "voice_hash_zh_30700334.bytes": "da17058bcf22e2f68059cf0a06ccc3f3ca3d504c091f814f40817eeecb667112",
+        "voice_hash_ja_30700334.bytes": "fc5814b386e9f9e4d7b475de74d7816ffe2931bd5e39d62a06ce7c32a2c9d767"
+      },
+      "provenance": "official-download",
+      "registered_at": 1795807611925
+    },
+    {
+      "id": "native-ios-329c4da93bb1",
+      "platform": "ios",
+      "channel_id": "7",
+      "app_version": "307",
+      "resource_version": "334",
+      "version_name": "v5.3.6",
+      "assethash": "assethash_307_334_8d8bb11b7248b17a32dbb406f2bc6782.bytes",
+      "sha256": "65f4a0bf03923de5bd9f2bad2682f23543dfce912aff801571c52a4b2e5ce623",
+      "voice_files": {
+        "voice_package_list_307_334.bytes": "3e0ca4e29f92a0a4c699dd7541c37de0d1760313839fc4fd36200a0461413926",
+        "voice_hash_zh_30700334.bytes": "da17058bcf22e2f68059cf0a06ccc3f3ca3d504c091f814f40817eeecb667112",
+        "voice_hash_ja_30700334.bytes": "fc5814b386e9f9e4d7b475de74d7816ffe2931bd5e39d62a06ce7c32a2c9d767"
+      },
+      "provenance": "official-download",
+      "registered_at": 1795807615139
     }
   ],
   "excluded_candidates": [

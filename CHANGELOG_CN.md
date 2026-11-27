@@ -17,6 +17,7 @@
 5. **测试精简**：`verify_*.py` 专项脚本改名为 `test_*.py` 并纳入 CI，共享夹具移至 `server/tests/support/`，删除源码文本、重复及实现细节测试；`unittest discover` 现运行 1201 项测试。
 6. **服务端修复**：小游戏操作改为启动时注册，不再依赖首次登录数据生成；PT 卷轴不再占用刺桐航行（类型 84）关卡；存档生成配置的哈希校验忽略 CRLF 换行差异；每日、每周、每月 05:00 刷新、签到日期等游戏日历逻辑统一固定为 UTC+8，不再跟随主机时区。
 7. **依赖更新**：cryptography 升级至 50.0.2，Werkzeug 升级至 3.1.9；CI 改用 `actions/checkout@v7`、`actions/setup-node@v7`、`actions/setup-dotnet@v6`、`pnpm/action-setup@v6` 与 `astral-sh/setup-uv@v10.4.0`。
+8. **Build 334 清单**：内置 PC、Android 与 iOS 三端官方 Build 334（v5.3.6）清单并设为自动默认方案，334 客户端不再被下发 321 方案，官服与私服来回切换后也不会反复下载资源（[#25](https://github.com/Mint-ARK/Alpha-Persei-Cluster/issues/25)）。
 
 ---
 
