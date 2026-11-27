@@ -3,7 +3,6 @@
 import hashlib
 import io
 import ssl
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,8 +10,6 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock, patch
 
-SERVER = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SERVER.parent))
 from werkzeug.serving import WSGIRequestHandler
 
 import server.resource_delivery.cdn.proxy as cdn
@@ -152,9 +149,9 @@ class DisconnectTests(unittest.TestCase):
         )
 
     def test_relay_origin_and_passive_priority_released_on_drain_failure(self):
-        directory = SERVER.parent / "archive/http_disconnect_20261030/fixtures"
-        directory.mkdir(parents=True, exist_ok=True)
-        gate = transfer.PriorityGate(Path(tempfile.mkdtemp(dir=directory)))
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        gate = transfer.PriorityGate(Path(directory.name))
         payload = b"fixture stream" * 100
         raw = io.BytesIO(payload)
         origin = SimpleNamespace(

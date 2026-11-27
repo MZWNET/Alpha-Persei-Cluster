@@ -30,7 +30,8 @@ STAGE_KEYS = frozenset(
 
 
 def reserved(stage_type, dest):
-    return stage_type == STAGE_TYPE or dest in STAGE_KEYS
+    # Citong voyages (type 84) reuse the native 400xxx dests of activity 322431
+    return stage_type == STAGE_TYPE or (stage_type != 84 and dest in STAGE_KEYS)
 
 
 def _open(row, now):

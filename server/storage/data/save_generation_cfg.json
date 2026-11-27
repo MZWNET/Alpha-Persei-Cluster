@@ -7,9 +7,9 @@
     "v5_server/docs/main_first_clear_totals_20261023.json": "40deeddb8548d14967b8c9e7bbb49959bb064ce7e22965812de2755a860f893f",
     "v5_server/docs/support_mail_catalog_20261023.json": "e68f4453843f9ac0dd424aabf717579bbf63cb56c1f89ece563028007861a223",
     "v5_server/docs/support_cosmetic_catalog_20261025.json": "943c3cca700a9a7595b1ce1c2b9a687fcb6bb059959d48c9182e3f1ade1614f9",
-    "v5_server/stage_meta.json": "a6818c510fcf186f025193835bcdd22f72d57aa2539f67c24f740f0bff41ff06",
-    "v5_server/daily_stage_drop_cfg.json": "4f54f4f30b444f2e370822a02aac1117962733764fe73571536586a6519cd0db",
-    "v5_server/drop_cfg.json": "924916e15d935ac18f89e6c8fff3778768cdd147710a0b593af1a4444e945d09"
+    "v5_server/stage_meta.json": "051b455668a04640fc9e3e2ff25025a44c32e65509b68e0b16b5b34c16b4dd4f",
+    "v5_server/daily_stage_drop_cfg.json": "322aadc5830f2ce4734e1287b3d5435a3dfb17696ce65722890bb110a128118f",
+    "v5_server/drop_cfg.json": "9cfdef9a4bc1b9451ecdaf10beb51174d2e663380e55d4c6be359adc21e346f9"
   },
   "guides": [
     {

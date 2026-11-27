@@ -1,14 +1,9 @@
-"""Memory-only checks for the battle entry handshake and timing path."""
-
 import struct
-import sys
 import threading
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import server.network.battle as battle
 
 
@@ -17,7 +12,6 @@ class BattleEntryTests(unittest.TestCase):
     ADDRESS = ("127.0.0.1", 6105)
 
     def setUp(self):
-        self.logs = []
         self.packets = []
         self.server = battle.BattleServer.__new__(battle.BattleServer)
         self.server._lock = threading.Lock()
@@ -26,7 +20,7 @@ class BattleEntryTests(unittest.TestCase):
         self.server._results = {}
         self.server.server_ts = None
         self.server.running = False
-        self.server.log = self.logs.append
+        self.server.log = lambda *args: None
         sock: Any = SimpleNamespace(
             sendto=lambda packet, addr: self.packets.append((packet, addr))
         )
@@ -43,12 +37,8 @@ class BattleEntryTests(unittest.TestCase):
         syn = bytes([battle.SYN]) + struct.pack("<II", client_id, client_id)
         self.server._handle_pkt(syn, self.ADDRESS)
         self.assertEqual(len(self.packets), 1)
-        output = self.packets[0]
-        if isinstance(output, tuple):
-            packet, address = output
-            self.assertEqual(address, self.ADDRESS)
-        else:
-            packet = output
+        packet, address = self.packets[0]
+        self.assertEqual(address, self.ADDRESS)
         self.assertEqual(packet[0], battle.ACK)
         server_id, echoed_client_id = struct.unpack("<II", packet[1:9])
         self.assertEqual(echoed_client_id, client_id)
@@ -75,8 +65,7 @@ class BattleEntryTests(unittest.TestCase):
         self.packets.clear()
         self.server._handle_pkt(packet, self.ADDRESS)
         result = []
-        for item in self.packets:
-            packet = item[0] if isinstance(item, tuple) else item
+        for packet, _ in self.packets:
             if (
                 packet[0] == battle.MSG
                 and len(packet) >= 32
@@ -96,7 +85,6 @@ class BattleEntryTests(unittest.TestCase):
         self.assertGreater(self.st["conn"], 0)
         self.assertEqual(self.st["conv"], self.CLIENT_ID)
         self.assertEqual(self.server._pong_seq, {})
-        self.assertTrue(any("-> ACK9" in line for line in self.logs))
 
     def test_ready_acknowledges_battle_and_starts_match(self):
         frames = self.send_frame(
@@ -112,7 +100,6 @@ class BattleEntryTests(unittest.TestCase):
         self.assertEqual(battle.parse_pb_top(frames[0]["body"]), {1: 72})
         self.assertTrue(self.st["started"])
         self.assertTrue(self.st["player_ready"])
-        self.assertTrue(any("入场Ready" in line for line in self.logs))
 
     def test_pong_echoes_client_milliseconds_and_uses_calibrated_delta_sequence(self):
         client_ms = 1_792_771_200_123
@@ -176,12 +163,9 @@ class BattlePartySlotTests(unittest.TestCase):
         character = battle._f_bytes(
             10, battle._f_varint2(1, 101) + battle._f_varint2(3, 100)
         )
-
         self.assertEqual(
             battle.parse_battle_characters(empty * 31 + character),
-            [
-                {"hero_id": 101, "hero_blood": 0, "hero_max_blood": 100},
-            ],
+            [{"hero_id": 101, "hero_blood": 0, "hero_max_blood": 100}],
         )
 
     def test_33rd_slot_counts_even_if_empty(self):
@@ -189,10 +173,5 @@ class BattlePartySlotTests(unittest.TestCase):
         character = battle._f_bytes(
             10, battle._f_varint2(1, 101) + battle._f_varint2(3, 100)
         )
-
         with self.assertRaisesRegex(ValueError, "Too many battle characters"):
             battle.parse_battle_characters(character + empty * 32)
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)

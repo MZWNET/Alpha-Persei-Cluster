@@ -33,60 +33,8 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM"]
 "server/tools/run_gm_server.py" = ["E402"]
 "server/tools/diagnostics/benchmark_cdn_foundation.py" = ["E402"]
 "server/tools/diagnostics/benchmark_cdn_validation.py" = ["E402"]
-"server/tests/*.py" = ["E402"]
 
 [tool.ty.environment]
 python-version = "3.10"
 root = ["."]
-
-[[tool.ty.overrides]]
-include = ["server/tests/test_cdn_relay.py"]
-rules = { missing-argument = "ignore", missing-union-attribute = "ignore", not-callable = "ignore", not-iterable = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["server/tests/test_commit_recovery.py"]
-rules = { invalid-argument-type = "ignore", invalid-assignment = "ignore", missing-argument = "ignore", missing-attribute = "ignore", not-callable = "ignore", too-many-positional-arguments = "ignore", unknown-argument = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["server/tests/test_linux_setup.py"]
-rules = { missing-attribute = "ignore", not-callable = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["server/tests/test_public_network_addresses.py"]
-rules = { not-callable = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["server/tests/verify_client_version.py"]
-rules = { invalid-assignment = "ignore", missing-argument = "ignore", missing-union-attribute = "ignore", not-callable = "ignore" }
-
-[[tool.ty.overrides]]
-include = [
-  "server/tests/verify_item_choice_count.py",
-  "server/tests/verify_item_use_atomic_random.py",
-  "server/tests/verify_item_use_plan_guard.py",
-  "server/tests/verify_overflow_ownership.py",
-]
-rules = { invalid-assignment = "ignore" }
-
-[[tool.ty.overrides]]
-include = [
-  "server/tests/verify_rogueteam_effects.py",
-  "server/tests/verify_rogueteam_hidden_guards.py",
-  "server/tests/verify_rogueteam_hidden_wire.py",
-  "server/tests/verify_rogueteam_tactics.py",
-  "server/tests/verify_trust_mood_sync.py",
-]
-rules = { invalid-argument-type = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["server/tests/verify_sign_calendar_month.py"]
-rules = { not-callable = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["server/tests/verify_slot_gateway_actions.py"]
-rules = { missing-attribute = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["server/tests/verify_slot_refresh.py"]
-rules = { invalid-argument-type = "ignore", missing-attribute = "ignore" }
 

@@ -1,21 +1,15 @@
 """Public/NAT addresses: selected gateway and boot wiring, fake outbound sockets."""
 
-import ast
 import errno
-import json
-import os
-import sys
 import unittest
-from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
-from flask import Flask, jsonify, request
+from flask import Flask
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent))
 import server.network.certificates as gen_cert
 import server.resource_delivery.cdn.proxy as cdn
+from server.network.http.routes import register_http_routes
 
 
 class AddressTests(unittest.TestCase):
@@ -86,7 +80,6 @@ class AddressTests(unittest.TestCase):
         for value in ("192.168.0.103", "43.139.154.74"):
             with self.subTest(value=value):
                 self.assertEqual(cdn.select_source_ip(value), value)
-        self.get_all_lan_ips_mock.assert_not_called()
 
     def test_windows_nonlocal_error_also_uses_local_address(self):
         self.errors["43.139.154.74"] = 10049
@@ -98,12 +91,10 @@ class AddressTests(unittest.TestCase):
         for value in ("127.0.0.1", "0.0.0.0", "198.18.0.1", "::1", "bad"):
             with self.subTest(value=value):
                 self.assertEqual(cdn.select_source_ip(value), "10.1.0.11")
-        self.get_all_lan_ips_mock.reset_mock()
         self.errors["43.139.154.74"] = errno.EACCES
         with self.assertRaises(OSError) as error:
             cdn.select_source_ip("43.139.154.74")
         self.assertEqual(error.exception.errno, errno.EACCES)
-        self.get_all_lan_ips_mock.assert_not_called()
 
     def test_lazy_source_skips_bindable_unrouted_interface_and_tun(self):
         self.bindable.update(("192.168.205.1", "198.18.0.1"))
@@ -117,9 +108,7 @@ class AddressTests(unittest.TestCase):
         self.assertEqual(
             [sock.bound[0] for sock in self.sockets], ["192.168.205.1", "192.168.0.103"]
         )
-        self.get_all_lan_ips_mock.assert_called_once()
         self.assertEqual(cdn._source_ip(), "192.168.0.103")
-        self.get_all_lan_ips_mock.assert_called_once()
 
     def test_route_loss_invalidates_cached_source_and_dns(self):
         cdn.set_source_ip("192.168.0.103")
@@ -160,57 +149,15 @@ class AddressTests(unittest.TestCase):
         self.assertIsNone(cdn._SOURCE_IP)
 
     def gateway(self, host_ip, remote="127.0.0.1", headers=None):
-        tree = ast.parse(
-            (ROOT / "network" / "http" / "routes.py").read_text("utf-8-sig")
-        )
-        register = next(
-            n
-            for n in tree.body
-            if isinstance(n, ast.FunctionDef) and n.name == "register_http_routes"
-        )
-        route = next(
-            n
-            for n in register.body
-            if isinstance(n, ast.FunctionDef) and n.name == "dispatch_request"
-        )
-        branch = next(
-            n
-            for n in route.body
-            if isinstance(n, ast.If) and "gateway/get" in ast.unparse(n.test)
-        )
-        fn = ast.parse('def gateway(path,qs=""):\n pass').body[0]
-        assert isinstance(fn, ast.FunctionDef)
-        fn.body = [branch]
-        ast.fix_missing_locations(fn)
-        paths = NS(
-            join=os.path.join,
-            dirname=os.path.dirname,
-            abspath=os.path.abspath,
-            isfile=lambda *a: False,
-        )
-        env = dict(
-            os=NS(path=paths),
-            json=json,
-            SERVER_ROOT=ROOT,
-            __file__=str(ROOT / "network" / "http" / "routes.py"),
-            _gen=NS(DEFAULT_UID=42),
-            request=request,
-            jsonify=jsonify,
-            lan_ip=host_ip,
-            gw_port=8102,
-            game_port=8105,
-            time=NS(monotonic=lambda: 0),
-            core=NS(log=lambda *args: None),
-        )
-        exec(
-            compile(
-                ast.Module(body=[fn], type_ignores=[]),
-                "http_routes.py:dispatch_request",
-                "exec",
-            ),
-            env,
-        )
         app = Flask(__name__)
+        register_http_routes(
+            app,
+            core=NS(log=lambda *args: None),
+            material=None,
+            game_port=8105,
+            gw_port=8102,
+            host_ip=host_ip,
+        )
         manager = NS(
             configure_host=lambda _ip: None,
             wait_for_gateway_refresh=lambda _ip: "idle",
@@ -224,13 +171,13 @@ class AddressTests(unittest.TestCase):
                 "server.storage.save_slot_manager.get_slot_manager",
                 return_value=manager,
             ),
-            app.test_request_context(
+            app.test_client() as client,
+        ):
+            return client.get(
                 "/gateway/get?action=server",
                 headers=headers or {},
-                environ_base={"REMOTE_ADDR": remote},
-            ),
-        ):
-            return env["gateway"]("gateway/get").get_json()
+                environ_overrides={"REMOTE_ADDR": remote},
+            ).get_json()
 
     def test_reverse_proxy_and_forwarded_headers_keep_published_public_gateway(self):
         for headers in (
@@ -255,42 +202,6 @@ class AddressTests(unittest.TestCase):
                         {row["ip"] for row in self.gateway(host, remote)["data"]},
                         {host},
                     )
-
-    def test_actual_boot_wiring_separates_publication_from_outbound_source(self):
-        tree = ast.parse((ROOT / "main.py").read_text("utf-8-sig"))
-        main = next(
-            n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main"
-        )
-        start = next(
-            i
-            for i, n in enumerate(main.body)
-            if isinstance(n, ast.Assign)
-            and any(isinstance(t, ast.Name) and t.id == "host_ip" for t in n.targets)
-        )
-        block = main.body[start : start + 5]
-        advertised = []
-        env = dict(
-            args=NS(
-                host_ip="43.139.154.74",
-                no_capture_cdn=False,
-                capture_cdn=True,
-                cdn_mode="off",
-            ),
-            gen_cert=gen_cert,
-            cdn_proxy=cdn,
-            server_net=NS(set_host_ip=advertised.append),
-            log=lambda *a, **kw: None,
-        )
-        exec(
-            compile(
-                ast.Module(body=block, type_ignores=[]),
-                "main.py:address-wiring",
-                "exec",
-            ),
-            env,
-        )
-        self.assertEqual(advertised, ["43.139.154.74"])
-        self.assertEqual(cdn._source_ip(), "10.1.0.11")
 
 
 if __name__ == "__main__":

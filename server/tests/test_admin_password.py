@@ -4,7 +4,6 @@ import base64
 import json
 import os
 import re
-import sys
 import tempfile
 import threading
 import unittest
@@ -13,14 +12,12 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent))
-os.environ["ACCOUNT_DB_PATH"] = ":memory:"
 from flask import Blueprint, Flask, jsonify
 
 import server.admin.access as access
 import server.admin.session_auth as auth
 
+ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "https://admin.example.test"
 PASSWORD = "test-only-long-password"
 
@@ -31,9 +28,9 @@ class PasswordTests(unittest.TestCase):
         cls.password_hash = auth.hash_password(PASSWORD)
 
     def setUp(self):
-        parent = ROOT.parent / "archive/admin_password_20261105/fixtures"
-        parent.mkdir(parents=True, exist_ok=True)
-        self.folder = Path(tempfile.mkdtemp(prefix="case_", dir=parent))
+        tempdir = tempfile.TemporaryDirectory(prefix="admin_password_")
+        self.addCleanup(tempdir.cleanup)
+        self.folder = Path(tempdir.name)
         self.file = self.folder / "auth.json"
         self.config = dict(schema=1, password_hash=self.password_hash, origin=ORIGIN)
         auth._write_private(self.file, json.dumps(self.config).encode())

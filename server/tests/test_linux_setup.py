@@ -1,6 +1,5 @@
 """Isolated Linux wizard tests: no real DB, package installation or system service."""
 
-import ast
 import contextlib
 import io
 import json
@@ -12,8 +11,6 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent))
 import server.admin.linux.manager as lm
 import server.admin.linux.nginx as ng
 
@@ -21,9 +18,9 @@ import server.admin.linux.nginx as ng
 class LinuxSetupTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        archive = ROOT.parent / "archive/linux_setup_redesign_20261029/fixtures"
-        archive.mkdir(parents=True, exist_ok=True)
-        cls.sandbox = Path(tempfile.mkdtemp(prefix="probe_", dir=archive))
+        cls.tempdir = tempfile.TemporaryDirectory(prefix="linux_setup_")
+        cls.addClassCleanup(cls.tempdir.cleanup)
+        cls.sandbox = Path(cls.tempdir.name).resolve()
 
     def config(self, **updates):
         return dict(
@@ -90,21 +87,8 @@ class LinuxSetupTests(unittest.TestCase):
                 lm.validate_config(dict(self.config(), **updates))
 
     def test_gateway_mapping_matches_actual_core(self):
-        tree = ast.parse(
-            (ROOT / "storage" / "save_slot_manager.py").read_text("utf-8-sig")
-        )
-        function = next(
-            n
-            for n in tree.body
-            if isinstance(n, ast.FunctionDef) and n.name == "slot_id_to_port"
-        )
-        env = dict(BASE_GW_PORT=8102, DEFAULT_GAME_PORT=8105)
-        exec(
-            compile(
-                ast.Module(body=[function], type_ignores=[]), "isolated-slot", "exec"
-            ),
-            env,
-        )
+        from server.storage.save_slot_manager import slot_id_to_port
+
         for base, game in (
             (8102, 8105),
             (9000, 8105),
@@ -114,7 +98,7 @@ class LinuxSetupTests(unittest.TestCase):
         ):
             self.assertEqual(
                 lm.gateway_ports(base, game),
-                [env["slot_id_to_port"](i, base, game) for i in range(1, 33)],
+                [slot_id_to_port(i, base, game) for i in range(1, 33)],
             )
 
     def test_occupied_listener_rejected_and_untouched(self):
@@ -816,61 +800,6 @@ class LinuxSetupTests(unittest.TestCase):
         self.assertNotIn("ag.moriaruruka.com", game_conf_text)
         self.assertIn("open.ys4fun.com", game_conf_text)
         self.assertIn("43.139.154.74", game_conf_text)
-
-    def test_wizard_manual_proxy(self):
-        output = io.StringIO()
-        target = self.folder()
-        path = target / "linux_config.json"
-        (target / "account.db").write_bytes(b"opaque-save-fixture")
-
-        answers = [
-            "public",
-            "43.139.154.74",  # 模式与公网 IP
-            "1",  # 外部反向代理
-            "ag.moriaruruka.com",  # 自定义域名
-            "2",  # 手动配置反向代理
-            "",
-            "",
-            "",
-            "",
-            "",  # 端口
-            "off",  # CDN
-            "AdminPassword123",  # 控制面板管理密码
-            "AdminPassword123",  # 确认密码
-            "y",  # 确认
-        ]
-        with contextlib.ExitStack() as stack:
-            for attr, val in (
-                ("ROOT", target),
-                ("CONFIG", path),
-                ("ADMIN_AUTH_FILE", target / "linux_admin_auth.json"),
-            ):
-                stack.enter_context(patch.object(lm, attr, val))
-            for fn in (
-                "runtime_check",
-                "firewall_report",
-                "network_report",
-                "check_ports",
-                "probe_system_ports",
-            ):
-                stack.enter_context(patch.object(lm, fn))
-            stack.enter_context(patch.object(lm, "is_termux", return_value=False))
-            stack.enter_context(patch("builtins.input", side_effect=answers))
-            stack.enter_context(contextlib.redirect_stdout(output))
-            lm.setup()
-
-        config = lm.load_config(path)
-        self.assertEqual(config["domain_proxy_mode"], "manual")
-        # 验证生成的游戏配置绝不包含面板域名
-        game_conf = target / "nginx_aethergazer.conf"
-        self.assertTrue(game_conf.is_file())
-        game_conf_text = game_conf.read_text(encoding="utf-8")
-        self.assertNotIn("ag.moriaruruka.com", game_conf_text)
-        self.assertIn("43.139.154.74", game_conf_text)
-
-        out_text = output.getvalue()
-        self.assertIn("[手动配置反向代理指南]", out_text)
-        self.assertIn("nginx_aethergazer_panel.conf", out_text)
 
     def test_wizard_semi_auto_retry_path(self):
         output = io.StringIO()

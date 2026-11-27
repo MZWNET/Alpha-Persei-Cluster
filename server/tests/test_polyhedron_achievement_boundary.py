@@ -1,0 +1,76 @@
+"""Legacy Polyhedron must not grant RogueTeam achievements; memory-only."""
+
+import unittest
+
+import server.domains.achievement.service as achievement
+import server.network.protocol.codec as codec
+from server.engine.event_bus import Events, bus
+from server.tests.support.memory import UID, MemoryTests
+
+
+class BoundaryTests(MemoryTests):
+    def setUp(self):
+        super().setUp()
+        self.svc = achievement.AchievementService(self.db)
+        self.svc.init_user_achievements(UID)
+        self.ids = [
+            r["id"]
+            for r in achievement._CFG.values()
+            if r["condition"] in (300005, 300006, 300009, 300012, 300013, 300014)
+        ]
+        self.assertTrue(self.ids)
+        self.assertTrue(
+            all("虚构推演" in achievement._CFG[i]["desc"] for i in self.ids)
+        )
+
+    def rows(self):
+        return [
+            self.db.get("achievement", UID, "AND achievement_id=?", (i,))
+            for i in self.ids
+        ]
+
+    def test_polyhedron_unlocks_do_not_prove_rogue_progress(self):
+        for table, field, values in (
+            ("polyhedron_difficulty", "difficulty_id", [19]),
+            ("polyhedron_beacon", "beacon_id", range(1, 15)),
+            ("polyhedron_artifact", "artifact_id", range(70501, 70531)),
+            ("polyhedron_hero", "hero_id", range(1001, 1031)),
+        ):
+            for value in values:
+                self.db.upsert(table, UID, {field: value}, keys=("uid", field))
+        before = self.rows()
+        wire = codec.decode(self.svc.get_achievement_login_payload(UID), "sc_53001")
+        self.assertEqual(self.rows(), before)
+        self.assertIsInstance(wire, dict)
+
+    def test_completion_or_abandonment_preserves_participation_only(self):
+        before = self.rows()
+        for full in (False, True):
+            bus.emit_required(
+                Events.POLYHEDRON_PASS,
+                self.conn.to_handler_ctx(),
+                UID,
+                is_full_clear=full,
+                difficulty=19,
+                terminals=[1, 2, 3, 6],
+                beacons=list(range(1, 15)),
+                artifacts=list(range(30)),
+                heroes=list(range(30)),
+                beacon_kill=True,
+            )
+        self.assertEqual(self.rows(), before)
+
+    def test_existing_claim_history_is_preserved(self):
+        self.db.execute(
+            "UPDATE achievement SET progress=1,complete_flag=1,achieve_time=123456 "
+            "WHERE uid=? AND achievement_id=63001",
+            (UID,),
+        )
+        before = self.rows()
+        self.svc.get_achievement_login_payload(UID)
+        self.assertEqual(self.rows(), before)
+        self.assertEqual(self.balance(1), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

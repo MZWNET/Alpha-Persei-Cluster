@@ -14,16 +14,15 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-sys.dont_write_bytecode = True
-SERVER = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SERVER.parent))
 from flask import Flask
 
 import server.resource_delivery.cdn.integrity as core
 import server.resource_delivery.cdn.proxy as cdn
 import server.resource_delivery.fetch as fetch_manifests
 import server.resource_delivery.versions as versions
+from server.tests.support.write_guard import guard_writes
 
+SERVER = Path(__file__).resolve().parents[1]
 ROOT = (
     SERVER.parent
     / "archive"
@@ -31,39 +30,6 @@ ROOT = (
     / ("checks_" + uuid.uuid4().hex)
 )
 RESULTS = []
-AUDIT_ACTIVE = False
-
-
-def within_fixture(path):
-    # Windows may surface an equivalent long-path spelling during concurrent
-    # publication. Compare canonical paths in the same namespace.
-    def clean(p):
-        return Path(os.path.normcase(str(Path(p).resolve()).removeprefix("\\\\?\\")))
-
-    return clean(path).is_relative_to(clean(ROOT))
-
-
-def isolate(event, args):
-    if not AUDIT_ACTIVE:
-        return
-    if event == "open":
-        filename, _, flags = args
-        if (
-            isinstance(filename, (str, bytes, os.PathLike))
-            and flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC)
-            and not within_fixture(filename)
-        ):
-            raise PermissionError(
-                "Probe refuses writes outside fixtures: " + str(filename)
-            )
-    if event in ("os.remove", "os.rmdir"):
-        raise PermissionError("Probe forbids physical deletion")
-    if event in ("os.rename", "shutil.copyfile") and any(
-        not within_fixture(p) for p in args[:2]
-    ):
-        raise PermissionError("Probe refuses mutation outside fixtures")
-    if event in ("socket.connect", "socket.bind"):
-        raise PermissionError("Probe forbids network")
 
 
 class Response:
@@ -110,19 +76,12 @@ def manifest():
 class FoundationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        global AUDIT_ACTIVE
         ROOT.mkdir(parents=True)
-        AUDIT_ACTIVE = True
-        sys.addaudithook(isolate)
-
-    @classmethod
-    def tearDownClass(cls):
-        global AUDIT_ACTIVE
-        AUDIT_ACTIVE = False
 
     def setUp(self):
         self.root = ROOT / self._testMethodName
         self.root.mkdir()
+        guard_writes(self, self.root)
         import server.resource_delivery.cdn.transfer_control as transfers
 
         gate_patch = patch.object(
@@ -738,8 +697,6 @@ class FoundationTests(unittest.TestCase):
 
         code = """
 import sys,time,pathlib,io,hashlib
-sys.dont_write_bytecode=True
-sys.path.insert(0,sys.argv[1])
 import server.resource_delivery.cdn.integrity as c
 root=pathlib.Path(sys.argv[2]);body=b'0123456789'
 spec=c.ObjectSpec(hashlib.md5(body).hexdigest()+'.ys',len(body))

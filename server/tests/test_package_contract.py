@@ -4,7 +4,6 @@ import copy
 import json
 import shutil
 import sqlite3
-import sys
 import tempfile
 import unittest
 import uuid
@@ -14,18 +13,14 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
 import server.tools.release.build_all_distributions as full
 import server.tools.release.build_release_package as backend
 import server.tools.release.package_contract as pc
 from server.tools.release.package_lifecycle import recycle_or_raise
 
 
-def fixture_database():
-    backup_dir = Path(__file__).resolve().parents[2] / "db_backup"
-    backup_dir.mkdir(exist_ok=True)
-    path = backup_dir / ("package_fixture_" + uuid.uuid4().hex + ".db")
+def fixture_database(root):
+    path = root / ("package_fixture_" + uuid.uuid4().hex + ".db")
     conn = sqlite3.connect(path)
     try:
         conn.execute(
@@ -62,7 +57,7 @@ class PackageContractTests(unittest.TestCase):
         (self.source / "data/config.json").write_text("{}", encoding="utf-8")
         # Not a SQLite database: a static sentinel detects accidental copying.
         (self.source / "data/account_test.db").write_bytes(b"must-not-ship")
-        (self.source / "account.db").write_bytes(fixture_database())
+        (self.source / "account.db").write_bytes(fixture_database(self.root))
         (self.source / ".env").write_text("DO_NOT_SHIP=fixture", encoding="utf-8")
         (self.source / "scratch_probe.json").write_text("{}", encoding="utf-8")
         (self.root / "scripts").mkdir()
@@ -110,7 +105,7 @@ class PackageContractTests(unittest.TestCase):
         target = self.root / "payload" / prefix
         plan = self.plan()
         pc.stage_runtime_assets(target, plan)
-        (target / "server" / "account.db").write_bytes(fixture_database())
+        (target / "server" / "account.db").write_bytes(fixture_database(self.root))
         with patch.object(pc, "probe_runtime", return_value={"fixture": True}):
             inventory = pc.seal_runtime(target, plan)
         return target, plan, inventory
@@ -180,16 +175,10 @@ class PackageContractTests(unittest.TestCase):
         pc.stage_runtime_assets(target, plan)
         for name in ("server/account.db", "server/预设_开荒.db"):
             (target / name).parent.mkdir(parents=True, exist_ok=True)
-            (target / name).write_bytes(fixture_database())
+            (target / name).write_bytes(fixture_database(self.root))
         with patch.object(pc, "probe_runtime", return_value={"fixture": True}):
             with self.assertRaisesRegex(pc.PackageContractError, "未指定数据库"):
                 pc.seal_runtime(target, plan)
-            backup_dir = pc.PROJECT_ROOT / "db_backup"
-            backup_dir.mkdir(exist_ok=True)
-            shutil.copy2(
-                target / "server" / "预设_开荒.db",
-                backup_dir / ("package_multi_" + uuid.uuid4().hex + ".db"),
-            )
             conn = sqlite3.connect(target / "server" / "预设_开荒.db")
             conn.execute(
                 "INSERT INTO server_global_config VALUES(?,?)",
@@ -204,12 +193,6 @@ class PackageContractTests(unittest.TestCase):
             conn.close()
             with self.assertRaisesRegex(pc.PackageContractError, "凭据"):
                 pc.seal_runtime(target, plan, additional_saves=("预设_开荒.db",))
-            backup_dir = pc.PROJECT_ROOT / "db_backup"
-            backup_dir.mkdir(exist_ok=True)
-            shutil.copy2(
-                target / "server" / "预设_开荒.db",
-                backup_dir / ("package_multi_" + uuid.uuid4().hex + ".db"),
-            )
             conn = sqlite3.connect(target / "server" / "预设_开荒.db")
             conn.execute("DELETE FROM server_global_config")
             conn.commit()
@@ -345,7 +328,7 @@ class PackageContractTests(unittest.TestCase):
         target = self.root / "payload"
         plan = self.plan()
         pc.stage_runtime_assets(target, plan)
-        (target / "server" / "account.db").write_bytes(fixture_database())
+        (target / "server" / "account.db").write_bytes(fixture_database(self.root))
         with (
             patch.object(
                 pc, "probe_runtime", side_effect=pc.PackageContractError("probe failed")

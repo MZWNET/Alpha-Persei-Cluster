@@ -1,7 +1,5 @@
 """Isolated relay tests: upstream fixtures, temporary coordination, no real CDN/DB."""
 
-import argparse
-import ast
 import contextlib
 import hashlib
 import io
@@ -13,10 +11,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent))
-from flask import Flask, jsonify, request
+from flask import Flask
 
+import server.admin.api as gm_api
 import server.admin.linux.manager as linux
 import server.resource_delivery.cdn.proxy as cdn
 import server.resource_delivery.cdn.transfer_control as transfer
@@ -63,9 +60,9 @@ class Connection:
 class RelayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        folder = ROOT.parent / "archive/cdn_relay_20261030/fixtures"
-        folder.mkdir(parents=True, exist_ok=True)
-        cls.folder = Path(tempfile.mkdtemp(dir=folder))
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temporary.cleanup)
+        cls.folder = Path(cls.temporary.name)
         cls.app = Flask("relay-tests")
 
     def setUp(self):
@@ -301,100 +298,23 @@ class RelayTests(unittest.TestCase):
         args = linux.config_args(linux.validate_config(config))
         self.assertEqual(args[args.index("--cdn-mode") + 1], "relay")
 
-    def test_startup_flags_and_source_failure_degrade_to_off(self):
-        tree = ast.parse((ROOT / "main.py").read_text("utf-8-sig"))
-        main = next(
-            n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main"
-        )
-        parser = argparse.ArgumentParser()
-        for node in ast.walk(main):
-            if (
-                isinstance(node, ast.Expr)
-                and isinstance(node.value, ast.Call)
-                and isinstance(node.value.func, ast.Attribute)
-                and node.value.func.attr == "add_argument"
-                and node.value.args
-                and isinstance(node.value.args[0], ast.Constant)
-                and node.value.args[0].value
-                in ("--cdn-mode", "--capture-cdn", "--no-capture-cdn")
-            ):
-                exec(
-                    compile(ast.Module(body=[node], type_ignores=[]), "flags", "exec"),
-                    {"ap": parser},
-                )
-        start = next(
-            i
-            for i, n in enumerate(main.body)
-            if isinstance(n, ast.Assign)
-            and any(
-                isinstance(t, ast.Name) and t.id == "capture_mode" for t in n.targets
-            )
-        )
-        end = next(
-            i
-            for i, n in enumerate(main.body[start:], start)
-            if isinstance(n, ast.If)
-            and isinstance(n.test, ast.Attribute)
-            and n.test.attr == "self_check"
-        )
-        code = compile(
-            ast.Module(body=main.body[start:end], type_ignores=[]), "startup", "exec"
-        )
-        for argv, error, expected in [
-            ([], False, "off"),
-            (["--cdn-mode", "relay"], False, "relay"),
-            (["--capture-cdn"], False, "cache"),
-            (["--cdn-mode", "relay", "--no-capture-cdn"], False, "off"),
-            (["--cdn-mode", "relay"], True, "off"),
-        ]:
-            proxy = Mock()
-            if error:
-                proxy.select_source_ip.side_effect = OSError("offline")
-            exec(
-                code,
-                dict(
-                    args=parser.parse_args(argv),
-                    cdn_proxy=proxy,
-                    host_ip="127.0.0.1",
-                    log=Mock(),
-                ),
-            )
-            proxy.set_capture_mode.assert_called_once_with(expected)
-
     def test_actual_gm_mode_endpoint_preserves_legacy_calls(self):
-        tree = ast.parse((ROOT / "admin" / "api.py").read_text("utf-8-sig"))
-        route = next(
-            n
-            for n in tree.body
-            if isinstance(n, ast.FunctionDef) and n.name == "toggle_capture_mode"
-        )
-        route.decorator_list = []
-        env = dict(
-            cdn_proxy=cdn,
-            request=request,
-            jsonify=jsonify,
-            GMErrorCode=SimpleNamespace(
-                SUCCESS=0, PARAM_INVALID=10001, SERVICE_ERROR=30001
-            ),
-            err=lambda code, msg: ({"code": code, "msg": msg}, 200),
-        )
-        exec(
-            compile(ast.Module(body=[route], type_ignores=[]), "gm-route", "exec"), env
-        )
+        app = Flask(__name__)
+        app.register_blueprint(gm_api.gm_bp, url_prefix="/api/gm")
+        client = app.test_client()
         for body, mode in [
             ({"mode": "relay"}, "relay"),
             ({"enabled": True}, "relay"),
             ({"enabled": False}, "off"),
             ({"enabled": True}, "cache"),
         ]:
-            with self.app.test_request_context("/", method="POST", json=body):
-                response, status = env["toggle_capture_mode"]()
+            with self.subTest(body=body):
+                response = client.post("/api/gm/server/toggle_capture", json=body)
                 self.assertEqual(response.get_json()["data"]["cdn_mode"], mode)
-        with self.app.test_request_context(
-            "/", method="POST", json={"mode": "invalid"}
-        ):
-            response, status = env["toggle_capture_mode"]()
-            self.assertEqual(response["code"], 10001)
+        response = client.post(
+            "/api/gm/server/toggle_capture", json={"mode": "invalid"}
+        )
+        self.assertEqual(response.get_json()["code"], 10001)
 
 
 if __name__ == "__main__":

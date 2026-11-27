@@ -469,7 +469,9 @@ def build_save_workspace(options, uid, *, master=None, now=None):
         ("drop_cfg.json", "data/progression/drop_cfg.json"),
     ):
         if (
-            hashlib.sha256((SERVER / relative).read_bytes()).hexdigest()
+            hashlib.sha256(
+                (SERVER / relative).read_bytes().replace(b"\r\n", b"\n")
+            ).hexdigest()
             != cfg["source_sha256"]["v5_server/" + filename]
         ):
             raise ValueError("请重新导出存档生成配置：" + filename)
