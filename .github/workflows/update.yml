@@ -50,8 +50,9 @@ jobs:
           jq --indent 2 --argjson node "${node}" '.nodes.nixpkgs = $node' flake.lock >flake.lock.new
           mv flake.lock.new flake.lock
 
+      # nixpkgs' nix-update 1.16.0 breaks --flake on Nix 2.35 and never updates hashes with --version=skip
       - name: Update pnpm dependency hash
-        run: nix run nixpkgs#nix-update -- --flake --version=skip web
+        run: nix run github:Mic92/nix-update/v1.17.0 -- --flake --version=skip web
 
       - name: Commit and push changes
         uses: mzwing/nix-actions/git/commit-and-push@master
