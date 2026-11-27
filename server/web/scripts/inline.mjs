@@ -1,13 +1,15 @@
+import { Buffer } from 'node:buffer'
 /**
- * 构建后处理：把 web_static 中的 app.js 与 app.css 内联进 HTML，
+ * 构建后处理：把 dist 中的 app.js 与 app.css 内联进 HTML，
  * 产出可以直接双击用浏览器打开的单文件脱机预览，并更新 GM 控制台与关于页。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const targetDir = join(root, '..', 'web_static')
+const targetDir = join(root, 'dist')
 const htmlPath = join(targetDir, 'index.html')
 
 if (!existsSync(htmlPath)) {
@@ -15,7 +17,7 @@ if (!existsSync(htmlPath)) {
   process.exit(1)
 }
 
-const readAsset = (name) => readFileSync(join(targetDir, name.replace(/^\.?\//, '')), 'utf8')
+const readAsset = name => readFileSync(join(targetDir, name.replace(/^\.?\//, '')), 'utf8')
 
 let html = readFileSync(htmlPath, 'utf8')
 

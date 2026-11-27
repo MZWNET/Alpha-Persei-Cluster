@@ -541,7 +541,7 @@ class PasswordTests(unittest.TestCase):
 
     def test_config_in_public_static_directory_is_rejected(self):
         # No write to deployment assets: resolve/stat path behavior is isolated.
-        public = ROOT / "web_static" / "private-auth.json"
+        public = ROOT / "web" / "dist" / "private-auth.json"
         with (
             patch.object(auth.Path, "resolve", side_effect=lambda **kwargs: public),
             self.assertRaises(access.AdminAuthConfigError),

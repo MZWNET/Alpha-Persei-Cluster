@@ -46,8 +46,8 @@ class PanelPasswordIntegrationTests(unittest.TestCase):
 
     def test_static_web_bundle_contains_lock_screen_assets(self):
         # Verify compiled frontend bundle contains lock screen and auth logic
-        app_js = ROOT / "web_static/app.js"
-        self.assertTrue(app_js.is_file(), "web_static/app.js must exist")
+        app_js = ROOT / "web/dist/app.js"
+        self.assertTrue(app_js.is_file(), "web/dist/app.js must exist")
         js_text = app_js.read_text(encoding="utf-8")
 
         self.assertIn("/api/gm/auth/session", js_text)
@@ -55,9 +55,9 @@ class PanelPasswordIntegrationTests(unittest.TestCase):
         self.assertIn("SESSION SHIELD ACTIVE", js_text)
         self.assertIn("PBKDF2-SHA256", js_text)
 
-        panel_html = ROOT / "web_static/control-panel.html"
+        panel_html = ROOT / "web/dist/control-panel.html"
         self.assertTrue(
-            panel_html.is_file(), "web_static/control-panel.html must exist"
+            panel_html.is_file(), "web/dist/control-panel.html must exist"
         )
         html_text = panel_html.read_text(encoding="utf-8")
         self.assertIn("/api/gm/auth/login", html_text)

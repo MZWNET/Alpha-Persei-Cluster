@@ -25,7 +25,6 @@
         "*.toml",
         "*.ini",
         "*.csv",
-        ".env.example",
         "AetherGazer.mobileconfig",
         "sdk_ca.crt",
         "sdk_ca.key",
@@ -79,8 +78,8 @@
       ]
     },
     {
-      "source": "server/web_static",
-      "target": "web_static",
+      "source": "server/web/dist",
+      "target": "web/dist",
       "recursive": true,
       "patterns": [
         "*"
@@ -149,7 +148,6 @@
     "cdn_active_downloads.py",
     "cdn_integrity.py",
     "tools/upgrade_legacy_saves.py",
-    ".env.example",
     "AetherGazer.mobileconfig",
     "account_db.py",
     "accumulate_login_cfg.json",
@@ -282,7 +280,7 @@
     "stage_story_media_graph.json",
     "stage_story_triggers.json",
     "resources/warchess_event_index.json",
-    "web_static/gm_console.html",
+    "web/dist/gm_console.html",
     "stickers_catalog.json",
     "sticker_wall_cfg.json",
     "sticker_wall_rules.py",
@@ -313,7 +311,7 @@
   ],
   "required_groups": {
     "data/heroes/hero_*.json": 84,
-    "web_static/extracted_assets/items/native/*.webp": 1,
+    "web/dist/extracted_assets/items/native/*.webp": 1,
     "resources/pc/assethash_307_321_*.bytes": 1,
     "resources/ios/assethash_307_321_*.bytes": 1,
     "resources/android/assethash_307_321_*.bytes": 1,

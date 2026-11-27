@@ -6,6 +6,17 @@
 
 ---
 
+## Unreleased (2026-11-27)
+
+### 更新概述：
+
+1. **Web 控制面板迁移**：迁移至 SolidJS 2，采用 `@solidjs/web`、`@lucide/solid`、Tailwind CSS 4 与 Vite。
+2. **前端模块化**：按领域 API 模块、功能切片与原子化共享组件重组，组件分为 shell、layout、UI、item 和 feedback 组，并整理状态 Provider、hooks、辅助函数与数据目录。
+3. **TypeScript 与工具链**：通过 `typescript-native-bridge` 启用严格 TypeScript 7，加入 oxfmt、基于 `@mzwing/oxc-config` 的类型感知 oxlint 与 knip。
+4. **验证**：`pnpm -r update -L` 执行成功；现有 `check-avatar-assets`（216 项）、`check-save-catalog`（8 项）与 `check-save-form`（20 项）检查均通过。
+
+---
+
 ## 当前发行版：v5.0.5（2026-11-18）
 
 本次为社区 PR 合入、客户端兼容与商店/装备配置修复更新。各平台安装包、便携包与校验文件请前往 [GitHub Releases 发行页](https://github.com/Mint-ARK/Alpha-Persei-Cluster/releases) 获取。
@@ -66,7 +77,7 @@
 
    #### 2 号模型的算法与面板参数说明
 
-   2 号模型在面板上提供三个参数输入（对应 [面板输入 (`Gacha.tsx`)](server/web/src/panels/Gacha.tsx)），默认填写 `1.6`、`2.4`、`0.005` 即可（前两项单位为百分数 `%`，第三项单位为百分点），系统会据此自动反算软保底曲线，无需手动填写每一抽的概率：
+   2 号模型在面板上提供三个参数输入（对应 [面板输入 (`GachaPanel.tsx`)](server/web/src/features/gacha/GachaPanel.tsx)），默认填写 `1.6`、`2.4`、`0.005` 即可（前两项单位为百分数 `%`，第三项单位为百分点），系统会据此自动反算软保底曲线，无需手动填写每一抽的概率：
 
    | 输入框 | 默认值 | 它控制什么 |
    | --- | --- | --- |

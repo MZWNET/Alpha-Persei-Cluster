@@ -4,6 +4,7 @@ import build_release_package as backend
 
 
 def main():
+    backend.build_frontend()
     for name in (
         "server.sh",
         "linux_manager.py",

@@ -1,4 +1,4 @@
-import type { DrawRecordItem } from '../lib/api'
+import type { DrawRecordItem } from '../api/gacha'
 
 export const GACHA_HISTORY_OFFLINE_FALLBACK: Record<string, DrawRecordItem[]> = {
   "hero_precision_90": [

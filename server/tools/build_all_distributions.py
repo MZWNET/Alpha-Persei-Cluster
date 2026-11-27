@@ -19,6 +19,7 @@ from pathlib import Path
 
 # 导入发布包生命周期管理
 try:
+    from .build_release_package import build_frontend
     from .package_contract import (
         collect_runtime_assets,
         seal_runtime,
@@ -34,6 +35,7 @@ try:
         vacuum_database,
     )
 except ImportError:
+    from build_release_package import build_frontend
     from package_contract import (
         collect_runtime_assets,
         seal_runtime,
@@ -421,4 +423,5 @@ def main():
 
 
 if __name__ == "__main__":
+    build_frontend()
     main()

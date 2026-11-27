@@ -5,12 +5,13 @@
 1. 采用严格生产白名单机制，抽取生产运行真正必需的模块；
 2. 自动剔除开发备份 (db_backup/)、单测与测试沙盒 (tests/)、旧版前端 node_modules、代码备份与临时测试库；
 3. 对权威数据库 account.db 执行临时备份与 VACUUM 紧凑化；
-4. 包含已全面瘦身至 WebP 的静态 Web 控制台 (web_static/)；
+4. 包含已全面瘦身至 WebP 的静态 Web 控制台 (web/dist/)；
 5. 启动与证书脚本按发布合同从 scripts/ 收集；
 6. 在独立临时目录构建，校验后交付桌面“调试输出”，旧包移入回收站。
 """
 
 import os
+import subprocess
 import tempfile
 import time
 import uuid
@@ -50,6 +51,15 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 V5_SERVER = PROJECT_ROOT / "server"
 DIST_DIR = Path(tempfile.gettempdir()) / ("V5BackendRelease_" + uuid.uuid4().hex)
 TEMP_STAGE = DIST_DIR / "_staging_v5_release"
+
+
+def build_frontend():
+    """构建前端控制面板到 server/web/dist"""
+    subprocess.run(
+        ["pnpm", "--dir", str(V5_SERVER / "web"), "build"],
+        cwd=PROJECT_ROOT,
+        check=True,
+    )
 
 
 def set_unix_zip_metadata(archive):
@@ -140,4 +150,5 @@ def build_release_package(
 
 
 if __name__ == "__main__":
+    build_frontend()
     build_release_package()

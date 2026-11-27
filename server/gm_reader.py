@@ -352,7 +352,8 @@ def _get_items_catalog_map(conn=None):
         paths = [
             os.path.join(
                 os.path.dirname(os.path.abspath(__file__)),
-                "web_static",
+                "web",
+                "dist",
                 "extracted_assets",
                 "items",
                 "items_catalog.json",

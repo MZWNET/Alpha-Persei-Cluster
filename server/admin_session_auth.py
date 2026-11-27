@@ -100,7 +100,7 @@ def load_password_config(path_value):
         raise _bad("AG_ADMIN_PASSWORD_FILE must name a file")
     try:
         path = Path(path_value).resolve(strict=True)
-        web_root = Path(__file__).resolve().parent / "web_static"
+        web_root = Path(__file__).resolve().parent / "web" / "dist"
         if path.is_relative_to(web_root.resolve()):
             raise _bad("authentication file must be outside the static web directory")
         st = path.stat()

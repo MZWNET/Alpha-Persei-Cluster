@@ -1,34 +1,81 @@
-@import "tailwindcss";
-@import "@heroui/styles";
+@import 'tailwindcss';
 
-/* ------------------------------------------------------------------------------------------------
- * 字体
- *
- * HeroUI v3 自身不覆写字体：组件直接继承 Tailwind v4 的 --font-sans（系统字体栈），
- * 这也是 heroui.com 组件展示区的观感来源。这里沿用同一条链路，只补齐中文字形：
- *   iOS / macOS → SF Pro + 苹方(PingFang SC)
- *   Windows     → Segoe UI + 微软雅黑
- * 关键点：中文字形必须在 generic `sans-serif` 之前命中一款黑体，
- * 否则 Windows 上的 sans-serif 会回退到宋体(SimSun)。
- * ---------------------------------------------------------------------------------------------- */
 @theme {
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text",
-    "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", "PingFang TC", "HarmonyOS Sans SC",
-    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC",
-    "Hiragino Sans GB", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI Variable Text', 'Segoe UI', Roboto,
+    'Helvetica Neue', 'PingFang SC', 'PingFang TC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    'Noto Sans SC', 'Source Han Sans SC', 'Hiragino Sans GB', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
 
   --font-mono:
-    "SF Mono", ui-monospace, SFMono-Regular, "JetBrains Mono", "Cascadia Mono", Consolas, Menlo,
-    "PingFang SC", "Microsoft YaHei UI", monospace;
+    'SF Mono', ui-monospace, SFMono-Regular, 'JetBrains Mono', 'Cascadia Mono', Consolas, Menlo, 'PingFang SC',
+    'Microsoft YaHei UI', monospace;
+
+  --color-background: oklch(0.9702 0 0);
+  --color-foreground: oklch(0.2103 0.0059 285.89);
+
+  --color-surface: oklch(100% 0 0);
+  --color-surface-hover: oklch(96.5% 0.002 286);
+
+  --color-muted: oklch(0.5517 0.0138 285.94);
+  --color-separator: oklch(92% 0.004 286.32);
+
+  --color-accent: oklch(0.6204 0.195 253.83);
+  --color-accent-foreground: oklch(0.9911 0 0);
+  --color-accent-soft: oklch(0.93 0.039 253.83);
+  --color-accent-soft-foreground: oklch(0.42 0.137 253.83);
+
+  --color-success: oklch(0.7329 0.1935 150.81);
+  --color-warning: oklch(0.7819 0.1585 72.33);
+  --color-danger: oklch(0.6532 0.2328 25.74);
+
+  --color-success-soft: oklch(0.95 0.039 150.81);
+  --color-warning-soft: oklch(0.96 0.032 72.33);
+  --color-danger-soft: oklch(0.95 0.047 25.74);
+
+  --color-success-soft-foreground: oklch(0.45 0.116 150.81);
+  --color-warning-soft-foreground: oklch(0.51 0.095 72.33);
+  --color-danger-soft-foreground: oklch(0.46 0.14 25.74);
+
+  --radius: 0.5rem;
+
+  --duration-fast: 80ms;
+  --duration-base: 160ms;
+  --duration-slow: 240ms;
+
+  --shadow-rare-1: 0 0 8px oklch(0.7 0.02 286 / 0.2);
+  --shadow-rare-2: 0 0 12px oklch(0.72 0.19 150 / 0.25);
+  --shadow-rare-3: 0 0 12px oklch(0.62 0.21 254 / 0.3);
+  --shadow-rare-4: 0 0 12px oklch(0.63 0.24 302 / 0.35);
+  --shadow-rare-5: 0 0 12px oklch(0.85 0.18 95 / 0.35);
 }
 
 @layer base {
+  :root[data-theme='dark'] {
+    --color-background: oklch(12% 0.005 285.823);
+    --color-foreground: oklch(0.9911 0 0);
+
+    --color-surface: oklch(0.2103 0.0059 285.89);
+    --color-surface-hover: oklch(24.5% 0.006 286);
+
+    --color-muted: oklch(70.5% 0.015 286.067);
+    --color-separator: oklch(27% 0.006 286);
+
+    --color-accent-soft: oklch(0.3 0.058 253.83);
+    --color-accent-foreground: oklch(0.9911 0 0);
+    --color-accent-soft-foreground: oklch(0.84 0.117 253.83);
+
+    --color-success-soft: oklch(0.3 0.058 150.81);
+    --color-success-soft-foreground: oklch(0.87 0.116 150.81);
+    --color-warning-soft: oklch(0.3 0.048 72.33);
+    --color-warning-soft-foreground: oklch(0.9 0.095 72.33);
+    --color-danger-soft: oklch(0.3 0.07 25.74);
+    --color-danger-soft-foreground: oklch(0.84 0.14 25.74);
+  }
+
   :root {
     color-scheme: light;
   }
-
-  :root[data-theme="dark"] {
+  :root[data-theme='dark'] {
     color-scheme: dark;
   }
 
@@ -41,13 +88,9 @@
     text-rendering: optimizeLegibility;
   }
 
-  /*
-   * 细滚动条：只作用于显式标注的滚动容器，
-   * 不做全局 `*` 覆盖——HeroUI 已说明全局滚动条样式会干扰 modal / overlay 的点击关闭。
-   */
   .cp-scroll {
     scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar) transparent;
+    scrollbar-color: color-mix(in oklch, var(--color-foreground) 15%, transparent) transparent;
   }
 
   .cp-scroll::-webkit-scrollbar {
@@ -60,7 +103,28 @@
   }
 
   .cp-scroll::-webkit-scrollbar-thumb {
-    background: var(--scrollbar);
+    background: color-mix(in oklch, var(--color-foreground) 15%, transparent);
     border-radius: 999px;
+  }
+
+  /* 40px 最小命中区：视觉尺寸小的控件以居中伪元素扩展触达面积 */
+  .hit-40::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    min-width: 40px;
+    min-height: 40px;
+    transform: translate(-50%, -50%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

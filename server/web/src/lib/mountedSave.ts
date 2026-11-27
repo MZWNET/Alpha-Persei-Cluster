@@ -1,4 +1,4 @@
-import type { OverviewStatusData } from './api'
+import type { OverviewStatusData } from '../api/overview'
 
 /** A mounted single-account save overrides a browser's previous account. */
 export function resolveMountedUid(

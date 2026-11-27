@@ -5,14 +5,15 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const page = join(root, '..', 'web_static', 'control-panel.html')
+const page = join(root, 'dist', 'control-panel.html')
 const outDir = join(root, 'scratch_shots')
 
 if (!existsSync(page)) {
-  console.error('[shot] 未找到 web_static/control-panel.html，请先执行 npm run build')
+  console.error('[shot] 未找到 dist/control-panel.html，请先执行 npm run build')
   process.exit(1)
 }
 
@@ -21,7 +22,7 @@ const browser = [
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find((candidate) => existsSync(candidate))
+].find(candidate => existsSync(candidate))
 
 if (!browser) {
   console.error('[shot] 未找到 Edge 或 Chrome')
@@ -45,7 +46,7 @@ const panels = [
   'agreement',
 ]
 
-const targets = panels.map((id) => ({
+const targets = panels.map(id => ({
   name: `${id}.png`,
   url: `${base}#${id}`,
   size: '1600,1500',

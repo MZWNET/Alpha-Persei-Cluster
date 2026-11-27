@@ -6,6 +6,17 @@
 
 ---
 
+## Unreleased (2026-11-27)
+
+### Key Update Highlights:
+
+1. **Web Control Panel Migration**: Migrated to SolidJS 2 with `@solidjs/web` and `@lucide/solid`, Tailwind CSS 4, and Vite.
+2. **Frontend Modularization**: Organized domain API modules, feature slices, and shared atomic components into shell, layout, UI, item, and feedback groups, alongside state providers, hooks, helpers, and data catalogs.
+3. **TypeScript and Tooling**: Enabled strict TypeScript 7 through `typescript-native-bridge`; added oxfmt, type-aware oxlint with `@mzwing/oxc-config`, and knip.
+4. **Verification**: `pnpm -r update -L` succeeded; existing `check-avatar-assets` (216), `check-save-catalog` (8), and `check-save-form` (20) checks passed.
+
+---
+
 ## Current Release: v5.0.5 (2026-11-18)
 
 This release merges community PR fixes, refines iOS SDK reporting behavior, and resolves shop frame and recommended equipment issues. Please visit the [GitHub Releases Page](https://github.com/Mint-ARK/Alpha-Persei-Cluster/releases) to download the latest packages and checksum files.
@@ -66,7 +77,7 @@ This release focuses on overhauling the active CDN download pipeline, resolving 
 
    #### Model 2 Algorithm & Panel Parameters
 
-   Model 2 exposes three numeric inputs in the panel ([Gacha Panel (`Gacha.tsx`)](server/web/src/panels/Gacha.tsx)), with defaults `1.6`, `2.4`, and `0.005` (the first two in `%`, the third in percentage points). The backend automatically fits the soft-pity curve without requiring per-pull manual weights:
+   Model 2 exposes three numeric inputs in the panel ([Gacha Panel (`GachaPanel.tsx`)](server/web/src/features/gacha/GachaPanel.tsx)), with defaults `1.6`, `2.4`, and `0.005` (the first two in `%`, the third in percentage points). The backend automatically fits the soft-pity curve without requiring per-pull manual weights:
 
    | Input Field | Default | What It Controls |
    | --- | --- | --- |

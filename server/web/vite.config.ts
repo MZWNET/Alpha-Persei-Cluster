@@ -1,12 +1,12 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
+import solid from '@solidjs/vite-plugin'
+import tailwindcss from '@tailwindcss/vite'
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   // 相对路径，便于构建产物直接从本地文件系统或服务端相对路径访问
   base: './',
-  plugins: [tailwindcss(), react()],
+  plugins: [tailwindcss(), solid()],
   server: {
     port: 5273,
     open: true,
@@ -26,14 +26,12 @@ export default defineConfig({
     },
   },
   build: {
-    // 构建产物直接输出到同级 web_static，一步到位，不再需要跨仓库同步
-    outDir: resolve(__dirname, '../web_static'),
-    emptyOutDir: false, // 严禁清空！保护 web_static 中的 extracted_assets 美术资产
+    outDir: resolve(import.meta.dirname, 'dist'),
+    emptyOutDir: true,
     cssCodeSplit: false,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        // 单入口打包，便于生成单文件与独立脚本
-        inlineDynamicImports: true,
+        codeSplitting: false,
         entryFileNames: 'app.js',
         assetFileNames: 'app[extname]',
       },

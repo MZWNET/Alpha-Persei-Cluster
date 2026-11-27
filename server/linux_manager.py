@@ -433,7 +433,7 @@ def runtime_check():
                 print(f"[OK] {package} {version}")
         except (ImportError, importlib.metadata.PackageNotFoundError, OSError) as exc:
             errors.append(f"缺少或无法加载 {package}: {exc}")
-    for name in ("main.py", "lua_proto_messages.json", "web_static/gm_console.html"):
+    for name in ("main.py", "lua_proto_messages.json", "web/dist/gm_console.html"):
         if not (ROOT / name).is_file():
             errors.append(f"缺少包内文件: {name}")
     project_dir = ROOT if (ROOT / "pyproject.toml").is_file() else ROOT.parent

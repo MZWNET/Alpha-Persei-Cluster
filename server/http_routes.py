@@ -167,7 +167,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
             return resp
 
         static_web_dir = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "web_static"
+            os.path.dirname(os.path.abspath(__file__)), "web", "dist"
         )
 
         # 2. 静态 Web 页面服务（/web/* 与 /static_web/*）

@@ -6,8 +6,9 @@
 | --- | --- |
 | `server/` | Python 游戏服务、网络入口、业务服务、资源工具与 Linux 管理脚本 |
 | `launcher/` | WinUI 3 桌面启动壳及 Python 服务进程托管 |
-| `server/web/` | Web 控制面板的 React 与 TypeScript 源码 |
-| `server/web_static/` | 服务端发布的控制面板构建产物与静态资源 |
+| `server/web/` | Web 控制面板的 SolidJS 2 与 TypeScript 源码 |
+| `server/web/public/` | 前端静态资源源文件 |
+| `server/web/dist/` | 生成且不入 Git 的构建产物，由服务端发布 |
 | `server/resources/` | 资源清单及客户端资源数据 |
 | `server/data/heroes/` | 角色静态数据 |
 | `server/tests/` | 单元测试、集成检查和可独立运行的 `verify_*.py` 专项脚本 |

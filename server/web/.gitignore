@@ -4,3 +4,4 @@ dist/
 .vite/
 scratch_shots/
 archive/
+.claude/
