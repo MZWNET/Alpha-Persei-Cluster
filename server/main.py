@@ -809,7 +809,7 @@ def main(argv=None, *, launcher_arg_count=None):
         f"  - 官方资源智能抓包 : {'[已开启] (双向流式转发 + 物理分盘落库)' if cdn_proxy.is_capture_enabled() else '[已关闭] (纯本地缓存)'}",
         flush=True,
     )
-    print(f"  - GM 运维控制台    : {console_base}/web/gm_console.html", flush=True)
+    print(f"  - GM 运维控制台    : {console_base}/web/", flush=True)
     print(f"  - 客户端关于与排障 : {web_base}/web/agreement.html", flush=True)
     print("=" * 64, flush=True)
 

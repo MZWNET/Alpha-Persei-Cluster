@@ -73,6 +73,13 @@ def _resolve_static_web_file(static_web_dir, request_path):
     return None
 
 
+def _send_static_web_file(path):
+    mime_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    resp = send_file(path, mimetype=mime_type, conditional=True, max_age=0)
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    return resp
+
+
 def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
     """装配 SDK/静态/证书/CDN catch-all 路由。lan_ip 由调用方传入已解析值。"""
     idx = (
@@ -220,24 +227,23 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
         static_web_dir = os.path.join(SERVER_ROOT, "web", "dist")
 
         # 2. 静态 Web 页面服务（/web/* 与 /static_web/*）
-        if path in ("/", "/web", "/web/"):
-            return redirect("/web/gm_console.html", code=302)
-        if path in ("/gm_console.html", "/control-panel.html"):
-            return redirect("/web/gm_console.html", code=302)
+        if path in (
+            "/",
+            "/web",
+            "/gm_console.html",
+            "/control-panel.html",
+            "/web/gm_console.html",
+        ):
+            return redirect("/web/", code=302)
         if path == "/agreement.html":
             return redirect("/web/agreement.html", code=302)
+        if path in ("/web/", "/web/agreement.html"):
+            return _send_static_web_file(os.path.join(static_web_dir, "index.html"))
 
         if path.startswith("/web/") or path.startswith("/static_web/"):
             w_file = _resolve_static_web_file(static_web_dir, path)
             if w_file:
-                mime_type = (
-                    mimetypes.guess_type(w_file)[0] or "application/octet-stream"
-                )
-                resp = send_file(
-                    w_file, mimetype=mime_type, conditional=True, max_age=0
-                )
-                resp.headers["Access-Control-Allow-Origin"] = "*"
-                return resp
+                return _send_static_web_file(w_file)
             return Response(status=404)
 
         # 3. 官方客服/反馈/工单外部链接拦截（soboten.com / ticketclient / feedback） -> 导向一体化随身安全与客服中枢
@@ -276,19 +282,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                         },
                     }
                 )
-            # 浏览器或客户端 Webview 直接访问，302 跳转到标准客服地址
-            if request.method == "GET" and not path.endswith(
-                (".js", ".css", ".png", ".jpg", ".svg", ".json")
-            ):
-                return redirect("/web/agreement.html?tab=support", code=302)
-            w_file = os.path.join(static_web_dir, "agreement.html")
-            if os.path.isfile(w_file):
-                with open(w_file, encoding="utf-8") as f:
-                    resp = Response(
-                        f.read(), status=200, mimetype="text/html; charset=utf-8"
-                    )
-                    resp.headers["Access-Control-Allow-Origin"] = "*"
-                    return resp
+            return redirect("/web/agreement.html?tab=support", code=302)
 
         # 4. 官方协议/隐私政策/条款拦截（ys4fun-prod-pub.ys4fun.com / terms / privacy） -> 导向管理员特权协议
         if (
@@ -299,18 +293,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                 if "terms" in path
                 else ("privacy" if "privacy" in path else "permission")
             )
-            if request.method == "GET" and not path.endswith(
-                (".js", ".css", ".png", ".jpg", ".svg", ".json")
-            ):
-                return redirect(f"/web/agreement.html?tab={sub_tab}", code=302)
-            w_file = os.path.join(static_web_dir, "agreement.html")
-            if os.path.isfile(w_file):
-                with open(w_file, encoding="utf-8") as f:
-                    resp = Response(
-                        f.read(), status=200, mimetype="text/html; charset=utf-8"
-                    )
-                    resp.headers["Access-Control-Allow-Origin"] = "*"
-                    return resp
+            return redirect(f"/web/agreement.html?tab={sub_tab}", code=302)
 
         # 5. GM 控制台后端 API：发送邮件 (/api/gm/send_mail)
         if path == "/api/gm/send_mail":

@@ -2,19 +2,6 @@ import type { GachaModelSettings, GachaPoolEntry } from '../../api/gacha'
 import type { Tone } from '../../components/ui/tone'
 import type { LucideIcon } from '@lucide/solid'
 import { KeyRound, Sparkles, Swords, Target } from '@lucide/solid'
-import expansionCatalogRaw from '../../data/expansion_pools_catalog.json'
-
-interface ExpansionCatalogItem {
-  pool_id: number
-  pool_name?: string
-  type_label?: string
-  pool_group?: string
-  hero_id?: number
-  hero_name?: string
-  activity_id?: number
-  order?: number
-  grade?: string
-}
 
 export type GachaCategory = 'precision_90' | 'precision_70' | 'standard' | 'servant'
 
@@ -31,28 +18,6 @@ export interface CategoryMeta {
   icon: LucideIcon
   tone: Tone
 }
-
-const activeFallbackIds = [10000, 10001, 10002, 5030601, 5030301, 5020301, 5020302, 5020303, 5020601, 5000303, 4080101]
-
-// 离线静态回退目录（保障单文件离线秒开，涵盖 229 与 311 现役卡池）
-const expansionItems = expansionCatalogRaw as ExpansionCatalogItem[]
-
-export const offlineCatalog: GachaPoolEntry[] = expansionItems.map(item => ({
-  id: item.pool_id,
-  pool_id: item.pool_id,
-  name: `[${item.type_label || ''}] ${item.hero_name || item.pool_name || item.pool_id}`,
-  pool_name: item.pool_name || '',
-  hero_name: item.hero_name || '',
-  type: item.pool_group || 'hero_precision_70',
-  type_label: item.type_label || '',
-  enabled: activeFallbackIds.includes(item.pool_id),
-  active: activeFallbackIds.includes(item.pool_id),
-  pity_cap: item.pool_group === 'hero_precision_90' ? 90 : 70,
-  activity_id: item.activity_id || 0,
-  grade: item.grade || 'A',
-  hero_id: item.hero_id || 0,
-  order: item.order || 0,
-}))
 
 export const categories: CategoryMeta[] = [
   {

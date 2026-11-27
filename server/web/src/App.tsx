@@ -127,15 +127,6 @@ function Console() {
       <Match when={server.authEnabled() && !server.isAuthenticated()}>
         <AdminLockScreen />
       </Match>
-      <Match when={isStandaloneAgreement}>
-        <div class="flex min-h-screen flex-col items-center bg-background px-4 py-8 text-foreground sm:px-6">
-          <div class="w-full max-w-[960px]">
-            <ErrorBoundary fallbackTitle="关于面板异常">
-              <AgreementPanel standalone />
-            </ErrorBoundary>
-          </div>
-        </div>
-      </Match>
       <Match when={true}>
         <div class="min-h-screen bg-background text-foreground">
           <TopBar onSelectTab={selectTab} />
@@ -152,11 +143,25 @@ function Console() {
 }
 
 export default function App() {
+  if (isStandaloneAgreement) document.title = '关于 · 深空之眼'
   return (
     <ThemeProvider>
-      <ServerProvider>
-        <Console />
-      </ServerProvider>
+      <Show
+        when={isStandaloneAgreement}
+        fallback={
+          <ServerProvider>
+            <Console />
+          </ServerProvider>
+        }
+      >
+        <div class="flex min-h-screen flex-col items-center bg-background px-4 py-8 text-foreground sm:px-6">
+          <div class="w-full max-w-[960px]">
+            <ErrorBoundary fallbackTitle="关于面板异常">
+              <AgreementPanel standalone />
+            </ErrorBoundary>
+          </div>
+        </div>
+      </Show>
     </ThemeProvider>
   )
 }

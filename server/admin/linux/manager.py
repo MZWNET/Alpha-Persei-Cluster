@@ -474,7 +474,7 @@ def runtime_check():
     for name in (
         "main.py",
         "network/protocol/data/lua_proto_messages.json",
-        "web/dist/gm_console.html",
+        "web/dist/index.html",
     ):
         if not (SERVER_ROOT / name).is_file():
             errors.append(f"缺少包内文件: {name}")
@@ -961,7 +961,7 @@ def print_completion_guide(config, proxy_mode):
 
     print("\n" + "=" * 80)
     print("[Web 管理控制面板直达地址]")
-    print(f"  {derive_admin_origin(config, proxy_mode)}/web/gm_console.html")
+    print(f"  {derive_admin_origin(config, proxy_mode)}/web/")
     print("=" * 80)
 
     print("\n" + "-" * 80)
@@ -1616,11 +1616,9 @@ def print_server_status(root_dir: Path):
             http_port = config.get("http_port", 1880)
             if mode in ("proxy", "managed"):
                 access_host = domain or host_ip
-                print(f"  - 控制面板: http://{access_host}/web/control-panel.html")
+                print(f"  - 控制面板: http://{access_host}/web/")
             else:
-                print(
-                    f"  - 控制面板: http://{host_ip}:{http_port}/web/control-panel.html"
-                )
+                print(f"  - 控制面板: http://{host_ip}:{http_port}/web/")
     else:
         print("  [*] 游戏服务端当前未在运行。")
         print("  - 前台运行: sh scripts/server.sh run")

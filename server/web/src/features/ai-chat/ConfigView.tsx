@@ -1,4 +1,4 @@
-import type { AIChatConfigData, ApiProfile, ApiProfiles, CharacterItem } from '../../api/aiChat'
+import type { ApiProfile, ApiProfiles, CharacterItem } from '../../api/aiChat'
 import type { ProviderPreset } from './providerPresets'
 import {
   Activity,
@@ -39,7 +39,6 @@ export interface TestChatReply {
 }
 
 export function ConfigView(props: {
-  modelConfig: AIChatConfigData
   apiProfiles: ApiProfiles
   selectedApi: string
   apiName: string
@@ -65,7 +64,7 @@ export function ConfigView(props: {
   editTemp: string
   editMaxHistoryTurns: string
   editSystemPrefix: string
-  selectedChar: CharacterItem
+  selectedChar: CharacterItem | null
   onSelectApi: (profile?: ApiProfile) => void
   onApiNameInput: (value: string) => void
   onAddApi: () => void

@@ -2,12 +2,11 @@
   "name": "control-panel-ui",
   "version": "1.0.0",
   "private": true,
-  "description": "V5 控制面板前端 (SolidJS 2 + Tailwind v4) — 纯前端，无数据库接入",
+  "description": "V5 控制面板前端 (SolidJS 2 + Tailwind v4)",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/inline.mjs",
-    "shot": "node scripts/shot.mjs",
+    "build": "vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "format": "oxfmt --write .",
@@ -15,7 +14,7 @@
     "lint": "oxlint --tsconfig ./tsconfig.json",
     "lint:fix": "oxlint --fix --tsconfig ./tsconfig.json",
     "knip": "knip",
-    "test": "node scripts/check-avatar-assets.mjs && node scripts/check-save-catalog.mjs && node scripts/check-save-form.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "@lucide/solid": "^1.82.0",
@@ -27,7 +26,6 @@
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
-    "esbuild": "^0.28.2",
     "eslint-plugin-solid": "^0.20.1",
     "knip": "^6.48.0",
     "oxfmt": "^0.80.0",
@@ -36,7 +34,8 @@
     "tailwindcss": "^4.3.5",
     "typescript": "catalog:",
     "typescript-native-bridge": "6.0.3-bridge.19.tsgo.7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.24.0"
 }

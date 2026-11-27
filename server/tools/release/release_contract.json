@@ -306,7 +306,7 @@
     "server/domains/chapters/data/stage_story_media_graph.json",
     "server/domains/chapters/data/stage_story_triggers.json",
     "server/resources/warchess_event_index.json",
-    "server/web/dist/gm_console.html",
+    "server/web/dist/index.html",
     "server/domains/peripherals/data/stickers_catalog.json",
     "server/domains/peripherals/data/sticker_wall_cfg.json",
     "server/domains/peripherals/stickers.py",

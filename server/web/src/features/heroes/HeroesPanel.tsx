@@ -6,8 +6,9 @@ import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 import { fetchHeroesList, fetchHeroDetail } from '../../api/heroes'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { StatCard } from '../../components/layout/StatCard'
+import { errorMessage } from '../../lib/errors'
 import { useServer } from '../../state/server'
-import { buildFallbackDetail, defaultHeroes, initialHeroIdFromUrl, initialSubTabFromUrl, starInfoFor } from './catalog'
+import { initialHeroIdFromUrl, initialSubTabFromUrl } from './catalog'
 import { HeroDetail } from './HeroDetail'
 import { HeroList } from './HeroList'
 import { ServantPreviewDialog } from './ServantPreviewDialog'
@@ -16,7 +17,8 @@ export default function HeroesPanel() {
   const server = useServer()
 
   const [stats, setStats] = createSignal<HeroStatsData | null>(null)
-  const [heroes, setHeroes] = createSignal<HeroEntry[]>(defaultHeroes)
+  const [heroes, setHeroes] = createSignal<HeroEntry[]>([])
+  const [loadError, setLoadError] = createSignal('')
   const [selectedHeroId, setSelectedHeroId] = createSignal<number | null>(initialHeroIdFromUrl())
   const [activeSubTab, setActiveSubTab] = createSignal(initialSubTabFromUrl())
   const [detail, setDetail] = createSignal<HeroFullDetail | null>(null)
@@ -35,26 +37,26 @@ export default function HeroesPanel() {
       const request = ++listRequest
       if (!isOnline) {
         setStats(null)
-        setHeroes(defaultHeroes)
+        setHeroes([])
         return
       }
       fetchHeroesList(activeUid)
         .then(res => {
           if (request !== listRequest) return
+          if (res.code !== 0) throw new Error(res.msg || '获取角色状态失败')
           if (res.data) {
-            if (res.data.heroes && res.data.heroes.length > 0) {
-              setHeroes(res.data.heroes)
-            }
+            setHeroes(res.data.heroes)
             if (res.data.stats) {
               setStats(res.data.stats)
             }
+            setLoadError('')
           }
         })
         .catch(err => {
-          console.warn('[Heroes] 获取角色状态失败 (服务器或Service未就绪):', err)
           if (request === listRequest) {
             setStats(null)
-            setHeroes(defaultHeroes)
+            setHeroes([])
+            setLoadError(errorMessage(err, '获取角色状态失败'))
           }
         })
     },
@@ -67,56 +69,50 @@ export default function HeroesPanel() {
       const found = list.find(h => h.id === selectedId)
       if (found) return found
     }
-    return list[0] ?? defaultHeroes[0]!
+    return list[0] ?? null
   })
 
   createEffect(
-    () => ({ heroId: currentHero().id, activeUid: server.activeUid(), isOnline: server.isOnline() }),
+    () => ({ heroId: currentHero()?.id, activeUid: server.activeUid(), isOnline: server.isOnline() }),
     ({ heroId, activeUid, isOnline }) => {
       const request = ++detailRequest
-      if (!isOnline) {
+      if (!isOnline || heroId === undefined) {
         setDetail(null)
         return
       }
+      setDetail(null)
       fetchHeroDetail(heroId, activeUid)
         .then(res => {
           if (request !== detailRequest) return
+          if (res.code !== 0) throw new Error(res.msg || '获取修正者详情失败')
           if (res.data && res.data.hero_id === heroId && res.data.base && res.data.equips?.slots) {
             setDetail(res.data)
+            setLoadError('')
           } else {
             setDetail(null)
           }
         })
         .catch(err => {
-          console.warn('[Heroes] 获取修正者深度详情失败，使用离线元数据兜底:', err)
-          if (request === detailRequest) setDetail(null)
+          if (request === detailRequest) {
+            setDetail(null)
+            setLoadError(errorMessage(err, '获取修正者详情失败'))
+          }
         })
     },
   )
-
-  const currentDetail = createMemo<HeroFullDetail>(() => {
-    const loaded = detail()
-    if (
-      loaded &&
-      loaded.hero_id === currentHero().id &&
-      loaded.base &&
-      loaded.equips?.slots &&
-      loaded.transitions &&
-      loaded.skills &&
-      loaded.servant &&
-      loaded.astrolabe &&
-      loaded.oath
-    ) {
-      return loaded
-    }
-    return buildFallbackDetail(currentHero(), starInfoFor(currentHero()))
-  })
 
   const isReady = () => server.isOnline() && stats() !== null
 
   return (
     <div class="space-y-6">
       <PageHeader title="角色状态" description="修正者全图鉴名册、神系阵营分布、誓约羁绊与基础状态监控。" />
+      <Show when={loadError()}>
+        {error => (
+          <div class="rounded-xl border border-warning/40 bg-warning-soft p-4 text-warning-soft-foreground">
+            {error()}
+          </div>
+        )}
+      </Show>
 
       <Show when={!server.isOnline()}>
         <div class="flex items-center gap-2.5 rounded-xl border border-warning/30 bg-warning-soft/30 px-4 py-3 text-xs text-warning-soft-foreground">
@@ -179,7 +175,7 @@ export default function HeroesPanel() {
             filterType={filterType()}
             sortField={sortField()}
             sortOrder={sortOrder()}
-            selectedHeroId={currentHero().id}
+            selectedHeroId={currentHero()?.id ?? null}
             onKeywordInput={setKeyword}
             onFilterChange={setFilterType}
             onSortFieldChange={setSortField}
@@ -189,13 +185,15 @@ export default function HeroesPanel() {
         </div>
 
         <div class="space-y-4 lg:col-span-7 xl:col-span-8">
-          <HeroDetail
-            hero={currentHero()}
-            detail={currentDetail()}
-            activeSubTab={activeSubTab()}
-            onSubTabChange={setActiveSubTab}
-            onPreviewServant={setPreviewServant}
-          />
+          <Show when={currentHero() && detail()} fallback={<div class="text-sm text-muted">暂无角色详情</div>}>
+            <HeroDetail
+              hero={currentHero()!}
+              detail={detail()!}
+              activeSubTab={activeSubTab()}
+              onSubTabChange={setActiveSubTab}
+              onPreviewServant={setPreviewServant}
+            />
+          </Show>
         </div>
       </div>
 

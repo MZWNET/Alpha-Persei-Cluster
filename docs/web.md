@@ -1,13 +1,13 @@
 # Web 控制面板指南
 
-控制面板用于管理存档、账号、资源、AI 配置和服务运行参数。源码位于 `server/web/`，服务端入口为 `/web/gm_console.html`。
+控制面板用于管理存档、账号、资源、AI 配置和服务运行参数。源码位于 `server/web/`，服务端入口为 `/web/`。
 
 ## 使用
 
 启动服务后，通过服务地址访问：
 
 ```text
-https://服务器地址:端口/web/gm_console.html
+https://服务器地址:端口/web/
 ```
 
 Linux 向导会在配置完成时输出实际地址。启用密码认证后，先登录再使用管理接口；HTTPS 源、会话和反向代理要求见 [认证指南](admin-auth.md)。
@@ -48,9 +48,9 @@ pnpm test
 
 严格 TypeScript 选项见 [`tsconfig.json` 的 `compilerOptions`](../server/web/tsconfig.json)，TypeScript 7 的 `typescript-native-bridge` 映射由 [`pnpm-workspace.yaml` 的 `catalog` 和 `overrides`](../server/web/pnpm-workspace.yaml) 配置。oxlint 在 [`oxlint.config.ts`](../server/web/oxlint.config.ts) 中启用 `@mzwing/oxc-config` 的 SolidJS 和 TypeScript 配置，`pnpm lint` 通过 `--tsconfig` 运行类型感知检查。
 
-构建写入 `server/web/dist/`，Vite 会清空并重建该目录。`server/web/public/` 存放需保留的静态资源，Vite 会将其复制到构建输出。Vite 生成页面后，`scripts/inline.mjs` 在 `dist/` 内生成可直接打开的单文件 `control-panel.html`、服务端入口 `gm_console.html` 和 `agreement.html`。
+构建写入 `server/web/dist/`，Vite 会清空并重建该目录。`server/web/public/` 存放需保留的静态资源，Vite 会将其复制到构建输出。构建只产出一个入口 `index.html`，服务端在 `/web/` 和 `/web/agreement.html` 都返回它，后者由前端渲染游戏客户端使用的关于与协议页。
 
-`pnpm preview` 和 `pnpm shot` 等命令以 [`server/web/package.json` 的 `scripts`](../server/web/package.json) 为准。
+`pnpm preview` 等命令以 [`server/web/package.json` 的 `scripts`](../server/web/package.json) 为准。
 
 ### 源码职责
 

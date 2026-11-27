@@ -53,7 +53,7 @@ def render_panel_config(root, config):
     upstream = upstream_directives(root, config["https_port"])
     return f"""{MARKER}
     location = / {{
-        return 302 https://{domain}/web/gm_console.html;
+        return 302 https://{domain}/web/;
     }}
 
     location ^~ /web/ {{

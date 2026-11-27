@@ -38,10 +38,8 @@ CONSOLE_ENTRY_PATHS = frozenset(
         "/control-panel.html",
         "/web/gm_console.html",
         "/web/index.html",
-        "/web/control-panel.html",
         "/static_web/gm_console.html",
         "/static_web/index.html",
-        "/static_web/control-panel.html",
     }
 )
 MAX_SESSIONS = 64

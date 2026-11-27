@@ -52,16 +52,7 @@ export default function AgreementPanel(props: { standalone?: boolean }) {
     }
   }
 
-  const openGMConsole = () => {
-    const url = window.location.protocol.startsWith('http')
-      ? `${window.location.protocol}//${window.location.host}/web/gm_console.html`
-      : 'http://127.0.0.1/web/gm_console.html'
-    window.open(url, '_blank')
-  }
-
-  const consoleUrl = window.location.protocol.startsWith('http')
-    ? `${window.location.protocol}//${window.location.host}/web/gm_console.html`
-    : 'http://127.0.0.1/web/gm_console.html'
+  const consoleUrl = `${window.location.origin}/web/`
 
   return (
     <div class="space-y-6">
@@ -89,7 +80,7 @@ export default function AgreementPanel(props: { standalone?: boolean }) {
               </Show>
               <span class="hidden sm:inline">{resolved() === 'dark' ? '浅色模式' : '深色模式'}</span>
             </Button>
-            <Button size="sm" onClick={openGMConsole}>
+            <Button size="sm" onClick={() => window.open(consoleUrl, '_blank')}>
               <ExternalLink class="size-4" />
               <span>打开 GM 控制台</span>
             </Button>

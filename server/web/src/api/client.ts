@@ -84,10 +84,7 @@ export function setSelectedSave(filename: string): void {
   localStorage.setItem(`gm_save:${getStoredApiBase()}`, filename)
 }
 
-/**
- * 转换前端静态提取资源（头像、物品等）路径：
- * 保证在 file:/// 协议和普通 http 协议下均能正确以相对路径访问。
- */
+/** 转换前端静态提取资源（头像、物品等）路径 */
 export function resolveAssetUrl(assetPath: string): string {
   let clean = assetPath.replace(/^\/+/, '')
   if (clean.startsWith('extracted_assets/')) {
@@ -105,11 +102,6 @@ export function resolveApiUrl(path: string): string {
 
   if (customBase) {
     return `${customBase}${cleanPath}`
-  }
-
-  // 若通过 file:/// 协议离线打开单文件控制台，默认回退到标准 80 端口直传服务
-  if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
-    return `http://127.0.0.1:80${cleanPath}`
   }
 
   // 网页或开发服务器同源相对路径（由 Vite proxy 转发或 Flask 静态托管）

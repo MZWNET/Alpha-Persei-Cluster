@@ -4,7 +4,6 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  // 相对路径，便于构建产物直接从本地文件系统或服务端相对路径访问
   base: './',
   plugins: [tailwindcss(), solid()],
   server: {

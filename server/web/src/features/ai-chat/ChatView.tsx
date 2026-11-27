@@ -81,14 +81,14 @@ export function ChatView(props: {
       {/* 指标卡矩阵 */}
       <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatCard label="当前会话修正者" value={props.selectedChar?.char_name || '修正者'} icon={Bot} tone="accent" />
-        <StatCard label="驱动引擎模型" value={props.model || 'gemini-3.8-flash'} icon={Cpu} tone="success" />
+        <StatCard label="驱动引擎模型" value={props.model || '未配置'} icon={Cpu} tone="success" />
         <StatCard
           label="今日历法与节气"
           value={
             props.calendar?.today?.solar_term ||
             props.calendar?.today?.lunar_date ||
             props.calendar?.today?.lunar_str ||
-            '八月初五'
+            '暂无数据'
           }
           icon={Calendar}
           tone="default"
@@ -106,8 +106,8 @@ export function ChatView(props: {
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-sm font-semibold tracking-tight">
-                  公历 {props.calendar?.today?.solar_date || props.calendar?.today?.date || '2026-09-15'} · 农历{' '}
-                  {props.calendar?.today?.lunar_date || props.calendar?.today?.lunar_str || '八月初五'}
+                  公历 {props.calendar?.today?.solar_date || props.calendar?.today?.date || '暂无数据'} · 农历{' '}
+                  {props.calendar?.today?.lunar_date || props.calendar?.today?.lunar_str || '暂无数据'}
                 </span>
                 <span class="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs text-accent-soft-foreground">
                   节气：{props.calendar?.today?.solar_term || '非交节期'}
@@ -145,7 +145,7 @@ export function ChatView(props: {
         <div class="flex items-center gap-2.5 overflow-x-auto pt-3 text-xs">
           <span class="flex shrink-0 items-center gap-1 font-semibold text-muted">
             <Clock class="size-3.5" />
-            {props.calendar?.current_month || 9}月寿星修正者 (
+            {props.calendar.current_month}月寿星修正者 (
             {props.calendar?.total_month_birthdays ?? (props.calendar?.month_heroes || []).length}人):
           </span>
           <div class="flex shrink-0 items-center gap-2">

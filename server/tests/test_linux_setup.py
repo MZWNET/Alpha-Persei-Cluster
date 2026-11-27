@@ -702,7 +702,7 @@ class LinuxSetupTests(unittest.TestCase):
         self.assertIn("location ^~ /.well-known/acme-challenge/", conf_text)
 
         out_text = output.getvalue()
-        self.assertIn("https://ag.moriaruruka.com/web/gm_console.html", out_text)
+        self.assertIn("https://ag.moriaruruka.com/web/", out_text)
 
     def test_wizard_semi_auto_proxy_injection(self):
         output = io.StringIO()

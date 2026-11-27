@@ -185,7 +185,7 @@
                             <Grid ColumnDefinitions="Auto, *, Auto">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE774;" FontSize="14" Foreground="{ThemeResource AccentAAFillColorDefaultBrush}"/>
-                                    <TextBlock x:Name="TxtWebUrl" Text="http://127.0.0.1/web/gm_console.html" FontSize="12" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtWebUrl" Text="http://127.0.0.1/web/" FontSize="12" FontFamily="Consolas" VerticalAlignment="Center"/>
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">

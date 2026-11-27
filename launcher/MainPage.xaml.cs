@@ -32,7 +32,7 @@ public sealed partial class MainPage : Page
     private bool _redeployingCertificate;
     private bool _preparingCertificate;
     private const int MaxLogLines = 2500;
-    private static Uri WebConsoleUrl => new(ServerSupervisor.Instance.ConsoleBaseUri, "/web/gm_console.html");
+    private static Uri WebConsoleUrl => new(ServerSupervisor.Instance.ConsoleBaseUri, "/web/");
     private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromMilliseconds(600) };
 
     private static readonly string[] RequiredHostsDomains =

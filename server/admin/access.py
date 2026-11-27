@@ -284,10 +284,8 @@ def _is_normalized_admin_path(path: str) -> bool:
         "/web",
         "/web/gm_console.html",
         "/web/index.html",
-        "/web/control-panel.html",
         "/static_web/gm_console.html",
         "/static_web/index.html",
-        "/static_web/control-panel.html",
         "/gm_console.html",
         "/control-panel.html",
     }:

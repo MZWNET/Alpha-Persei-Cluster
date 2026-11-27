@@ -217,7 +217,7 @@ AetherGazer Offline Server · Portable Edition
 2. First run prompts a UAC admin elevation; this is expected (the server listens on system ports 443/80/8102 and needs HOSTS redirection);
 3. Click the [Start Server] button in the control panel to launch the local gateway and services;
 4. Certificates: if the game client reports network or certificate errors, use the certificate button in the panel or run "scripts/install-certificate.bat";
-5. GM console: use the embedded panel tab, or open http://localhost/web/gm_console.html in a browser.
+5. GM console: use the embedded panel tab, or open http://localhost/web/ in a browser.
 
 【Troubleshooting】
 If no window appears on a bare system or VM, run "scripts/start-debug.bat" to see the diagnostic output.

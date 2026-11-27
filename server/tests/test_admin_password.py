@@ -555,7 +555,7 @@ class PasswordTests(unittest.TestCase):
 
         web_dist = self.folder / "web" / "dist"
         web_dist.mkdir(parents=True)
-        (web_dist / "gm_console.html").write_text("<html></html>", encoding="utf-8")
+        (web_dist / "index.html").write_text("<html></html>", encoding="utf-8")
         with (
             patch.object(gm_api, "init_gm_api"),
             patch.object(
@@ -567,11 +567,27 @@ class PasswordTests(unittest.TestCase):
         ):
             app = server_net.build_https_app(None)
             client = app.test_client()
-            entry = self.request("GET", "/", client=client, follow_redirects=True)
-            self.assertEqual(entry.status_code, 200)
-            self.assertIn(b"<html", entry.data.lower())
-            entry.close()
-            for path in ("/web/gm_console.html", "/static_web/gm_console.html"):
+            for path in (
+                "/",
+                "/web",
+                "/gm_console.html",
+                "/control-panel.html",
+                "/web/gm_console.html",
+            ):
+                entry = self.request("GET", path, client=client)
+                self.assertEqual(entry.status_code, 302, path)
+                self.assertEqual(entry.headers["Location"], "/web/")
+                entry.close()
+            for path in ("/web/", "/web/agreement.html?tab=support"):
+                entry = self.request("GET", path, client=client)
+                self.assertEqual(entry.status_code, 200, path)
+                self.assertEqual(entry.data, b"<html></html>")
+                entry.close()
+            for path in ("/web/control-panel.html", "/static_web/control-panel.html"):
+                self.assertEqual(
+                    self.request("GET", path, client=client).status_code, 404
+                )
+            for path in ("/web/", "/web/index.html"):
                 head = self.request("HEAD", path, client=client)
                 self.assertEqual(head.status_code, 200)
                 head.close()

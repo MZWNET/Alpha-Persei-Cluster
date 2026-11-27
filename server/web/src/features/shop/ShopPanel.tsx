@@ -2,15 +2,7 @@ import type { ShopCatalogData, ShopGoodsItem, ShopStatsData } from '../../api/sh
 import type { JSX } from '@solidjs/web'
 import { Ban, Filter, LayoutGrid, RotateCcw, ShoppingBag, Sparkles, Store, Table, Tag } from '@lucide/solid'
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
-import { getActiveUid } from '../../api/client'
-import {
-  OFFLINE_DAILY_GOODS_FALLBACK,
-  OFFLINE_SHOP_CATALOG_FALLBACK,
-  fetchShopCatalog,
-  fetchShopGoods,
-  fetchShopStats,
-  resetShopPurchase,
-} from '../../api/shop'
+import { fetchShopCatalog, fetchShopGoods, fetchShopStats, resetShopPurchase } from '../../api/shop'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { StatCard } from '../../components/layout/StatCard'
 import { Alert } from '../../components/ui/Alert'
@@ -30,18 +22,12 @@ type ToastTone = 'success' | 'warning' | 'danger'
 export default function ShopPanel() {
   const { activeUid } = useServer()
 
-  const [catalog, setCatalog] = createSignal<ShopCatalogData>(OFFLINE_SHOP_CATALOG_FALLBACK)
+  const [catalog, setCatalog] = createSignal<ShopCatalogData>({ groups: [], shops: [], total_shops: 0, total_goods: 0 })
   const [activeGroup, setActiveGroup] = createSignal('daily')
   const [selectedShopId, setSelectedShopId] = createSignal(2)
-  const [goods, setGoods] = createSignal<ShopGoodsItem[]>(OFFLINE_DAILY_GOODS_FALLBACK)
-  const [stats, setStats] = createSignal<ShopStatsData>({
-    uid: getActiveUid(),
-    total_shops: 115,
-    total_goods: 3418,
-    daily_refresh_times: 0,
-    daily_refresh_max: 20,
-    sold_out_goods_count: 0,
-  })
+  const [goods, setGoods] = createSignal<ShopGoodsItem[]>([])
+  const [stats, setStats] = createSignal<ShopStatsData | null>(null)
+  const [loadError, setLoadError] = createSignal('')
   const [loadingGoods, setLoadingGoods] = createSignal(false)
 
   const [searchQuery, setSearchQuery] = createSignal('')
@@ -64,22 +50,27 @@ export default function ShopPanel() {
   const loadCatalogAndStats = async () => {
     try {
       const [catRes, statRes] = await Promise.all([fetchShopCatalog(), fetchShopStats(activeUid())])
-      if (catRes.code === 0 && catRes.data) setCatalog(catRes.data)
-      if (statRes.code === 0 && statRes.data) setStats(statRes.data)
+      if (catRes.code !== 0 || !catRes.data) throw new Error(catRes.msg || '加载商店目录失败')
+      if (statRes.code !== 0 || !statRes.data) throw new Error(statRes.msg || '加载商店统计失败')
+      setCatalog(catRes.data)
+      setStats(statRes.data)
+      setLoadError('')
     } catch (e) {
-      console.error('加载商店目录异常:', e)
+      setLoadError(errorMessage(e, '加载商店目录失败'))
     }
   }
 
   const loadGoods = async (shopId: number) => {
     setLoadingGoods(true)
+    setGoods([])
     try {
       const res = await fetchShopGoods(shopId, activeUid())
-      if (res.code === 0 && res.data?.goods && shopId === selectedShopId()) {
+      if (res.code !== 0 || !res.data) throw new Error(res.msg || '加载商店商品失败')
+      if (shopId === selectedShopId()) {
         setGoods(res.data.goods)
       }
     } catch (e) {
-      console.error('加载商店商品异常:', e)
+      if (shopId === selectedShopId()) showToast(errorMessage(e, '加载商店商品失败'), 'danger')
     } finally {
       if (shopId === selectedShopId()) setLoadingGoods(false)
     }
@@ -182,31 +173,36 @@ export default function ShopPanel() {
       />
 
       <Show when={toastMsg()}>{toast => <Alert tone={toast().tone}>{toast().text}</Alert>}</Show>
+      <Show when={loadError()}>{error => <Alert tone="danger">{error()}</Alert>}</Show>
 
-      <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard
-          label="在架官方商店"
-          value={String(stats().total_shops || 116)}
-          unit="个交易区"
-          icon={Store}
-          tone="accent"
-        />
-        <StatCard label="全服收录商品" value={String(stats().total_goods || 7250)} unit="项配置" icon={ShoppingBag} />
-        <StatCard
-          label="今日每日采购刷新"
-          value={`${stats().daily_refresh_times} / ${stats().daily_refresh_max}`}
-          unit="次"
-          icon={RotateCcw}
-          tone={stats().daily_refresh_times >= 20 ? 'danger' : 'warning'}
-        />
-        <StatCard
-          label="当前限购已售罄"
-          value={String(stats().sold_out_goods_count || 0)}
-          unit="项商品"
-          icon={Tag}
-          tone={stats().sold_out_goods_count > 0 ? 'danger' : 'success'}
-        />
-      </div>
+      <Show when={stats()}>
+        {stats => (
+          <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <StatCard
+              label="在架官方商店"
+              value={String(stats().total_shops)}
+              unit="个交易区"
+              icon={Store}
+              tone="accent"
+            />
+            <StatCard label="全服收录商品" value={String(stats().total_goods)} unit="项配置" icon={ShoppingBag} />
+            <StatCard
+              label="今日每日采购刷新"
+              value={`${stats().daily_refresh_times} / ${stats().daily_refresh_max}`}
+              unit="次"
+              icon={RotateCcw}
+              tone={stats().daily_refresh_times >= 20 ? 'danger' : 'warning'}
+            />
+            <StatCard
+              label="当前限购已售罄"
+              value={String(stats().sold_out_goods_count || 0)}
+              unit="项商品"
+              icon={Tag}
+              tone={stats().sold_out_goods_count > 0 ? 'danger' : 'success'}
+            />
+          </div>
+        )}
+      </Show>
 
       <Card class="space-y-5 p-5">
         <div class="flex flex-wrap items-center gap-2 border-b border-separator pb-3">

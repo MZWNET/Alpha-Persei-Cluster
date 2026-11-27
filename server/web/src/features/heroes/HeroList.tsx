@@ -51,7 +51,7 @@ export function HeroList(props: {
   filterType: FilterType
   sortField: SortField
   sortOrder: SortOrder
-  selectedHeroId: number
+  selectedHeroId: number | null
   onKeywordInput: (value: string) => void
   onFilterChange: (value: FilterType) => void
   onSortFieldChange: (value: SortField) => void

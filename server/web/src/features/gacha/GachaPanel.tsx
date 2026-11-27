@@ -11,8 +11,8 @@ import { Alert } from '../../components/ui/Alert'
 import { Badge } from '../../components/ui/Badge'
 import { IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { GACHA_HISTORY_OFFLINE_FALLBACK } from '../../data/gacha_history_fallback'
 import { cn } from '../../lib/classes'
+import { errorMessage } from '../../lib/errors'
 import { useServer } from '../../state/server'
 import {
   activePoolIds,
@@ -25,7 +25,6 @@ import {
   isCorrectedAnchor,
   isPoolLocked,
   isVersion311,
-  offlineCatalog,
   poolsOfCategory,
   softPityStartFor,
   storageKeyGachaCat,
@@ -74,49 +73,15 @@ export default function GachaPanel() {
     localStorage.setItem(storageKeyGachaCat, catId)
   }
 
-  const [pools, setPools] = createSignal<GachaPoolEntry[]>(offlineCatalog)
+  const [pools, setPools] = createSignal<GachaPoolEntry[]>([])
   const [loading, setLoading] = createSignal(false)
   const [presetLoading, setPresetLoading] = createSignal(false)
   const [operatingPid, setOperatingPid] = createSignal<number | null>(null)
   const [toastMsg, setToastMsg] = createSignal<ToastMessage | null>(null)
 
-  const [pityStates, setPityStates] = createSignal<Record<string, PityGroupState>>({
-    hero_precision_90: {
-      pool_group: 'hero_precision_90',
-      since_ssr: 12,
-      since_sr: 3,
-      total_draws: 82,
-      is_up_guaranteed: 0,
-      pity_cap: 90,
-    },
-    hero_precision_70: {
-      pool_group: 'hero_precision_70',
-      since_ssr: 45,
-      since_sr: 6,
-      total_draws: 185,
-      is_up_guaranteed: 1,
-      pity_cap: 70,
-    },
-    hero_standard_70: {
-      pool_group: 'hero_standard_70',
-      since_ssr: 28,
-      since_sr: 2,
-      total_draws: 128,
-      is_up_guaranteed: 0,
-      pity_cap: 70,
-    },
-    weapon_servant_70: {
-      pool_group: 'weapon_servant_70',
-      since_ssr: 0,
-      since_sr: 0,
-      total_draws: 40,
-      is_up_guaranteed: 0,
-      pity_cap: 70,
-    },
-  })
+  const [pityStates, setPityStates] = createSignal<Record<string, PityGroupState>>({})
 
-  const [historyByGroup, setHistoryByGroup] =
-    createSignal<Record<string, DrawRecordItem[]>>(GACHA_HISTORY_OFFLINE_FALLBACK)
+  const [historyByGroup, setHistoryByGroup] = createSignal<Record<string, DrawRecordItem[]>>({})
 
   const [savingPity, setSavingPity] = createSignal(false)
   const [poolFilter, setPoolFilter] = createSignal<PoolFilterState>(defaultPoolFilter)
@@ -140,16 +105,13 @@ export default function GachaPanel() {
   let gachaRequestSeq = 0
   const loadGachaData = async () => {
     const seq = ++gachaRequestSeq
-    if (!server.isOnline()) {
-      setPools(offlineCatalog)
-      return
-    }
     setLoading(true)
     try {
       const res = await fetchGachaPools(server.activeUid())
       if (seq !== gachaRequestSeq) return
+      if (res.code !== 0) throw new Error(res.msg || '获取卡池信息失败')
       if (res.data) {
-        if (res.data.pools && res.data.pools.length > 0) {
+        if (res.data.pools) {
           setPools(res.data.pools)
         }
         if (res.data.pity_states) {
@@ -169,8 +131,7 @@ export default function GachaPanel() {
         }
       }
     } catch (err) {
-      console.warn('[Gacha] 获取卡池信息失败:', err)
-      setPools(prev => (prev && prev.length > 0 ? prev : offlineCatalog))
+      if (seq === gachaRequestSeq) showToast('error', errorMessage(err, '获取卡池信息失败'))
     } finally {
       if (seq === gachaRequestSeq) setLoading(false)
     }
