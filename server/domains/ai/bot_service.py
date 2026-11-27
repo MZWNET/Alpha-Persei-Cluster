@@ -16,10 +16,12 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
 
 import server.domains.ai.bot_config as ai_bot_config
-from server.domains.ai.context_builder import get_context_builder
+from server.domains.ai.context_builder import (
+    assemble_chat_system_prompt,
+    get_context_builder,
+)
 from server.domains.ai.history_manager import get_history_manager
 
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="AIBotWorker")
@@ -441,17 +443,12 @@ def _chat_sync_locked(uid, char_id, user_msg, db, cfg=None, log_fn=None) -> dict
         char_info,
         db=db,
         history=context_history,
+        current_text=user_msg,
+        scope="chat",
     )
-    prompt_parts = []
-    system_prefix: Any = cfg.get("system_prefix")
-    if system_prefix:
-        prompt_parts.append(system_prefix.strip())
-    if persona_prompt.strip():
-        prompt_parts.append(persona_prompt.strip())
-    context_text: Any = context_result.get("text")
-    if context_text:
-        prompt_parts.append(context_text.strip())
-    system_prompt = "\n\n".join(prompt_parts)
+    system_prompt = assemble_chat_system_prompt(
+        cfg, persona_prompt, context_result.get("text", "")
+    )
 
     t0 = time.time()
     is_fallback = False

@@ -31,6 +31,7 @@ from contextlib import contextmanager, suppress
 from typing import Any
 
 from server import SERVER_ROOT
+from server.domains.ai.worldbook import load_reviewed_personas
 
 logger = logging.getLogger(__name__)
 
@@ -6711,13 +6712,20 @@ class AccountDB:
             logger.warning(f"加载 ai_characters_roster.json 失败: {e}")
             return 0
 
+        reviewed_personas = load_reviewed_personas()
         now = int(time.time())
         inserted_count = 0
         for item in roster_data:
             char_id = int(item["char_id"])
+            default_prompt = str(
+                (reviewed_personas.get(char_id) or {}).get("system_prompt")
+                or item.get("system_prompt")
+                or ""
+            )
             try:
                 existing = self.query(
-                    "SELECT char_id FROM ai_characters WHERE char_id = ?", (char_id,)
+                    "SELECT char_id, system_prompt FROM ai_characters WHERE char_id = ?",
+                    (char_id,),
                 )
                 if not existing:
                     self.execute(
@@ -6736,7 +6744,7 @@ class AccountDB:
                             str(item.get("sign") or ""),
                             str(item.get("ip_location") or "深空之眼"),
                             str(item.get("greeting_msg") or ""),
-                            str(item.get("system_prompt") or ""),
+                            default_prompt,
                             int(item.get("is_active", 1)),
                             now,
                             now,
@@ -6760,6 +6768,14 @@ class AccountDB:
                         self.execute(
                             "UPDATE ai_characters SET hero_ids = ? WHERE char_id = ?",
                             (hids, char_id),
+                        )
+                    if (
+                        default_prompt.strip()
+                        and not str(existing[0].get("system_prompt") or "").strip()
+                    ):
+                        self.execute(
+                            "UPDATE ai_characters SET system_prompt = ? WHERE char_id = ?",
+                            (default_prompt, char_id),
                         )
             except Exception as e:
                 logger.warning(f"同步 AI 角色 {char_id} 失败: {e}")
@@ -7080,20 +7096,16 @@ class AccountDB:
 
         if uid:
             prompts = self.get_user_custom_prompts(uid)
-            if cid_str in prompts and str(prompts[cid_str] or "").strip():
-                return str(prompts[cid_str]).strip()
+            if cid_str in prompts:
+                return str(prompts[cid_str] or "").strip()
             if c_row:
                 c_cid_str = str(c_row.get("char_id", ""))
-                if (
-                    c_cid_str
-                    and c_cid_str in prompts
-                    and str(prompts[c_cid_str] or "").strip()
-                ):
-                    return str(prompts[c_cid_str]).strip()
+                if c_cid_str and c_cid_str in prompts:
+                    return str(prompts[c_cid_str] or "").strip()
                 for hid in str(c_row.get("hero_ids", "")).split(","):
                     hid = hid.strip()
-                    if hid and hid in prompts and str(prompts[hid] or "").strip():
-                        return str(prompts[hid]).strip()
+                    if hid and hid in prompts:
+                        return str(prompts[hid] or "").strip()
 
         # 全局兜底
         if c_row and c_row.get("system_prompt"):

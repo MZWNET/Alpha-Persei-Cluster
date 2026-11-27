@@ -10,7 +10,10 @@ import time
 import server.domains.ai.bot_config as ai_bot_config
 import server.domains.ai.bot_service as ai_bot_service
 from server.domains.ai.calendar import get_calendar_events
-from server.domains.ai.context_builder import get_context_builder
+from server.domains.ai.context_builder import (
+    assemble_chat_system_prompt,
+    get_context_builder,
+)
 from server.domains.ai.history_manager import get_history_manager
 from server.domains.ai.translator import AITranslator
 from server.engine.event_bus import Events, bus
@@ -123,8 +126,15 @@ def _greet_character(db, uid, cid, events, today, send_message):
                 "星期日",
             )[now.weekday()],
         )
+        event_hints = " ".join(str(item.get("name") or "") for item in events)
         context = get_context_builder().build(
-            uid, character, db=db, history=history, now=now.replace(tzinfo=None)
+            uid,
+            character,
+            db=db,
+            history=history,
+            now=now.replace(tzinfo=None),
+            current_text=event_hints,
+            scope="proactive",
         )
         notification = (
             f"【本轮系统事件通知，仅用于生成，不保存为管理员发言】日期：{day}。"
@@ -134,15 +144,8 @@ def _greet_character(db, uid, cid, events, today, send_message):
             "若未列出生日或节日，不要自行编造。称呼与关系遵循实际上下文。"
             "只输出角色说的话，不输出标题、事件通知或系统说明；不要声称发放了道具或邮件。"
         )
-        system_prompt = "\n\n".join(
-            part.strip()
-            for part in (
-                cfg.get("system_prefix", ""),
-                persona,
-                context.get("text", ""),
-                notification,
-            )
-            if part.strip()
+        system_prompt = assemble_chat_system_prompt(
+            cfg, persona, context.get("text", ""), extra_text=notification
         )
         # Some model adapters require a final user turn. It is an ephemeral event task,
         # never passed to chat_sync and never stored as a fabricated player message.

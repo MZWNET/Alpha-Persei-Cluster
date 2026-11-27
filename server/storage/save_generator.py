@@ -616,6 +616,7 @@ def build_save_workspace(options, uid, *, master=None, now=None):
                 "save.support_mail_version",
                 str(cfg.get("support_mail_version", 1)) if mail_ids else "0",
             )
+            db.sync_ai_characters()
         if db.query("SELECT uid FROM users") != [{"uid": uid}]:
             raise ValueError("新档出现非主人账号")
         plan.update(

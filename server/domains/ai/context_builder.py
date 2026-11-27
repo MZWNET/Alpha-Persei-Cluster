@@ -12,6 +12,9 @@ import os
 import re
 import threading
 
+import server.domains.ai.bot_config as ai_bot_config
+import server.domains.ai.worldbook as ai_worldbook
+
 DEFAULT_FRAGMENTS_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "data", "ai_prompt_fragments.json"
 )
@@ -24,9 +27,30 @@ def _safe_display_text(value, fallback: str, max_length: int = 32) -> str:
     return cleaned[:max_length] or fallback
 
 
+def assemble_chat_system_prompt(
+    cfg: dict, persona_prompt: str, context_text: str, extra_text: str = ""
+) -> str:
+    prefix = str(cfg.get("system_prefix") or "").strip()
+    default_prefix = str(
+        ai_bot_config.get_default_config().get("system_prefix") or ""
+    ).strip()
+    if prefix and prefix == default_prefix and context_text:
+        prefix = "你正在与《深空之眼》的管理员进行游戏内私聊。"
+    return "\n\n".join(
+        part.strip()
+        for part in (prefix, persona_prompt, context_text, extra_text)
+        if part.strip()
+    )
+
+
 class AIContextBuilder:
-    def __init__(self, fragments_path: str = DEFAULT_FRAGMENTS_PATH):
+    def __init__(
+        self,
+        fragments_path: str = DEFAULT_FRAGMENTS_PATH,
+        worldbook_path: str | None = ai_worldbook.DEFAULT_WORLDBOOK_PATH,
+    ):
         self.fragments_path = fragments_path
+        self.worldbook_path = worldbook_path
         self._fragments = None
         self._lock = threading.Lock()
 
@@ -100,7 +124,17 @@ class AIContextBuilder:
             return "evening"
         return "night"
 
-    def build(self, uid: int, character: dict, db=None, history=None, now=None) -> dict:
+    def build(
+        self,
+        uid: int,
+        character: dict,
+        db=None,
+        history=None,
+        now=None,
+        current_text: str | None = None,
+        scope: str = "chat",
+        worldbook_tags=None,
+    ) -> dict:
         fragments = self._load()
         now = now or _datetime.datetime.now()
         applied = []
@@ -109,6 +143,24 @@ class AIContextBuilder:
         header = fragments.get("context_header")
         if isinstance(header, str) and header.strip():
             lines.append(header.strip())
+
+        for key in ("role_guard", "term_glossary_head"):
+            text = fragments.get(key)
+            if isinstance(text, str) and text.strip():
+                lines.append(text.strip())
+                applied.append(key)
+
+        worldbook = ai_worldbook.match_worldbook(
+            char_info=character,
+            history=history,
+            current_text=current_text,
+            scope=scope,
+            worldbook_tags=worldbook_tags,
+            worldbook_path=self.worldbook_path,
+        )
+        if worldbook.get("lines"):
+            lines.append("【关联世界设定】\n" + "\n".join(worldbook["lines"]))
+            applied.append("worldbook")
 
         user_row = self._query_one(
             db, "SELECT nick FROM users WHERE uid=?", (int(uid),)
@@ -171,10 +223,16 @@ class AIContextBuilder:
                 lines.append(birthday_fragment.strip())
                 applied.append("birthday")
 
+        output_style = fragments.get("output_style")
+        if isinstance(output_style, str) and output_style.strip():
+            lines.append(output_style.strip())
+            applied.append("output_style")
+
         return {
             "text": "\n".join(lines).strip(),
             "version": int(fragments.get("version", 0) or 0),
             "applied": applied,
+            "worldbook_hits": worldbook.get("hits", []),
         }
 
 

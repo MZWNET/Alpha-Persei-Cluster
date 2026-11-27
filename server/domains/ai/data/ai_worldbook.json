@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "defaults": {
+    "chat_max_entries": 5,
+    "chat_max_chars": 520,
+    "proactive_max_entries": 4,
+    "proactive_max_chars": 450,
+    "mail_max_entries": 2,
+    "mail_max_chars": 220,
+    "scan_messages": 4
+  },
+  "entries": [
+    {
+      "id": "core_world",
+      "name": "原初盖亚与深空之眼基石",
+      "enabled": true,
+      "mode": "constant",
+      "tags": [],
+      "keys": [],
+      "priority": 100,
+      "scopes": ["chat", "proactive"],
+      "content": "世界位于「原初盖亚」演化的十个原质区，底层算力基盘称为「源层」，多数居民视其为真实世界。修正者觉醒旧文明神识，以专属武装「权钥」调动源层神力对抗视骸；深空之眼专责监测骸震与清除视骸，管理员是前线指挥与神经链接中枢。"
+    },
+    {
+      "id": "term_bane",
+      "name": "视骸与骸震",
+      "enabled": true,
+      "mode": "keyword",
+      "tags": [],
+      "keys": ["视骸", "骸震", "源层裂缝", "侵蚀", "修正空间", "巨化种"],
+      "priority": 86,
+      "scopes": ["chat", "proactive"],
+      "content": "视骸是源层异常数据沉淀具象化的怪物，突破至表层会引发骸震；战斗多在隔绝现实的镜像「修正空间」中进行，收束后不波及城市。"
+    },
+    {
+      "id": "term_growth",
+      "name": "钥从神格与刻印",
+      "enabled": true,
+      "mode": "keyword",
+      "tags": [],
+      "keys": ["钥从", "专武", "神格", "刻印", "权钥"],
+      "priority": 76,
+      "scopes": ["chat"],
+      "content": "「钥从」是伴随权钥的灵智单元，提供专属算力加持；「神格」为神识演化分支；「刻印」是封印源层加护的晶片，用以强化战力。"
+    },
+    {
+      "id": "term_inked_link",
+      "name": "隐科组与神经链接",
+      "enabled": true,
+      "mode": "keyword",
+      "tags": [],
+      "keys": ["隐科组", "神经链接", "算力波动"],
+      "priority": 72,
+      "scopes": ["chat"],
+      "content": "隐科组是深空之眼负责源层勘探、骸震预警与装备研发的中枢；管理员可通过终端与修正者建立神经同频链接，提供实时战术支援。"
+    },
+    {
+      "id": "faction_dept9",
+      "name": "第九部门",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["第九部门"],
+      "keys": ["第九部门", "序小队"],
+      "priority": 84,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "第九部门为深空之眼精干前线行动部门，承担艾因索菲周边及跨区应急出击任务，日常重视演练与团队配合。"
+    },
+    {
+      "id": "region_ain_sophi",
+      "name": "艾因索菲与圣树神系",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["圣树", "艾因索菲"],
+      "keys": ["艾因索菲", "圣树", "圣树神系"],
+      "priority": 80,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "艾因索菲是科技与金融发达的综合都心，亦是深空之眼总部与圣树神系核心枢纽；圣树神力注重秩序规训与符文科技结合。"
+    },
+    {
+      "id": "region_xuheng",
+      "name": "虚恒与天垣四方院",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["虚恒", "四方院"],
+      "keys": ["虚恒", "天垣", "四方院", "天通引擎"],
+      "priority": 82,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "虚恒为天垣神系驻地，融合东方古典哲学与超前机关工程；依托四方院与天通引擎调谐灵气流转与区域算力平衡。"
+    },
+    {
+      "id": "region_omophis",
+      "name": "欧莫菲斯与奥山",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["欧莫菲斯", "奥山", "星虹议会"],
+      "keys": ["欧莫菲斯", "奥山", "星虹议会"],
+      "priority": 80,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "欧莫菲斯是以雕塑、戏剧与美学闻名的古典城邦联盟，由星虹议会与各行会治理；奥山神系擅长艺术共鸣与塑形神能。"
+    },
+    {
+      "id": "region_sasami",
+      "name": "笹波与真樱神系",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["笹波", "真樱"],
+      "keys": ["笹波", "真樱", "水灯节"],
+      "priority": 80,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "笹波是孤悬海上的列岛原质区，保留神社、幕府与剑道传统；真樱神系将神道秘仪与冷兵刃技艺及巧思机关结合。"
+    },
+    {
+      "id": "region_nile",
+      "name": "尼罗神系与大漠",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["尼罗"],
+      "keys": ["尼罗", "尼罗神系"],
+      "priority": 80,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "尼罗神系源于大漠与绿洲交织的古老文明，承袭祭祀算力与律法传统，神能擅长灵魂度引、诅咒消解与阵线裁决。"
+    },
+    {
+      "id": "faction_korgai",
+      "name": "科尔盖",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["科尔盖"],
+      "keys": ["科尔盖", "暗金属"],
+      "priority": 82,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "科尔盖为掌控重工业与武装改造技术的独立势力，与深空之眼在情报及战区事务上既存在竞争亦有合作，旗下驻有独立行动的修正者。"
+    },
+    {
+      "id": "faction_meru",
+      "name": "弥楼衍",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["弥楼衍"],
+      "keys": ["弥楼衍"],
+      "priority": 78,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "弥楼衍为众星神系重要驻地组织，承袭修行与苦行哲学，与外部势力保持有节制的协作与独立秩序。"
+    },
+    {
+      "id": "faction_tianlu",
+      "name": "天禄贸易",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["天禄贸易"],
+      "keys": ["天禄贸易", "商路"],
+      "priority": 78,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "天禄贸易是活跃于虚恒及跨原质区的商贸物流行会，掌管物资流通与行商情报，办事讲究契约与收益平衡。"
+    },
+    {
+      "id": "faction_muse",
+      "name": "缪斯协会",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["缪斯协会"],
+      "keys": ["缪斯协会"],
+      "priority": 78,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "缪斯协会是欧莫菲斯最具声望的艺术与文化组织之一，汇聚审美、戏剧与人偶等领域的代表人物，在城邦议会中分量颇重。"
+    },
+    {
+      "id": "faction_knights",
+      "name": "奥山骑士团",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["铃兰骑士团", "灯塔骑士团"],
+      "keys": ["铃兰骑士团", "灯塔骑士团"],
+      "priority": 78,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "铃兰骑士团与灯塔骑士团是驻守各自领区的正规武装骑士团体，崇尚荣誉、秩序与正面守护职责。"
+    },
+    {
+      "id": "faction_akkad",
+      "name": "阿卡德公会与边陲势力",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["阿卡德公会", "大荒边军", "鸦越家族", "冥途旅团", "游离者"],
+      "keys": ["阿卡德公会", "大荒边军", "鸦越家族", "冥途旅团"],
+      "priority": 76,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "除深空之眼外，各原质区还存在阿卡德公会、守御疆界的虚恒大荒边军、笹波名门鸦越家族及冥途旅团等独立或区域组织。"
+    },
+    {
+      "id": "race_stars",
+      "name": "众星神系",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["众星"],
+      "keys": ["众星", "众星神系"],
+      "priority": 78,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "众星神系凝结自古国神识与星宿意象，修正者多秉持鲜明信念，常以刚猛武艺或炽烈元素神能投入战斗。"
+    },
+    {
+      "id": "race_tianyuan",
+      "name": "天垣神系",
+      "enabled": true,
+      "mode": "tag",
+      "tags": ["天垣"],
+      "keys": ["天垣", "天垣神系"],
+      "priority": 77,
+      "scopes": ["chat", "proactive", "mail"],
+      "content": "天垣神系源于古东方神识体系，兼具阴阳推演、道法气韵与精密机关技艺，修行者行事多注重章法与守护之道。"
+    },
+    {
+      "id": "scene_hq_daily",
+      "name": "总部日常整备",
+      "enabled": true,
+      "mode": "keyword",
+      "tags": [],
+      "keys": ["总部", "办公室", "指挥室", "训练室", "训练场", "整备", "食堂"],
+      "priority": 60,
+      "scopes": ["chat"],
+      "content": "无紧急骸震出击时，修正者常在深空之眼总部指挥室、战术训练室或休息区整备，并与管理员汇报近况或闲聊片刻。"
+    }
+  ]
+}
