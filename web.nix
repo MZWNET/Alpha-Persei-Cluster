@@ -26,7 +26,7 @@ in
       inherit (finalAttrs) pname version src sourceRoot;
       inherit pnpm;
       fetcherVersion = 5;
-      hash = "sha256-wEtiaX87vonsnSA7vJ1lUePkHi6zj9Bl2tWfurTg9y8=";
+      hash = "sha256-ASNpKTb8Pb4sloP5dm2Ufw7dMCYkr7d7DZHHoabJxHs=";
     };
     nativeBuildInputs = [node-bin.lts pnpm pnpmConfigHook];
     buildPhase = ''
