@@ -7,6 +7,7 @@ http_routes.py — V5 HTTPS SDK/静态/证书/CDN catch-all 路由层
 """
 
 import collections
+import contextlib
 import json
 import mimetypes
 import os
@@ -17,9 +18,14 @@ import uuid
 from flask import Response, jsonify, redirect, request, send_file
 
 import server.engine.generator as _gen
+import server.network.certificates as gen_cert
 import server.resource_delivery.cdn.proxy as cdn_proxy
 from server import SERVER_ROOT
 from server.engine.logger import log as _logger_log
+from server.network.http.bilibili_sdk import (
+    dispatch_bilibili_request,
+    extract_mix_channel_login,
+)
 
 _LATEST_CLIENT_PLATFORM = ["pc"]
 _PC_INSTALL_URLS = {
@@ -80,7 +86,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
 
     def pc_startup_peer():
         peer = request.remote_addr or ""
-        local = peer in ("127.0.0.1", "::1")
+        local = gen_cert.is_loopback_ip(peer)
         forwarded = request.headers.get("X-Real-IP") if local else None
         return forwarded or peer, local and not forwarded and not request.headers.get(
             "X-Forwarded-For"
@@ -137,26 +143,57 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
 
         raw_body = request.get_data()
         b_preview = raw_body[:300]
-        b_str = (
-            f" body={b_preview.decode('utf-8', errors='ignore')}" if b_preview else ""
-        )
         client_ip = request.headers.get("X-Forwarded-For") or request.remote_addr or ""
         ua = request.headers.get("User-Agent", "")
-        print(
-            f"[HTTPS] [{request.method}] from={client_ip} host={host} path={path} qs={qs}{b_str}",
-            flush=True,
+        is_bili_sdk = (
+            host.endswith((".biligame.com", ".biligame.net"))
+            or host in ("biligame.com", "biligame.net")
+            or path.startswith(
+                (
+                    "/api/pcg/",
+                    "/api/agreement/",
+                    "/api/external/",
+                    "/app/pcg/",
+                    "/collector/api/",
+                    "/tool/pcgame/",
+                    "/cg/api/",
+                )
+            )
         )
+        body_decoded = raw_body.decode("utf-8", errors="ignore")
+        if is_bili_sdk or "access_key=" in qs or "channelLoginRespInfo" in body_decoded:
+            print(
+                f"[HTTPS] [{request.method}] from={client_ip} host={host} path={path} (sdk redacted)",
+                flush=True,
+            )
+        else:
+            b_str = (
+                f" body={b_preview.decode('utf-8', errors='ignore')}"
+                if b_preview
+                else ""
+            )
+            print(
+                f"[HTTPS] [{request.method}] from={client_ip} host={host} path={path} qs={qs}{b_str}",
+                flush=True,
+            )
 
         # 详细抓取客户端日志上报（崩溃、初始化异常、埋点）
-        if "log" in path or "report" in path or "client" in path or "ta.ys4fun" in host:
-            try:
-                body_decoded = raw_body.decode("utf-8", errors="ignore")
+        if (
+            not is_bili_sdk
+            and "channelLoginRespInfo" not in body_decoded
+            and not path.endswith(("/pass/user/login", "/pass/user/logout"))
+            and (
+                "log" in path
+                or "report" in path
+                or "client" in path
+                or "ta.ys4fun" in host
+            )
+        ):
+            with contextlib.suppress(Exception):
                 print(
                     f"[CLIENT REPORT] path={path} host={host} UA={ua}\n  BODY={body_decoded}",
                     flush=True,
                 )
-            except Exception:
-                pass
 
         # 1. 处理 OPTIONS 预检请求
         if request.method == "OPTIONS":
@@ -167,6 +204,18 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
             )
             resp.headers["Access-Control-Allow-Headers"] = "*"
             return resp
+
+        bili_req_json = request.get_json(silent=True) or {}
+        bili_hit = dispatch_bilibili_request(
+            host, path, request.args, request.form, bili_req_json
+        )
+        if bili_hit is not None:
+            bili_status, bili_payload, bili_mime = bili_hit
+            if isinstance(bili_payload, (bytes, bytearray)):
+                return Response(bili_payload, status=bili_status, mimetype=bili_mime)
+            bili_resp = jsonify(bili_payload)
+            bili_resp.status_code = bili_status
+            return bili_resp
 
         static_web_dir = os.path.join(SERVER_ROOT, "web", "dist")
 
@@ -955,17 +1004,22 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                 )
 
             # 默认返回区服列表 (action=server)
+            from server.network.server import is_host_ip_explicit
+
             request.args.get("mixId", str(_gen.DEFAULT_UID))
-            client_ip = (
+            raw_peer = (request.remote_addr or "").strip()
+            forwarded_ip = (
                 request.headers.get("X-Real-IP")
                 or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-                or request.remote_addr
-                or ""
             )
-            if lan_ip and lan_ip not in ("127.0.0.1", "::1", "localhost"):
-                gw_ip = lan_ip
+            client_ip = forwarded_ip or raw_peer
+            direct_loopback = gen_cert.is_loopback_ip(raw_peer) and not forwarded_ip
+            if gen_cert.is_loopback_ip(lan_ip):
+                gw_ip = gen_cert.resolve_client_target_ip(client_ip, lan_ip)
+            elif direct_loopback and not is_host_ip_explicit():
+                gw_ip = "127.0.0.1"
             else:
-                gw_ip = "127.0.0.1" if client_ip in ("127.0.0.1", "::1") else lan_ip
+                gw_ip = lan_ip
 
             # 动态生成多存档自适应区服列表 (Slot 1..32)
             from server.storage.save_slot_manager import get_slot_manager
@@ -973,7 +1027,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
             slot_mgr = get_slot_manager()
             slot_mgr.base_port = gw_port
             slot_mgr.game_port = game_port
-            slot_mgr.configure_host(gw_ip)
+            slot_mgr.configure_host(lan_ip or gw_ip)
             refresh_started = time.monotonic()
             refresh_result = slot_mgr.wait_for_gateway_refresh(client_ip)
             core.log(
@@ -1213,7 +1267,9 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
             )
             return bool(curr_ver == "229" and plat == "ios" and pay_on)
 
-        # 7. Mix SDK 登录（/mix-sdk-api/pass/user/login）
+        if "mix-sdk-api" in path and path.endswith("/pass/user/logout"):
+            return jsonify({"errorCode": "0"})
+
         if "mix-sdk-api" in path and path.endswith("/pass/user/login"):
             from server.network.client_version import http_platform
 
@@ -1221,8 +1277,13 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
             record_client_platform(platform)
             from server.resource_delivery.versions import PLATFORM_CHANNEL_IDS
 
-            channel_id = int(PLATFORM_CHANNEL_IDS[platform])
-            channel_user_id = "1012030496969579190"
+            req_json = request.get_json(silent=True) or {}
+            channel_id, target_channel_id, channel_user_id = extract_mix_channel_login(
+                request.args,
+                request.form,
+                req_json,
+                int(PLATFORM_CHANNEL_IDS[platform]),
+            )
             # The PC SDK expects a long JSON id. Keep the SDK account stable
             # across save switches, including saves with small role UIDs.
             mix_uid = _gen.LEGACY_UID
@@ -1246,7 +1307,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                         "totalRecharge": 0,
                         "registerFlag": False,
                         "inviteLimit": False,
-                        "targetChannelId": 7,
+                        "targetChannelId": target_channel_id,
                     },
                 }
             )
@@ -1476,8 +1537,8 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                 or ""
             )
             # Official Mix SDK request channels, distinct from Manifest plugin IDs.
-            # Android official and iOS both use 7; PC official uses 9.
-            known_channels = {"9": ("pc",), "7": ("ios", "android")}
+            # Android official and iOS both use 7; PC official uses 9; PC Bilibili uses 10
+            known_channels = {"9": ("pc",), "10": ("pc",), "7": ("ios", "android")}
             if (
                 plat in ("pc", "android", "ios")
                 and chid in known_channels

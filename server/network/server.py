@@ -30,6 +30,7 @@ from server.network.transport import FrameParser, pack_down, unpack_up
 _CUR_DIR = os.path.dirname(os.path.abspath(__file__))
 
 _HOST_IP = [gen_cert.get_default_lan_ip()]
+_HOST_IP_EXPLICIT = [True]
 
 
 def get_host_ip():
@@ -41,6 +42,14 @@ def set_host_ip(ip):
     """设置宿主机局域网 IP。"""
     if ip and ip != "0.0.0.0":
         _HOST_IP[0] = str(ip)
+
+
+def set_host_ip_explicit(explicit):
+    _HOST_IP_EXPLICIT[0] = bool(explicit)
+
+
+def is_host_ip_explicit():
+    return bool(_HOST_IP_EXPLICIT[0])
 
 
 # 全量数据初始化/快照帧（通常仅在登录洪流或初次拉取时全量下发一次）：
@@ -393,6 +402,7 @@ class GameHandler(socketserver.StreamRequestHandler):
             codec_encode=self.server.codec_encode,
             codec_decode=self.server.codec_decode,
             log=self.server.core.log,
+            peer_ip=self.client_address[0],
         )
 
         sent_sc_counts = collections.defaultdict(int)
@@ -761,9 +771,7 @@ class GatewayHandler(socketserver.StreamRequestHandler):
                             or _HOST_IP[0]
                             or get_host_ip()
                         )
-                        game_ip = (
-                            "127.0.0.1" if peer_ip in ("127.0.0.1", "::1") else lan_ip
-                        )
+                        game_ip = gen_cert.resolve_client_target_ip(peer_ip, lan_ip)
 
                         from server.storage.save_slot_manager import (
                             SLOT_INDEX_DELETE_TOGGLE,

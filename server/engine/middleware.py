@@ -158,6 +158,7 @@ class HandlerCtx:
         codec_encode=None,
         codec_decode=None,
         log=None,
+        peer_ip=None,
     ):
         self.uid = 0
         self.send_push = None
@@ -168,6 +169,7 @@ class HandlerCtx:
         self.generator = generator  # lib/generator 模块（结算推送 15009/17009）
         self.codec_encode = codec_encode  # codec.encode
         self.codec_decode = codec_decode  # codec.decode
+        self.peer_ip = peer_ip
         # 默认落盘日志器；外部可注入自定义 log（测试/对接时）
         self._log_sink = log or (
             lambda msg, level="INFO", **kw: _file_log(msg, level, **kw)
@@ -3401,9 +3403,11 @@ def h_54030(req, ctx):
     if not isinstance(_p03, (bytes, bytearray, memoryview)) or not _p03:
         raise ValueError("Dynamic sc_54003 is missing")
     _p03 = bytes(_p03)
+    from server.network.certificates import resolve_client_target_ip
+
     next_seq = [ctx.battle_seq[0]]
     bid = _gen_battle_id(next_seq)
-    battle_ip = _BATTLE_IP[0] or "127.0.0.1"
+    battle_ip = resolve_client_target_ip(ctx.peer_ip, _BATTLE_IP[0] or "127.0.0.1")
     _p07 = (
         ctx.codec_encode(
             "sc_54007",

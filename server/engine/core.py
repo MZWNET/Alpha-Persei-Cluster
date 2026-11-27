@@ -120,6 +120,7 @@ class Connection:
         "codec_encode",
         "codec_decode",
         "log",
+        "peer_ip",
         "battle_id",
         "battle_stage",
         "battle_seq",
@@ -140,6 +141,7 @@ class Connection:
         codec_encode=None,
         codec_decode=None,
         log=None,
+        peer_ip=None,
     ):
         self.uid = uid
         self.db = db
@@ -147,6 +149,7 @@ class Connection:
         self.codec_encode = codec_encode
         self.codec_decode = codec_decode
         self.log = log
+        self.peer_ip = peer_ip
         self.battle_id = [None]
         self.battle_stage = [0]
         self.battle_seq = [0]
@@ -168,6 +171,7 @@ class Connection:
                 codec_encode=self.codec_encode,
                 codec_decode=self.codec_decode,
                 log=self.log,
+                peer_ip=self.peer_ip,
             )
             # 同步连接级状态
             self._ctx.battle_id = self.battle_id
@@ -175,6 +179,7 @@ class Connection:
             self._ctx.battle_seq = self.battle_seq
             self._ctx.chat_srv = self.chat_srv
             self._ctx.send_push = getattr(self, "send_push", None)
+        self._ctx.peer_ip = self.peer_ip
         self._ctx.client_platform = self.client_platform
         self._ctx.resource_version = self.resource_version
         return self._ctx
