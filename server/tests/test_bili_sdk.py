@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 import server.network.certificates as gen_cert
 import server.network.server as server_net
@@ -92,6 +93,7 @@ class BiliSdkAndManifestTests(unittest.TestCase):
         self.assertEqual(rsa_resp["code"], 0)
         self.assertEqual(len(rsa_resp["hash"]), 16)
         pub_key = serialization.load_pem_public_key(rsa_resp["rsa_key"].encode("ascii"))
+        assert isinstance(pub_key, rsa.RSAPublicKey)
         self.assertEqual(pub_key.key_size, 1024)
 
         login_resp = self.client.post(
@@ -226,7 +228,7 @@ class BiliSdkAndManifestTests(unittest.TestCase):
             encoding="utf-8"
         )
         m = re.search(r"RequiredHostsDomains\s*=\s*\[(.*?)\];", main_cs, re.S)
-        self.assertIsNotNone(m)
+        assert m is not None
         hosts_domains = set(re.findall(r'"([^"]+)"', m.group(1)))
         self.assertTrue(
             required_bili.issubset(hosts_domains), required_bili - hosts_domains
