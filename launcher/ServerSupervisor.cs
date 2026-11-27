@@ -86,7 +86,7 @@ public sealed class ServerSupervisor : IDisposable
         }
 
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        standardCandidates.AddRange([
+        standardCandidates.AddRange((string[])[
             Path.Combine(localAppData, "Python", "bin", "python.exe"),
             Path.Combine(localAppData, "Programs", "Python", "Python314", "python.exe"),
             Path.Combine(localAppData, "Programs", "Python", "Python313", "python.exe"),
