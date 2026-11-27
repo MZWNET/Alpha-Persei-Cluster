@@ -316,7 +316,7 @@ public sealed class ServerSupervisor : IDisposable
     /// <summary>
     /// 精准检测并强杀占用指定端口的残留孤儿/守护进程（彻底治愈端口占用死锁）
     /// </summary>
-    public int KillPortHolders(IEnumerable<int>? ports = null)
+    public int KillPortHolders(IEnumerable<int>? ports = null, bool ownedOnly = false)
     {
         ports ??= DefaultServerPorts;
         var portSet = new HashSet<int>(ports);
@@ -332,6 +332,7 @@ public sealed class ServerSupervisor : IDisposable
             try
             {
                 var proc = Process.GetProcessById(pid);
+                if (ownedOnly && _jobObject?.Contains(proc) != true) continue;
                 string procName = proc.ProcessName;
                 LogReceived?.Invoke($"[PortManager] 正在终止占用服务端口的进程: {procName} (PID: {pid})...");
                 proc.Kill(entireProcessTree: true);
@@ -440,8 +441,7 @@ public sealed class ServerSupervisor : IDisposable
             // 启动前先执行一次端口卫士守护，防止老残留进程霸占端口引发死锁
             if (cleanOldPorts)
             {
-                try { KillPortHolders(); }
-                catch { }
+                KillPortHolders(ownedOnly: true);
             }
 
             string pythonExe = FindPythonPath();
@@ -524,34 +524,37 @@ public sealed class ServerSupervisor : IDisposable
     {
         lock (_lock)
         {
-            AppConfigManager.ClearServerState();
-            IsAttached = false;
-
-            if (_serverProcess != null && !_serverProcess.HasExited)
+            if (IsAttached)
             {
-                try
-                {
-                    LogReceived?.Invoke("[ServerSupervisor] 正在停止服务端进程树...");
-                    _serverProcess.Kill(entireProcessTree: true);
-                    _serverProcess.WaitForExit(3000);
-                }
-                catch (Exception ex)
-                {
-                    LogReceived?.Invoke($"[ServerSupervisor WARNING] 终止主进程异常: {ex.Message}");
-                }
-                finally
-                {
-                    _serverProcess.Dispose();
-                    _serverProcess = null;
-                }
+                DetachServer();
             }
-
-            // 联动「端口管理」进行清理，释放后台可能残留的孤儿进程
-            try
+            else
             {
-                KillPortHolders();
+                var process = _serverProcess;
+                // WaitForExit 会在当前线程同步触发 Exited，回调会把字段置空
+                _serverProcess = null;
+                if (process != null)
+                {
+                    AppConfigManager.ClearServerState();
+                    if (!process.HasExited)
+                    {
+                        try
+                        {
+                            LogReceived?.Invoke("[ServerSupervisor] 正在停止服务端进程树...");
+                            process.Kill(entireProcessTree: true);
+                            process.WaitForExit(3000);
+                        }
+                        catch (Exception ex)
+                        {
+                            LogReceived?.Invoke($"[ServerSupervisor WARNING] 终止主进程异常: {ex.Message}");
+                        }
+                    }
+                    process.Dispose();
+                }
+
+                // 联动「端口管理」清理本面板作业内残留的孤儿进程
+                KillPortHolders(ownedOnly: true);
             }
-            catch { }
 
             StateChanged?.Invoke(false);
         }

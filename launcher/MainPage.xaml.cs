@@ -156,7 +156,7 @@ public sealed partial class MainPage : Page
         if (ServerSupervisor.Instance.IsRunning)
         {
             BtnToggleServer.IsEnabled = false;
-            StatusText.Text = "正在终止服务...";
+            StatusText.Text = ServerSupervisor.Instance.IsAttached ? "正在解除接管..." : "正在终止服务...";
             ServerSupervisor.Instance.StopServer();
             BtnToggleServer.IsEnabled = true;
             UpdateUIState(false);
@@ -506,7 +506,7 @@ public sealed partial class MainPage : Page
     {
         if (isRunning)
         {
-            BtnServerText.Text = "终止服务 (Terminate)";
+            BtnServerText.Text = ServerSupervisor.Instance.IsAttached ? "解除接管 (Detach)" : "终止服务 (Terminate)";
             BtnServerIcon.Glyph = "\uE71A";
         }
         else

@@ -22,6 +22,10 @@ public sealed class JobObject : IDisposable
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsProcessInJob(IntPtr hProcess, IntPtr hJob, [MarshalAs(UnmanagedType.Bool)] out bool result);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(IntPtr hObject);
 
     private const int JobObjectExtendedLimitInformation = 9;
@@ -108,6 +112,12 @@ public sealed class JobObject : IDisposable
         {
             // 如果进程已经退出或无法分配，忽略非致命错误
         }
+    }
+
+    public bool Contains(Process process)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return IsProcessInJob(process.Handle, _handle, out bool result) && result;
     }
 
     public void Dispose()

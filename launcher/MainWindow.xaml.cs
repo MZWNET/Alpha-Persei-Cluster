@@ -122,11 +122,11 @@ public sealed partial class MainWindow : Window
     {
         if (_isDialogShowing) return;
 
-        bool isServerRunning = ServerSupervisor.Instance.IsRunning;
+        bool ownsRunningServer = ServerSupervisor.Instance.IsRunning && !ServerSupervisor.Instance.IsAttached;
         var pref = AppConfigManager.CloseAction;
 
         // 若服务在运行，且用户已配置了直接执行策略（非每次询问）
-        if (isServerRunning)
+        if (ownsRunningServer)
         {
             if (pref == CloseActionPreference.KillServer)
             {
@@ -147,7 +147,7 @@ public sealed partial class MainWindow : Window
         _isDialogShowing = true;
         try
         {
-            await ShowCloseConfirmDialogAsync(isServerRunning);
+            await ShowCloseConfirmDialogAsync(ownsRunningServer);
         }
         finally
         {
@@ -155,7 +155,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task ShowCloseConfirmDialogAsync(bool isServerRunning)
+    private async Task ShowCloseConfirmDialogAsync(bool ownsRunningServer)
     {
         var xamlRoot = this.Content?.XamlRoot ?? RootFrame.XamlRoot;
         if (xamlRoot == null)
@@ -177,7 +177,7 @@ public sealed partial class MainWindow : Window
         var panel = new StackPanel { Spacing = 8 };
         ContentDialog dialog;
 
-        if (isServerRunning)
+        if (ownsRunningServer)
         {
             panel.Children.Add(new TextBlock
             {
@@ -209,7 +209,9 @@ public sealed partial class MainWindow : Window
         {
             panel.Children.Add(new TextBlock
             {
-                Text = "确定要退出 Local Server 管理宿主吗？",
+                Text = ServerSupervisor.Instance.IsAttached
+                    ? "当前服务端由外部启动，本面板仅接管监控，退出后将解除接管，服务端在后台继续运行。\n确定要退出 Local Server 管理宿主吗？"
+                    : "确定要退出 Local Server 管理宿主吗？",
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 13
             });
@@ -228,7 +230,7 @@ public sealed partial class MainWindow : Window
 
         var result = await dialog.ShowAsync();
 
-        if (isServerRunning)
+        if (ownsRunningServer)
         {
             if (result == ContentDialogResult.Primary)
             {
@@ -256,6 +258,7 @@ public sealed partial class MainWindow : Window
         {
             if (result == ContentDialogResult.Primary)
             {
+                ServerSupervisor.Instance.DetachServer();
                 _isExplicitExit = true;
                 this.Close();
             }
