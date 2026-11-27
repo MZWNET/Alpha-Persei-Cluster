@@ -15,17 +15,17 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-import account_db
-import codec
-import event_bus
-import generator
-import paid_entitlement_service as paid
-from core import Core, Operation, OperationError
-from mail_service import MailService
-from middleware import CSRequest, DownFrame, HandlerCtx
-from recharge_service import RechargeService
+import server.domains.commerce.entitlements as paid
+import server.engine.event_bus as event_bus
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+import server.storage.account_db as account_db
+from server.domains.commerce.recharge import RechargeService
+from server.domains.mail.service import MailService
+from server.engine.core import Core, Operation, OperationError
+from server.engine.middleware import CSRequest, DownFrame, HandlerCtx
 
 
 def memory_db():
@@ -36,7 +36,7 @@ def memory_db():
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
     db._local.conn = conn
-    conn.executescript((ROOT / "db_schema.sql").read_text("utf-8"))
+    conn.executescript((ROOT / "server/storage/data/db_schema.sql").read_text("utf-8"))
     conn.executescript(account_db.SCHEMA)
     for table, column, ddl in account_db._COLUMN_MIGRATIONS:
         if conn.execute(
@@ -90,7 +90,8 @@ def load_ops():
         "BigMonthCardBuyOp",
     }
     ns = dict(
-        __file__=str(ROOT / "operations.py"),
+        __file__=str(ROOT / "server" / "engine" / "operations.py"),
+        SERVER_ROOT=ROOT / "server",
         Operation=Operation,
         OperationError=OperationError,
         operation=lambda c: c,
@@ -102,7 +103,9 @@ def load_ops():
         event_bus=event_bus,
         logger=logging.getLogger("paid_probe"),
     )
-    tree = ast.parse((ROOT / "operations.py").read_text("utf-8-sig"))
+    tree = ast.parse(
+        (ROOT / "server" / "engine" / "operations.py").read_text("utf-8-sig")
+    )
     nodes: list[ast.stmt] = [
         n
         for n in tree.body
@@ -110,7 +113,9 @@ def load_ops():
     ]
     exec(
         compile(
-            ast.Module(body=nodes, type_ignores=[]), str(ROOT / "operations.py"), "exec"
+            ast.Module(body=nodes, type_ignores=[]),
+            str(ROOT / "server" / "engine" / "operations.py"),
+            "exec",
         ),
         ns,
     )
@@ -148,7 +153,8 @@ class PaidTests(unittest.TestCase):
         )
         self.ops = load_ops()
         self.lottery = patch(
-            "activity_lottery.roll_activity_box", return_value=(None, [], [])
+            "server.domains.activities.lottery.roll_activity_box",
+            return_value=(None, [], []),
         )
         self.lottery.start()
 
@@ -433,8 +439,9 @@ class PaidTests(unittest.TestCase):
         self.assertEqual(self.db.get_item_num(42, 1), 0)
 
     def test_gm_status_readonly_and_switch_route(self):
-        import gm_api
         from flask import Flask
+
+        import server.admin.api as gm_api
 
         app = Flask("paid_probe")
         app.add_url_rule("/status", view_func=gm_api.gm_recharge_status)
@@ -449,7 +456,7 @@ class PaidTests(unittest.TestCase):
         )
         with (
             patch.object(gm_api, "get_db", return_value=self.db),
-            patch.dict(sys.modules, server_net=transport),
+            patch.dict(sys.modules, {"server.network.server": transport}),
         ):
             self.db._conn().execute("PRAGMA query_only=ON")
             before = self.db._conn().total_changes

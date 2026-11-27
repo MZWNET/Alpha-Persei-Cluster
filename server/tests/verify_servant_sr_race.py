@@ -8,14 +8,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import draw_service as draw
-import generator
-from tools.generate_archive_config import _number_list, _top_level_blocks
-
-from tests.verify_draw_atomic_response import DrawAtomicTests
-from tests.verify_report_small_fixes import UID
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.gacha.draw as draw
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+from server.tests.verify_draw_atomic_response import DrawAtomicTests
+from server.tests.verify_report_small_fixes import UID
+from server.tools.exports.generate_archive_config import _number_list, _top_level_blocks
 
 ROOT = Path(__file__).resolve().parents[2]
 

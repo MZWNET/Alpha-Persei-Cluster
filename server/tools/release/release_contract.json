@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "description": "两种发布入口共用。新增配置自动收集；删除必需资源需明确更新此合同。动态路径依赖应补 required_files 或 required_groups。",
+  "source_trees": [
+    {
+      "source": ".",
+      "target": ".",
+      "recursive": false,
+      "patterns": [
+        "pyproject.toml",
+        "uv.lock"
+      ]
+    },
+    {
+      "source": "server",
+      "target": "server",
+      "recursive": false,
+      "patterns": [
+        "*.py"
+      ]
+    },
+    {
+      "source": "server/engine",
+      "target": "server/engine",
+      "recursive": true,
+      "patterns": [
+        "*"
+      ]
+    },
+    {
+      "source": "server/network",
+      "target": "server/network",
+      "recursive": true,
+      "patterns": [
+        "*"
+      ]
+    },
+    {
+      "source": "server/storage",
+      "target": "server/storage",
+      "recursive": true,
+      "patterns": [
+        "*"
+      ]
+    },
+    {
+      "source": "server/admin",
+      "target": "server/admin",
+      "recursive": true,
+      "patterns": [
+        "*"
+      ]
+    },
+    {
+      "source": "server/resource_delivery",
+      "target": "server/resource_delivery",
+      "recursive": true,
+      "patterns": [
+        "*"
+      ]
+    },
+    {
+      "source": "server/domains",
+      "target": "server/domains",
+      "recursive": true,
+      "patterns": [
+        "*"
+      ]
+    },
+    {
+      "source": "server/tools",
+      "target": "server/tools",
+      "recursive": false,
+      "patterns": [
+        "__init__.py"
+      ]
+    },
+    {
+      "source": "server/tools/assets",
+      "target": "server/tools/assets",
+      "recursive": false,
+      "patterns": [
+        "__init__.py",
+        "download_assets.py",
+        "download_pc_assets.py",
+        "download_ios_assets.py"
+      ]
+    },
+    {
+      "source": "server/tools/saves",
+      "target": "server/tools/saves",
+      "recursive": false,
+      "patterns": [
+        "__init__.py",
+        "upgrade_legacy_saves.py"
+      ]
+    },
+    {
+      "source": "server/data",
+      "target": "server/data",
+      "recursive": true,
+      "patterns": [
+        "*"
+      ]
+    },
+    {
+      "source": "scripts",
+      "target": "scripts",
+      "recursive": false,
+      "patterns": [
+        "install-certificate.bat",
+        "install-certificate.ps1",
+        "run-server.bat",
+        "run-server.sh",
+        "server.sh"
+      ]
+    },
+    {
+      "source": "docs",
+      "target": "docs",
+      "recursive": false,
+      "patterns": [
+        "linux.md"
+      ]
+    },
+    {
+      "source": "server/web/dist",
+      "target": "server/web/dist",
+      "recursive": true,
+      "patterns": [
+        "*"
+      ]
+    },
+    {
+      "source": "server/resources",
+      "target": "server/resources",
+      "recursive": true,
+      "patterns": [
+        "*"
+      ]
+    }
+  ],
+  "exclude_names": [
+    "linux_config.json",
+    "linux_admin_auth.json",
+    "slot_registry.json",
+    "launch_overrides.json",
+    "test_*",
+    "scratch_*",
+    "*.retired.json",
+    "*_cache.json",
+    "*.before*",
+    "*.bak*",
+    "*.pyc",
+    "*.log",
+    "*.tmp",
+    "*.pdb",
+    "*.db",
+    "*.db-wal",
+    "*.db-shm",
+    "ai_bot_config.json",
+    "*.json.lock",
+    ".save-generation.lock",
+    "AetherGazer.mobileconfig",
+    "sdk_ca.crt",
+    "sdk_ca.key",
+    "sdk_ca.mobileconfig",
+    "sdk_cert.cer",
+    "sdk_cert.crt",
+    "sdk_cert.pem",
+    "sdk_key.pem"
+  ],
+  "required_files": [
+    "server/domains/mail/data/panel_historical_items.json",
+    "server/resource_delivery/cdn/transfer_control.py",
+    "server/resource_delivery/storage.py",
+    "server/network/client_version.py",
+    "server/resource_delivery/cdn/download_index.py",
+    "server/resource_delivery/cdn/download_queue.py",
+    "server/tools/assets/download_assets.py",
+    "server/resource_delivery/manifests.py",
+    "server/resource_delivery/data/native_manifest_sources.json",
+    "server/resource_delivery/cdn/active_downloads.py",
+    "server/resource_delivery/cdn/integrity.py",
+    "server/tools/saves/upgrade_legacy_saves.py",
+    "server/storage/account_db.py",
+    "server/domains/activities/data/accumulate_login_cfg.json",
+    "server/domains/achievement/data/achievement_cfg.json",
+    "server/domains/activities/data/activity_cumulative_sign_cfg.json",
+    "server/domains/activities/data/activity_music_catalog.json",
+    "server/domains/activities/data/activity_point_reward_cfg.json",
+    "server/domains/activities/data/activity_pt_cfg.json",
+    "server/domains/ai/proactive_service.py",
+    "server/domains/ai/api_profiles.py",
+    "server/storage/gm_save_scope.py",
+    "server/admin/launch_settings.py",
+    "server/engine/panel_cycles.py",
+    "server/data/heroes/all_skins_data.json",
+    "server/domains/activities/data/archive_config.json",
+    "server/network/protocol/data/assignment_phase.json",
+    "server/domains/autochess/data/autochess_cfg.json",
+    "server/domains/backhome/data/backhome_hero_cfg.json",
+    "server/domains/backhome/data/backhome_hero_skill_cfg.json",
+    "server/data/commerce/battlepass_cfg.json",
+    "server/domains/activities/data/birthday_cfg.json",
+    "server/domains/activities/birthday.py",
+    "server/domains/challenges/boss/data/boss_challenge_catalog.json",
+    "server/domains/challenges/boss/data/boss_challenge_data_complete.json",
+    "server/data/backhome/canteen_food_cfg.json",
+    "server/domains/chapters/data/chapter_24009_ids.json",
+    "server/domains/chapters/data/chapter_reward_cfg.json",
+    "server/data/progression/chapter_star_rewards.json",
+    "server/domains/inventory/data/chip_cost_cfg.json",
+    "server/domains/inventory/data/chip_unlock_cfg.json",
+    "server/network/protocol/codec.py",
+    "server/domains/heroes/data/collect_hero_race_cfg.json",
+    "server/domains/challenges/core/data/core_verification_affix_custom.json",
+    "server/domains/challenges/core/data/core_verification_catalog.json",
+    "server/domains/challenges/core/data/core_verification_cl_catalog.json",
+    "server/domains/challenges/core/data/core_verification_rewards_complete.json",
+    "server/domains/commerce/data/daily_shop_pool.json",
+    "server/data/progression/daily_stage_drop_cfg.json",
+    "server/domains/ai/data/ai_characters_roster.json",
+    "server/domains/ai/data/ai_gift_whitelist.json",
+    "server/domains/ai/data/ai_hero_birthdays.json",
+    "server/domains/ai/data/ai_holiday_templates.json",
+    "server/domains/ai/data/ai_prompt_fragments.json",
+    "server/domains/ai/data/ai_sticker_emotion_map.json",
+    "server/domains/heroes/data/chips_catalog.json",
+    "server/domains/gacha/data/draw_items_catalog.json",
+    "server/domains/gacha/data/expansion_pools_catalog.json",
+    "server/admin/data/gm_mail_history.json",
+    "server/domains/heroes/data/hero_details_catalog.json",
+    "server/domains/heroes/data/hero_blueprint.json",
+    "server/domains/heroes/data/hero_star_template_map.json",
+    "server/domains/heroes/data/heroes_catalog.json",
+    "server/admin/data/launch_config.json",
+    "server/admin/data/server_zones.json",
+    "server/storage/data/save_generation_cfg.json",
+    "server/domains/heroes/data/weapon_servants_catalog.json",
+    "server/network/protocol/decode_schema.py",
+    "server/storage/data/db_schema.sql",
+    "server/domains/peripherals/data/decorations_catalog.json",
+    "server/data/progression/drop_cfg.json",
+    "server/resource_delivery/data/dynamic_versions.json",
+    "server/domains/challenges/data/equip_seizure_catalog.json",
+    "server/data/heroes/equip_suit_pos_map.json",
+    "server/network/protocol/formation_codec.py",
+    "server/engine/generator.py",
+    "server/domains/heroes/data/hero_14009_extra.json",
+    "server/network/protocol/data/hero_14009_payload.bin",
+    "server/domains/heroes/codec.py",
+    "server/domains/heroes/data/hero_names_catalog.json",
+    "server/domains/heroes/data/hero_race_map.json",
+    "server/domains/heroes/data/hero_skills_cfg.json",
+    "server/domains/heroes/data/hero_standard_system_cfg.json",
+    "server/domains/heroes/data/hero_trust_rewards.json",
+    "server/data/progression/illustrated_meta.json",
+    "server/domains/inventory/data/item_exchange_cfg.json",
+    "server/domains/inventory/data/item_usable_cfg.json",
+    "server/network/protocol/data/lua_proto_messages.json",
+    "server/domains/mail/data/mail_templates.json",
+    "server/main.py",
+    "server/engine/middleware.py",
+    "server/domains/challenges/mythic/data/mythic_catalog.json",
+    "server/network/protocol/data/notice_cfg.json",
+    "server/engine/operation_notifications.py",
+    "server/domains/commerce/data/periodic_gift_catalog.json",
+    "server/domains/polyhedron/data/polyhedron_catalog.json",
+    "server/domains/polyhedron/data/polyhedron_cfg.json",
+    "server/domains/gacha/data/pool_to_activity_cfg.json",
+    "server/domains/gacha/data/pool_up_config.json",
+    "server/data/commerce/recharge_packs.json",
+    "server/domains/commerce/data/recharge_shop_catalog.json",
+    "server/network/protocol/reserve_codec.py",
+    "server/domains/rogueteam/data/rogueteam_cfg.json",
+    "server/network/protocol/data/sc_54003_payload.bin",
+    "server/network/data/sdk_agreement.json",
+    "server/network/data/sdk_config.json",
+    "server/domains/heroes/data/servant_promote_cfg.json",
+    "server/domains/heroes/data/servant_awake_cfg.json",
+    "server/resource_delivery/data/server_config.json",
+    "server/network/server.py",
+    "server/storage/save_generator.py",
+    "server/domains/activities/data/sign_cfg.json",
+    "server/network/protocol/data/skeleton.json",
+    "server/domains/gacha/data/skin_draw_all_activities.json",
+    "server/domains/gacha/data/skin_draw_all_activity_trees.json",
+    "server/domains/gacha/data/skin_draw_main_activities.json",
+    "server/domains/gacha/data/skin_draw_pool_cfg.json",
+    "server/data/heroes/skin_hero_map.json",
+    "server/data/heroes/skin_portrait_map.json",
+    "server/domains/peripherals/data/skin_acquisition_cfg.json",
+    "server/domains/activities/data/activity_content_cfg.json",
+    "server/domains/chapters/data/enemy_kill_cfg.json",
+    "server/domains/chapters/data/enemy_sweep_cfg.json",
+    "server/domains/chapters/data/worldview_cfg.json",
+    "server/domains/chapters/worldview.py",
+    "server/domains/peripherals/cosmetics.py",
+    "server/storage/save_presets.py",
+    "server/data/heroes/skin_scene_map.json",
+    "server/domains/mail/data/special_letters.json",
+    "server/domains/chapters/data/stage_first_clear_rewards.json",
+    "server/domains/chapters/data/stage_info_cfg.json",
+    "server/data/progression/stage_meta.json",
+    "server/domains/chapters/data/stage_story_media_graph.json",
+    "server/domains/chapters/data/stage_story_triggers.json",
+    "server/resources/warchess_event_index.json",
+    "server/web/dist/gm_console.html",
+    "server/domains/peripherals/data/stickers_catalog.json",
+    "server/domains/peripherals/data/sticker_wall_cfg.json",
+    "server/domains/peripherals/stickers.py",
+    "server/data/heroes/ticket_skin_map.json",
+    "server/domains/commerce/data/total_recharge_cfg.json",
+    "server/network/protocol/data/total_response_templates.json",
+    "scripts/install-certificate.bat",
+    "scripts/install-certificate.ps1",
+    "scripts/run-server.bat",
+    "scripts/run-server.sh",
+    "server/data/progression/trial_system_data.json",
+    "server/data/heroes/trust_cfg.json",
+    "server/data/progression/user_level_setting.json",
+    "server/domains/fatigue/data/user_level_rewards.json",
+    "server/domains/chapters/data/valid_chapter_stage_ids.json",
+    "server/domains/heroes/data/weapon_module_cfg.json",
+    "server/domains/heroes/data/weapon_growth_cfg.json",
+    "scripts/server.sh",
+    "pyproject.toml",
+    "uv.lock",
+    "docs/linux.md",
+    "server/admin/linux/manager.py",
+    "server/network/http/streaming.py",
+    "server/admin/linux/nginx.py",
+    "server/admin/access.py",
+    "server/domains/peripherals/data/sticker_suit_cfg.json",
+    "server/domains/peripherals/rules.py"
+  ],
+  "required_groups": {
+    "server/domains/heroes/data/templates/hero_*.json": 84,
+    "server/web/dist/extracted_assets/items/native/*.webp": 1,
+    "server/resources/pc/assethash_307_321_*.bytes": 1,
+    "server/resources/ios/assethash_307_321_*.bytes": 1,
+    "server/resources/android/assethash_307_321_*.bytes": 1,
+    "server/resources/pc/voice_hash_ja_30700321.bytes": 1,
+    "server/resources/pc/voice_hash_zh_30700321.bytes": 1,
+    "server/resources/ios/voice_hash_ja_30700321.bytes": 1,
+    "server/resources/ios/voice_hash_zh_30700321.bytes": 1,
+    "server/resources/android/voice_hash_ja_30700321.bytes": 1,
+    "server/resources/android/voice_hash_zh_30700321.bytes": 1
+  },
+  "optional_dependencies": {
+    "slot_registry.json": "本机存档与端口登记，发布包首次启动时按自身存档生成，不分发开发机登记。",
+    "launch_overrides.json": "Web 面板保存的本机启动参数，不随发行包分发。",
+    "linux_config.json": "Linux 首次安装时生成的本机私有配置和控制台密码摘要，禁止随发布包分发。",
+    "linux_admin_auth.json": "本机控制面板认证配置与密码摘要，运行时生成，禁止随源码或发行包分发。",
+    "db_schema.sql": "AccountDB 有内嵌 SCHEMA fallback；storage/data/db_schema.sql 作为权威建库资源随包发行。",
+    "输出.json": "decode_schema 命令行帮助的输出示例，不是运行输入。",
+    "hero_items_84.json": "旧 hero item 模板当前不存在，generator 保留可选兼容分支。",
+    "avatars_catalog.json": "GM 查询旧可选头像目录，当前不存在并有回退。",
+    "items_catalog.json": "GM 查询旧可选目录，当前不存在并有数据库回退。",
+    "仓库条目总表.json": "开发目录的旧可选物品总表，运行时有数据库回退。",
+    "ai_leaderboards_cache.json": "运行时缓存，不是发布静态配置。",
+    "resource_distribution.json": "服务器本机的平台资源分发配置；缺省使用内置版本，可由面板生成。",
+    "cdn_download_settings.json": "本机主动下载并发设置，缺省32路，运行时按需生成，不分发开发机设置。",
+    "queue.json": "本机主动下载队列和执行状态，运行时生成，不随存档和发行包分发。",
+    "verified_assets.json": "server/runtime 下本机主动下载的已核验资源索引，运行时生成/更新，不随源码或发行包提供。"
+  }
+}

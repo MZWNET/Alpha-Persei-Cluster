@@ -449,12 +449,11 @@ public sealed class ServerSupervisor : IDisposable
 
             if (string.IsNullOrEmpty(srvDir))
             {
-                LogReceived?.Invoke("[ServerSupervisor ERROR] 未能定位到服务核心目录 (main.py)，请核实安装路径！");
+                LogReceived?.Invoke("[ServerSupervisor ERROR] 未能定位到 server 服务包目录，请核实安装路径！");
                 return Task.FromResult(false);
             }
 
-            string mainPy = Path.Combine(srvDir, "main.py");
-            var startInfo = ServerProcessStartInfo.Create(pythonExe, mainPy, srvDir, arguments);
+            var startInfo = ServerProcessStartInfo.Create(pythonExe, "server.main", Path.GetDirectoryName(srvDir)!, arguments);
             startInfo.Environment["AG_LAUNCH_SUPERVISOR"] = "windows";
             ConsoleBaseUri = GetConsoleBaseUri(srvDir);
 

@@ -7,17 +7,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import hero_codec
-import rogueteam_effects as effects
-import rogueteam_flow as flow
-from rogueteam_service import RogueTeamService
-
-from tests.verify_report_small_fixes import UID, MemoryTests
-from tests.verify_rogueteam_battle import RogueBattleTests
-from tests.verify_rogueteam_login import RogueLoginTests
-from tests.verify_rogueteam_transition import TransitionTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.rogueteam.effects as effects
+import server.domains.rogueteam.flow as flow
+import server.network.protocol.codec as codec
+from server.domains.rogueteam.service import RogueTeamService
+from server.tests.verify_report_small_fixes import UID, MemoryTests
+from server.tests.verify_rogueteam_battle import RogueBattleTests
+from server.tests.verify_rogueteam_login import RogueLoginTests
+from server.tests.verify_rogueteam_transition import TransitionTests
 
 
 class EffectsTests(MemoryTests):
@@ -95,7 +94,7 @@ class EffectsTests(MemoryTests):
         return self.ok(88024, opt_id=0)[1]
 
     def test_contract_retains_native_moments_and_hashes(self):
-        from tools.export_rogueteam_effects_contract import export
+        from server.tools.exports.export_rogueteam_effects_contract import export
 
         self.assertEqual(effects.CONTRACT, export())
         for relative, sha in effects.CONTRACT["source"].items():

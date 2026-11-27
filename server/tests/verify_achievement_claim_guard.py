@@ -5,13 +5,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import achievement_service as achievement
-import generator
-from core import OperationError
-from inventory_service import InventoryService
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.achievement.service as achievement
+import server.engine.generator as generator
+from server.domains.inventory.service import InventoryService
+from server.engine.core import OperationError
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class ClaimTests(MemoryTests):
@@ -134,7 +133,7 @@ class ClaimTests(MemoryTests):
 
                     context = patch.object(generator, "gen_payload", side_effect=fail)
                 else:
-                    import codec
+                    import server.network.protocol.codec as codec
 
                     real = codec.encode
 

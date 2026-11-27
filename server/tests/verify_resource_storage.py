@@ -11,13 +11,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
-SERVER = Path(__file__).resolve().parents[1]
+SERVER = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SERVER))
-import cdn_proxy as cdn
-import cdn_transfer_control as transfers
-import gm_api
-import resource_storage as module
 from flask import Flask
+
+import server.admin.api as gm_api
+import server.resource_delivery.cdn.proxy as cdn
+import server.resource_delivery.cdn.transfer_control as transfers
+import server.resource_delivery.storage as module
 
 ROOT = (
     SERVER.parent / "archive/resource_storage_20261028" / ("checks_" + uuid.uuid4().hex)

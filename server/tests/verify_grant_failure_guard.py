@@ -6,13 +6,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import inventory_service as inventory
-import operations
-import weekly_challenge_service as weekly
-
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.challenges.weekly as weekly
+import server.domains.inventory.service as inventory
+import server.engine.operations as operations
+import server.network.protocol.codec as codec
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 ROOT = Path(__file__).resolve().parents[2]
 

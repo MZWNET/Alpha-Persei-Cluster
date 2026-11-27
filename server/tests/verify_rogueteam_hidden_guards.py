@@ -6,11 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import rogueteam_flow as flow
-
-import tests.verify_rogueteam_transition as base
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.rogueteam.flow as flow
+import server.tests.verify_rogueteam_transition as base
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class HiddenGuardTests(MemoryTests):

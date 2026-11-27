@@ -6,14 +6,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import achievement_service as achievement
-import codec
-import rogueteam_tactics as tactics
-
-from tests.verify_report_small_fixes import UID
-from tests.verify_rogueteam_login import RogueLoginTests
-from tests.verify_rogueteam_transition import TransitionTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.achievement.service as achievement
+import server.domains.rogueteam.tactics as tactics
+import server.network.protocol.codec as codec
+from server.tests.verify_report_small_fixes import UID
+from server.tests.verify_rogueteam_login import RogueLoginTests
+from server.tests.verify_rogueteam_transition import TransitionTests
 
 
 class TacticTests(TransitionTests):
@@ -85,7 +84,7 @@ class TacticTests(TransitionTests):
         return self.db.get("achievement", UID, "AND achievement_id=?", (aid,))
 
     def test_tactic_contract_exact_native_and_six_camp_mapping(self):
-        from tools.export_rogueteam_tactics_contract import export
+        from server.tools.exports.export_rogueteam_tactics_contract import export
 
         self.assertEqual(tactics.CONTRACT, export())
         self.assertEqual(tactics.CONTRACT["threshold"], 6)
@@ -232,7 +231,7 @@ class TacticTests(TransitionTests):
         self.assertEqual(tactics._counts(self.db, UID), {"1": 1})
 
     def test_tactic_cold_login_required_state_failure_preserves_durable_run(self):
-        import rogueteam_login as recovery
+        import server.domains.rogueteam.login as recovery
 
         self.gain(4)
         before = self.snap()
@@ -244,7 +243,7 @@ class TacticTests(TransitionTests):
                 None if schema == "sc_88211" else encode(schema, data)
             ),
         ):
-            from core import OperationError
+            from server.engine.core import OperationError
 
             with self.assertRaises(OperationError):
                 self.flood(fresh=True, captured=True)

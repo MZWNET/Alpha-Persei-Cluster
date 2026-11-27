@@ -8,14 +8,13 @@ import zlib
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import achievement_service as achievement
-import codec
-import generator
-import login
-from event_bus import Events, bus
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.achievement.service as achievement
+import server.engine.generator as generator
+import server.network.login as login
+import server.network.protocol.codec as codec
+from server.engine.event_bus import Events, bus
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class ThresholdTests(MemoryTests):
@@ -177,7 +176,7 @@ class ThresholdTests(MemoryTests):
                 login, "reconcile_oath_rights_before_login", return_value=False
             ),
             patch.object(login, "prepare_skin_draw_login", return_value=([], False)),
-            patch("ai_translator.AITranslator.trigger_login_greeting"),
+            patch("server.domains.ai.translator.AITranslator.trigger_login_greeting"),
         ):
             login.send_login_flood(sock, self.db, UID, generator, frame_delay=0)
         packets = []

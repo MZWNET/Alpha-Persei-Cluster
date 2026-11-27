@@ -12,16 +12,15 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import hero_codec
-import middleware as mw
-import rogueteam_flow as flow
-from rogueteam_service import RogueTeamService
-
-import tests.verify_rogueteam_battle as battle_probe
-import tests.verify_rogueteam_login as login_probe
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.rogueteam.flow as flow
+import server.engine.middleware as mw
+import server.network.protocol.codec as codec
+import server.tests.verify_rogueteam_battle as battle_probe
+import server.tests.verify_rogueteam_login as login_probe
+from server.domains.rogueteam.service import RogueTeamService
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 
 class NativeMapMirror:

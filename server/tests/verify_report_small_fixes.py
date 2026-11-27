@@ -12,20 +12,19 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 os.environ["ACCOUNT_DB_PATH"] = ":memory:"
-import account_db
-import admin_cat_explore_service as cat
-import battle_server as battle
-import codec
-import core
-import generator
-from account_db import AccountDB
-from event_bus import Events, bus
-from inventory_service import InventoryService
-from shop_service import ShopService
-
-import tests.test_pr15_battle_entry_timing as timing
+import server.domains.admin_cat.explore as cat
+import server.engine.core as core
+import server.engine.generator as generator
+import server.network.battle as battle
+import server.network.protocol.codec as codec
+import server.storage.account_db as account_db
+import server.tests.test_pr15_battle_entry_timing as timing
+from server.domains.commerce.shop import ShopService
+from server.domains.inventory.service import InventoryService
+from server.engine.event_bus import Events, bus
+from server.storage.account_db import AccountDB
 
 UID = 42
 NOW = 1792771200
@@ -38,7 +37,7 @@ class MemoryTests(unittest.TestCase):
         owner = patch.object(account_db, "_db", self.db)
         owner.start()
         self.addCleanup(owner.stop)
-        pulse = patch("lazy_timer.lazy_timer.pulse")
+        pulse = patch("server.engine.lazy_timer.lazy_timer.pulse")
         pulse.start()
         self.addCleanup(pulse.stop)
         self.db.execute("INSERT INTO users(uid,nick) VALUES(?,?)", (UID, "探针"))

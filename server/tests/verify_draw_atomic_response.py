@@ -7,16 +7,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import draw_models
-import draw_service as draw
-import generator
-import hero_codec
-import operations
-from inventory_service import InventoryService as Inventory
-
-from tests.verify_hero_acquisition import HERO, AcquisitionTests
-from tests.verify_report_small_fixes import UID
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.gacha.draw as draw
+import server.domains.gacha.models as draw_models
+import server.domains.heroes.codec as hero_codec
+import server.engine.generator as generator
+import server.engine.operations as operations
+from server.domains.inventory.service import InventoryService as Inventory
+from server.tests.verify_hero_acquisition import HERO, AcquisitionTests
+from server.tests.verify_report_small_fixes import UID
 
 ROOT = Path(__file__).resolve().parents[2]
 

@@ -7,16 +7,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import boss_challenge_cycle as cycle
-import enemy_kill_service
-import hero_codec
-import middleware as mw
-import weekly_challenge_service as weekly
-from event_bus import Events, bus
-
-from tests.verify_report_small_fixes import UID, MemoryTests
-from tests.verify_settlement_serial import SerialTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.challenges.boss.cycle as cycle
+import server.domains.challenges.weekly as weekly
+import server.domains.chapters.enemy_kills as enemy_kill_service
+import server.domains.heroes.codec as hero_codec
+import server.engine.middleware as mw
+from server.engine.event_bus import Events, bus
+from server.tests.verify_report_small_fixes import UID, MemoryTests
+from server.tests.verify_settlement_serial import SerialTests
 
 ROOT = Path(__file__).resolve().parents[2]
 THU = int(datetime.datetime(2026, 11, 5, 5, tzinfo=cycle.ZONE).timestamp())

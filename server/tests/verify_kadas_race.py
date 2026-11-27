@@ -6,23 +6,24 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import core
-import generator
-import kadas_race_service as race
-import new_player_service
-import res_version_manager as versions
-from account_db import AccountDB
-from event_bus import Events, bus
-
-import tests.verify_minigame_point_rewards as item_types
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.minigames.kadas.service as race
+import server.domains.new_player.service as new_player_service
+import server.engine.core as core
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+import server.resource_delivery.versions as versions
+import server.tests.verify_minigame_point_rewards as item_types
+from server.engine.event_bus import Events, bus
+from server.storage.account_db import AccountDB
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 ROOT = Path(__file__).resolve().parents[2]
-TASKS = json.loads((ROOT / "server/data/activity_content_cfg.json").read_text("utf-8"))[
-    "versions"
-]["229"]["tasks"]
+TASKS = json.loads(
+    (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
+        "utf-8"
+    )
+)["versions"]["229"]["tasks"]
 
 
 class KadasTests(MemoryTests):
@@ -416,7 +417,7 @@ class KadasTests(MemoryTests):
     def test_config_matches_native_lua_and_required_listener_runs_once_on_typeerror(
         self,
     ):
-        from tools.export_kadas_contract import build
+        from server.tools.exports.export_kadas_contract import build
 
         self.assertEqual(race.CFG, build())
         calls = []

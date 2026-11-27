@@ -14,11 +14,12 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-import cdn_proxy as cdn
-import cdn_transfer_control as transfer
-import linux_manager as linux
+sys.path.insert(0, str(ROOT.parent))
 from flask import Flask, jsonify, request
+
+import server.admin.linux.manager as linux
+import server.resource_delivery.cdn.proxy as cdn
+import server.resource_delivery.cdn.transfer_control as transfer
 
 
 class Origin:
@@ -224,9 +225,11 @@ class RelayTests(unittest.TestCase):
         with (
             patch.dict(
                 sys.modules,
-                resource_manifests=SimpleNamespace(
-                    resolve_resource=lambda *a: (False, None)
-                ),
+                {
+                    "server.resource_delivery.manifests": SimpleNamespace(
+                        resolve_resource=lambda *a: (False, None)
+                    )
+                },
             ),
             patch.object(cdn, "find_cached_file", return_value=None),
             patch.object(
@@ -257,9 +260,11 @@ class RelayTests(unittest.TestCase):
         with (
             patch.dict(
                 sys.modules,
-                resource_manifests=SimpleNamespace(
-                    resolve_resource=lambda *a: (False, None)
-                ),
+                {
+                    "server.resource_delivery.manifests": SimpleNamespace(
+                        resolve_resource=lambda *a: (False, None)
+                    )
+                },
             ),
             patch.object(cdn, "find_cached_file", return_value="existing"),
             patch.object(cdn, "serve_local_stream", return_value="local"),
@@ -271,9 +276,9 @@ class RelayTests(unittest.TestCase):
 
     def test_localhost_advertisement_uses_real_nic_for_cdn(self):
         with (
-            patch.dict(
-                sys.modules,
-                gen_cert=SimpleNamespace(get_all_lan_ips=lambda: ["10.0.0.8"]),
+            patch(
+                "server.network.certificates.get_all_lan_ips",
+                return_value=["10.0.0.8"],
             ),
             patch.object(cdn.socket, "socket") as sock,
         ):
@@ -357,7 +362,7 @@ class RelayTests(unittest.TestCase):
             proxy.set_capture_mode.assert_called_once_with(expected)
 
     def test_actual_gm_mode_endpoint_preserves_legacy_calls(self):
-        tree = ast.parse((ROOT / "gm_api.py").read_text("utf-8-sig"))
+        tree = ast.parse((ROOT / "admin" / "api.py").read_text("utf-8-sig"))
         route = next(
             n
             for n in tree.body

@@ -5,16 +5,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import battle_payload
-import codec
-import middleware as mw
-from cooperation_skill_server import CooperationSkillServer
-from event_bus import Events, bus
-from hero_service import HeroService
-from team_server import TeamServer
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.engine.middleware as mw
+import server.network.protocol.battle_payload as battle_payload
+import server.network.protocol.codec as codec
+from server.domains.heroes.service import HeroService
+from server.engine.event_bus import Events, bus
+from server.network.cooperation import CooperationSkillServer
+from server.network.team import TeamServer
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 STAGE = 1030101
 COMBO = 109504
@@ -37,7 +36,11 @@ class SweepTests(MemoryTests):
                 callback
                 for callback in callbacks
                 if callback.__module__
-                not in ("team_server", "cooperation_skill_server", "hero_service")
+                not in (
+                    "server.network.team",
+                    "server.network.cooperation",
+                    "server.domains.heroes.service",
+                )
             ]
         self.db.execute("UPDATE users SET level=70 WHERE uid=?", (UID,))
         self.db.execute(
@@ -134,7 +137,7 @@ class SweepTests(MemoryTests):
             )
 
     def test_sweep_uses_last_winning_team_after_failure_and_quit(self):
-        from hero_codec import initial_hero_row
+        from server.domains.heroes.codec import initial_hero_row
 
         self.db.upsert("hero", UID, initial_hero_row(1011, 1), keys=("uid", "id"))
         self.challenge(1011, 1)
@@ -149,8 +152,8 @@ class SweepTests(MemoryTests):
         self.assertEqual(self.team.get_stage_heroes(self.db, UID, 1, STAGE), [1284])
 
     def test_mode4_team_slots_and_chips_round_trip(self):
-        from core_special_challenge import ANCHOR
-        from reserve_codec import build_sc_63005
+        from server.domains.challenges.core.special import ANCHOR
+        from server.network.protocol.reserve_codec import build_sc_63005
 
         self.conn.resource_version = "229"
         with patch("time.time", return_value=ANCHOR + 60):

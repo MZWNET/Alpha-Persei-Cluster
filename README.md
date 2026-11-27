@@ -9,7 +9,7 @@ A local simulation server for Aether Gazer, with a Python game server, a Windows
 Download a package from [GitHub Releases](https://github.com/Mint-ARK/Alpha-Persei-Cluster/releases).
 
 - **Windows**: Extract the portable archive and run `LocalServer.exe`. The launcher provides server controls, certificate and HOSTS configuration, logs, and access to the administration panel.
-- **Linux**: Extract the Linux Core archive, run `sh server.sh setup` in the directory containing `server.sh`, then run `sh server.sh run`. See the [Linux deployment guide](docs/linux.md) for dependencies, certificates, Nginx, and systemd.
+- **Linux**: Extract the Linux Core archive, run `sh scripts/server.sh setup` from the extracted package root, then run `sh scripts/server.sh run`. See the [Linux deployment guide](docs/linux.md) for dependencies, certificates, Nginx, and systemd.
 
 ## Develop from source
 

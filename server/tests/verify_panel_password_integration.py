@@ -4,11 +4,11 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-import admin_session_auth as auth
-import linux_manager as lm
+import server.admin.linux.manager as lm
+import server.admin.session_auth as auth
 
 
 class PanelPasswordIntegrationTests(unittest.TestCase):
@@ -56,9 +56,7 @@ class PanelPasswordIntegrationTests(unittest.TestCase):
         self.assertIn("PBKDF2-SHA256", js_text)
 
         panel_html = ROOT / "web/dist/control-panel.html"
-        self.assertTrue(
-            panel_html.is_file(), "web/dist/control-panel.html must exist"
-        )
+        self.assertTrue(panel_html.is_file(), "web/dist/control-panel.html must exist")
         html_text = panel_html.read_text(encoding="utf-8")
         self.assertIn("/api/gm/auth/login", html_text)
 

@@ -16,12 +16,13 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 SERVER = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SERVER))
-import cdn_integrity as core
-import cdn_proxy as cdn
-import fetch_manifests
-import res_version_manager as versions
+sys.path.insert(0, str(SERVER.parent))
 from flask import Flask
+
+import server.resource_delivery.cdn.integrity as core
+import server.resource_delivery.cdn.proxy as cdn
+import server.resource_delivery.fetch as fetch_manifests
+import server.resource_delivery.versions as versions
 
 ROOT = (
     SERVER.parent
@@ -122,7 +123,7 @@ class FoundationTests(unittest.TestCase):
     def setUp(self):
         self.root = ROOT / self._testMethodName
         self.root.mkdir()
-        import cdn_transfer_control as transfers
+        import server.resource_delivery.cdn.transfer_control as transfers
 
         gate_patch = patch.object(
             transfers, "gate", transfers.PriorityGate(self.root / "transfers")
@@ -461,7 +462,7 @@ class FoundationTests(unittest.TestCase):
                 return_value={"success": True, "diff_summary": {}},
             ),
             patch(
-                "resource_manifests.get_platform_config",
+                "server.resource_delivery.manifests.get_platform_config",
                 return_value={"version": "321"},
             ),
             patch.object(
@@ -573,14 +574,14 @@ class FoundationTests(unittest.TestCase):
             ),
             patch.object(versions, "calculate_manifest_diff", return_value=diff),
             patch(
-                "resource_manifests.get_platform_config",
+                "server.resource_delivery.manifests.get_platform_config",
                 return_value={"version": "321"},
             ),
             patch.object(versions, "STATIC_RESOURCES_DIR", str(self.root / "static")),
             patch.object(cdn, "get_data_dir", side_effect=get_dir),
             patch.object(cdn, "_upstream_opener", side_effect=open_request),
             patch(
-                "resource_manifests.commit_official_bundles",
+                "server.resource_delivery.manifests.commit_official_bundles",
                 side_effect=lambda _plans, commit: commit(),
             ),
             patch.object(versions, "register_version") as register,
@@ -643,7 +644,7 @@ class FoundationTests(unittest.TestCase):
 
         def load(name):
             spec = importlib.util.spec_from_file_location(
-                name, SERVER / "tools" / (name + ".py")
+                name, SERVER / "tools" / "assets" / (name + ".py")
             )
             assert spec is not None and spec.loader is not None
             module = importlib.util.module_from_spec(spec)
@@ -739,7 +740,7 @@ class FoundationTests(unittest.TestCase):
 import sys,time,pathlib,io,hashlib
 sys.dont_write_bytecode=True
 sys.path.insert(0,sys.argv[1])
-import cdn_integrity as c
+import server.resource_delivery.cdn.integrity as c
 root=pathlib.Path(sys.argv[2]);body=b'0123456789'
 spec=c.ObjectSpec(hashlib.md5(body).hexdigest()+'.ys',len(body))
 class Conn:

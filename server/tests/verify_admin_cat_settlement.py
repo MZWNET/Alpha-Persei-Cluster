@@ -6,12 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import admin_cat_explore_service as cat
-import codec
-import generator
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.admin_cat.explore as cat
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 SAT = int(datetime.datetime.fromisoformat("2026-11-07T12:00:00+08:00").timestamp())
 

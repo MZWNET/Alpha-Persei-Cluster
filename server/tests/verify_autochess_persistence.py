@@ -6,12 +6,11 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import autochess_service as ac
-import codec
-from account_db import AccountDB
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.autochess.service as ac
+import server.network.protocol.codec as codec
+from server.storage.account_db import AccountDB
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class PersistenceTests(MemoryTests):

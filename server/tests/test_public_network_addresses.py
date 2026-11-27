@@ -13,9 +13,9 @@ from unittest.mock import patch
 from flask import Flask, jsonify, request
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-import cdn_proxy as cdn
-import gen_cert
+sys.path.insert(0, str(ROOT.parent))
+import server.network.certificates as gen_cert
+import server.resource_delivery.cdn.proxy as cdn
 
 
 class AddressTests(unittest.TestCase):
@@ -160,7 +160,9 @@ class AddressTests(unittest.TestCase):
         self.assertIsNone(cdn._SOURCE_IP)
 
     def gateway(self, host_ip, remote="127.0.0.1", headers=None):
-        tree = ast.parse((ROOT / "http_routes.py").read_text("utf-8-sig"))
+        tree = ast.parse(
+            (ROOT / "network" / "http" / "routes.py").read_text("utf-8-sig")
+        )
         register = next(
             n
             for n in tree.body
@@ -189,7 +191,8 @@ class AddressTests(unittest.TestCase):
         env = dict(
             os=NS(path=paths),
             json=json,
-            __file__=str(ROOT / "http_routes.py"),
+            SERVER_ROOT=ROOT,
+            __file__=str(ROOT / "network" / "http" / "routes.py"),
             _gen=NS(DEFAULT_UID=42),
             request=request,
             jsonify=jsonify,
@@ -217,7 +220,10 @@ class AddressTests(unittest.TestCase):
             get_session_state=lambda _ip: "NORMAL",
         )
         with (
-            patch("save_slot_manager.get_slot_manager", return_value=manager),
+            patch(
+                "server.storage.save_slot_manager.get_slot_manager",
+                return_value=manager,
+            ),
             app.test_request_context(
                 "/gateway/get?action=server",
                 headers=headers or {},

@@ -12,13 +12,14 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True
-SERVER = Path(__file__).resolve().parents[1]
+SERVER = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SERVER))
-import cdn_proxy
-import gm_api
-import res_version_manager as versions
-import resource_manifests as manager
 from flask import Flask
+
+import server.admin.api as gm_api
+import server.resource_delivery.cdn.proxy as cdn_proxy
+import server.resource_delivery.manifests as manager
+import server.resource_delivery.versions as versions
 
 
 def fixture(root):
@@ -392,7 +393,7 @@ class ManifestChecks(unittest.TestCase):
         )
 
     def test_13_sdk_responses_and_real_flask_asset_bytes(self):
-        import server_net
+        import server.network.server as server_net
 
         app = server_net.build_https_app(None, host_ip="127.0.0.1")
         client = app.test_client()
@@ -445,7 +446,7 @@ class ManifestChecks(unittest.TestCase):
         self.assertNotEqual(mismatch["errorCode"], "0")
 
     def test_mobile_install_auto_follows_reported_build_and_skips_unknown_build(self):
-        import server_net
+        import server.network.server as server_net
 
         client = server_net.build_https_app(None, host_ip="127.0.0.1").test_client()
         url = "/mix-sdk-api/pass/game/updateversion/getLatest"
@@ -490,7 +491,7 @@ class ManifestChecks(unittest.TestCase):
                 self.assertNotIn("/packagepc/", install["downloadUrl"])
 
     def test_ios_base_change_selects_one_matching_manifest_with_android_auto(self):
-        import server_net
+        import server.network.server as server_net
 
         android = self.native("android", "321")
         ios = self.native("ios", "229")
@@ -540,7 +541,7 @@ class ManifestChecks(unittest.TestCase):
                     self.assertEqual(entries[0]["assethash"], android["assethash"])
 
     def test_windows_auto_uses_startup_build_when_sdk_omits_app_version(self):
-        import server_net
+        import server.network.server as server_net
 
         native = self.native("pc", "321")
         selection = dict(
@@ -692,8 +693,8 @@ class ManifestChecks(unittest.TestCase):
     def test_bilingual_manifest_download_becomes_selectable_in_distribution(self):
         import copy
 
-        import cdn_download_queue as downloads
-        import cdn_transfer_control as transfers
+        import server.resource_delivery.cdn.download_queue as downloads
+        import server.resource_delivery.cdn.transfer_control as transfers
 
         platform, build = "ios", "332"
         folder = manager._folder(platform)

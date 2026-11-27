@@ -14,14 +14,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
-SERVER = Path(__file__).resolve().parents[1]
+SERVER = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SERVER))
-import cdn_active_downloads as active
-import cdn_integrity as core
-import cdn_proxy
-import gm_api
-import res_version_manager as versions
 from flask import Flask
+
+import server.admin.api as gm_api
+import server.resource_delivery.cdn.active_downloads as active
+import server.resource_delivery.cdn.integrity as core
+import server.resource_delivery.cdn.proxy as cdn_proxy
+import server.resource_delivery.versions as versions
 
 ROOT = (
     SERVER.parent
@@ -55,7 +56,7 @@ class ControlChecks(unittest.TestCase):
     def setUp(self):
         self.root = ROOT / self._testMethodName
         self.root.mkdir()
-        import cdn_transfer_control as transfers
+        import server.resource_delivery.cdn.transfer_control as transfers
 
         gate_patch = patch.object(
             transfers, "gate", transfers.PriorityGate(self.root / "transfers")
@@ -366,7 +367,7 @@ class ControlChecks(unittest.TestCase):
                     event.set()
 
     def test_11_passive_transfer_preempts_throttled_active_read(self):
-        from cdn_transfer_control import gate
+        from server.resource_delivery.cdn.transfer_control import gate
 
         payloads = {
             hashlib.md5(data).hexdigest() + ".ys": data

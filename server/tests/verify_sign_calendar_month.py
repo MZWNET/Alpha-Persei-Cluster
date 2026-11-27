@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-SOURCE = Path(__file__).resolve().parents[1] / "gm_reader.py"
+SOURCE = Path(__file__).resolve().parents[2] / "server" / "storage" / "gm_reader.py"
 tree = ast.parse(SOURCE.read_text("utf-8-sig"))
 reader_class = next(
     n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "GMReader"

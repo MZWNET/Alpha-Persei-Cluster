@@ -518,7 +518,7 @@ public sealed partial class MainPage : Page
         {
             string? srvDir = ServerSupervisor.Instance.FindServerDir();
             if (string.IsNullOrEmpty(srvDir)) return;
-            string dynPath = Path.Combine(srvDir, "dynamic_versions.json");
+            string dynPath = Path.Combine(srvDir, "resource_delivery", "data", "dynamic_versions.json");
             if (!File.Exists(dynPath)) return;
 
             string json = File.ReadAllText(dynPath);

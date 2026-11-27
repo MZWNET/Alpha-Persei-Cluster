@@ -9,20 +9,19 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import autochess_login
-import codec
-import generator
-import hero_codec
-import login
-import new_player_service
-import rogueteam_flow as flow
-import rogueteam_login as recovery
-import rogueteam_service as rogue
-import schema_default
-from core import OperationError
-
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.autochess.login as autochess_login
+import server.domains.heroes.codec as hero_codec
+import server.domains.new_player.service as new_player_service
+import server.domains.rogueteam.flow as flow
+import server.domains.rogueteam.login as recovery
+import server.domains.rogueteam.service as rogue
+import server.engine.generator as generator
+import server.engine.schema_default as schema_default
+import server.network.login as login
+import server.network.protocol.codec as codec
+from server.engine.core import OperationError
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 
 class RogueLoginTests(MemoryTests):
@@ -144,14 +143,18 @@ class RogueLoginTests(MemoryTests):
                 return True
 
         stubs = {
-            "new_player_login_policy": NS(LoginPolicy=Policy),
-            "birthday_service": NS(ensure_official_mail=lambda *a: False),
-            "support_cosmetic_service": NS(ensure_support_cosmetic_mails=lambda *a: []),
-            "paid_entitlement_service": NS(settle=lambda *a, **kw: None),
-            "res_version_manager": NS(
+            "server.domains.new_player.login_policy": NS(LoginPolicy=Policy),
+            "server.domains.activities.birthday": NS(
+                ensure_official_mail=lambda *a: False
+            ),
+            "server.domains.peripherals.cosmetics": NS(
+                ensure_support_cosmetic_mails=lambda *a: []
+            ),
+            "server.domains.commerce.entitlements": NS(settle=lambda *a, **kw: None),
+            "server.resource_delivery.versions": NS(
                 get_current_version=lambda: "229", get_version_config=lambda v: {}
             ),
-            "trust_service": NS(
+            "server.domains.heroes.trust": NS(
                 TrustService=NS(
                     get_instance=lambda: NS(
                         get_displace_limit_payload=lambda *a: dict(limit_list=[]),
@@ -161,7 +164,7 @@ class RogueLoginTests(MemoryTests):
                     )
                 )
             ),
-            "ai_translator": NS(
+            "server.domains.ai.translator": NS(
                 AITranslator=NS(
                     get_instance=lambda **kw: NS(
                         trigger_login_greeting=lambda *a, **kw: None

@@ -6,13 +6,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import inventory_service as inv
-from inventory_service import InventoryService as Inventory
-
-from tests.verify_item_use_atomic_random import UseTests, entry
-from tests.verify_report_small_fixes import UID
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.inventory.service as inv
+import server.network.protocol.codec as codec
+from server.domains.inventory.service import InventoryService as Inventory
+from server.tests.verify_item_use_atomic_random import UseTests, entry
+from server.tests.verify_report_small_fixes import UID
 
 ROOT = Path(__file__).resolve().parents[2]
 OPTIONAL_TYPES = {504, 508, 514, 515, 516, 517}
@@ -25,7 +24,7 @@ class ChoiceTests(UseTests):
                 self.reject([entry(30009, choices=choices)], 2)
 
     def test_all_configured_optional_boxes_have_single_choice_contract(self):
-        from core import OperationError
+        from server.engine.core import OperationError
 
         rows = [
             row
@@ -153,7 +152,7 @@ if __name__ == "__main__":
         names = unittest.defaultTestLoader.getTestCaseNames(ChoiceTests)
     suite.addTests(ChoiceTests(name) for name in names)
     if not before:
-        from tests.verify_item_use_plan_guard import PlanTests
+        from server.tests.verify_item_use_plan_guard import PlanTests
 
         suite.addTests(
             PlanTests(name) for name in PlanTests.__dict__ if name.startswith("test_")

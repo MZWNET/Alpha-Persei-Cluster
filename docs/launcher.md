@@ -10,6 +10,8 @@
 4. 按界面提示检查并部署本地根证书，配置游戏客户端路径、HOSTS 重定向和资源缓存。
 5. 打开管理控制台或运行日志页面进行操作。
 
+Windows 安装器在选择证书任务时，或启动壳准备启动服务时，会在本机生成或复用证书，发行包不预置证书材料。按界面检查并部署即可；更新叶证书会保持现有 Root CA 不变，已信任该根的客户端无需重新安装证书。
+
 关闭启动壳前，按其提供的生命周期设置停止或保留服务。进程托管实现见 [`launcher/ServerSupervisor.cs` 的 `ServerSupervisor`](../launcher/ServerSupervisor.cs)，证书检查与部署见 [`launcher/CertificateManager.cs` 的 `CertificateManager`](../launcher/CertificateManager.cs)。
 
 控制面板密码与 HTTPS 源要求见 [认证指南](admin-auth.md)。

@@ -7,16 +7,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import generator
-import login
-from cultivate_hero_service import CATALOG, payload
-from event_bus import Events, bus
-from minigame_point_service import rewards_for
-from transport import unpack_down
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.engine.generator as generator
+import server.network.login as login
+import server.network.protocol.codec as codec
+from server.domains.heroes.cultivation import CATALOG, payload
+from server.domains.minigames.points import rewards_for
+from server.engine.event_bus import Events, bus
+from server.network.transport import unpack_down
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 ACTIVITY = 4318901
 COIN = CATALOG[ACTIVITY]["coin_id"]
@@ -25,7 +24,9 @@ COIN = CATALOG[ACTIVITY]["coin_id"]
 class CultivateHeroTests(MemoryTests):
     def setUp(self):
         super().setUp()
-        version = patch("res_version_manager.get_current_version", return_value="229")
+        version = patch(
+            "server.resource_delivery.versions.get_current_version", return_value="229"
+        )
         version.start()
         self.addCleanup(version.stop)
         self.db.execute(

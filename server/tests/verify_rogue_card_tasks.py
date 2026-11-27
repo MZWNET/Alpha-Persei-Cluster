@@ -6,24 +6,23 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import account_db
-import codec
-import generator
-import new_player_service
-import rogue_card_progress as progress
-import rogue_card_service as rogue
-import task_listener
-from event_bus import Events, bus
-
-import tests.verify_rogue_card_lifecycle as lifecycle
-from tests.verify_report_small_fixes import NOW, UID
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.new_player.service as new_player_service
+import server.domains.rogue_card.progress as progress
+import server.domains.rogue_card.service as rogue
+import server.engine.generator as generator
+import server.engine.task_listener as task_listener
+import server.network.protocol.codec as codec
+import server.storage.account_db as account_db
+import server.tests.verify_rogue_card_lifecycle as lifecycle
+from server.engine.event_bus import Events, bus
+from server.tests.verify_report_small_fixes import NOW, UID
 
 CATALOG = json.loads(
     Path(__file__)
     .resolve()
     .parents[1]
-    .joinpath("data/activity_content_cfg.json")
+    .joinpath("domains/activities/data/activity_content_cfg.json")
     .read_text("utf-8")
 )["versions"]["229"]["tasks"]
 

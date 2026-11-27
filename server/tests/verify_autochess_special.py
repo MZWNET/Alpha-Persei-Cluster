@@ -8,13 +8,13 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 # core import requires explicit memory DB for this standalone probe.
 import os
 
 os.environ["ACCOUNT_DB_PATH"] = ":memory:"
-import autochess_special as special
-from core import OperationError
+import server.domains.autochess.special as special
+from server.engine.core import OperationError
 
 
 class Service:
@@ -23,7 +23,7 @@ class Service:
             Path(__file__)
             .resolve()
             .parents[1]
-            .joinpath("autochess_cfg.json")
+            .joinpath("domains/autochess/data/autochess_cfg.json")
             .read_text("utf-8")
         )
         self.uid = 1000

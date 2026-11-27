@@ -2,14 +2,14 @@
 
 ## 启用方式
 
-Linux 配置向导会要求设置控制面板密码，并生成 `linux_admin_auth.json`。`sh server.sh run` 和生成的 systemd unit 会通过 `AG_ADMIN_PASSWORD_FILE` 挂载该文件。
+Linux 配置向导会要求设置控制面板密码，并生成 `linux_admin_auth.json`。`sh scripts/server.sh run` 和生成的 systemd unit 会通过 `AG_ADMIN_PASSWORD_FILE` 挂载该文件。
 
 自定义部署使用该环境变量指向独立 JSON 文件：
 
 ```json
 {
   "schema": 1,
-  "password_hash": "由 admin_session_auth.hash_password 生成的摘要",
+  "password_hash": "由 server.admin.session_auth.hash_password 生成的摘要",
   "origin": "https://panel.example.com",
   "session_seconds": 3600,
   "trusted_proxies": []
@@ -20,7 +20,7 @@ Linux 配置向导会要求设置控制面板密码，并生成 `linux_admin_aut
 
 认证文件必须位于静态 Web 目录之外。POSIX 权限必须为 `0600`，Windows 部署者需限制文件及父目录 ACL。文件缺失、损坏或权限变宽时，管理请求返回 503，不会退回免认证。有效替换会撤销已有会话。
 
-旧模式使用 `AG_ADMIN_AUTH_FILE` 提供用户名和 HTTP Basic 凭据。两个环境变量不能同时设置；单密码会话接口不接受 Basic 凭据。两个变量都未设置时，密码会话接口报告未启用，旧 Basic 守卫也不启用。实现入口见 [`server/admin_access.py` 的 `install_admin_guard()` 和 `validate_environment()`](../server/admin_access.py)。
+旧模式使用 `AG_ADMIN_AUTH_FILE` 提供用户名和 HTTP Basic 凭据。两个环境变量不能同时设置；单密码会话接口不接受 Basic 凭据。两个变量都未设置时，密码会话接口报告未启用，旧 Basic 守卫也不启用。实现入口见 [`server/admin/access.py` 的 `install_admin_guard()` 和 `validate_environment()`](../server/admin/access.py)。
 
 ## 会话接口
 
@@ -41,7 +41,7 @@ cookie 名为 `__Host-v5_admin`，具有 `Secure`、`HttpOnly`、`SameSite=Stric
 
 应用级守卫覆盖 `/api/gm`、GM 蓝图及函数别名、旧资源版本入口和管理页面。控制台页面可加载登录界面，但管理数据与写操作仍受保护。SDK、游戏协议和普通游戏资源不使用该会话。
 
-每个 IP 每 60 秒最多 5 次口令验证，全局每 60 秒最多 30 次，同时最多执行 2 次 PBKDF2 验证。活跃会话最多 64 个，超出时撤销最旧会话。常量和预算预占逻辑见 [`server/admin_session_auth.py` 的 `AuthState.reserve_attempt()`](../server/admin_session_auth.py)。
+每个 IP 每 60 秒最多 5 次口令验证，全局每 60 秒最多 30 次，同时最多执行 2 次 PBKDF2 验证。活跃会话最多 64 个，超出时撤销最旧会话。常量和预算预占逻辑见 [`server/admin/session_auth.py` 的 `AuthState.reserve_attempt()`](../server/admin/session_auth.py)。
 
 改密会在认证文件旁保留旧摘要备份，再通过私有临时文件原子替换。备份仍应按秘密保护。会话与限流状态只在同一进程内共享，不能作为多 worker 的共享认证存储或网络层 DDoS 防护。
 
@@ -51,4 +51,4 @@ cookie 名为 `__Host-v5_admin`，具有 `Secure`、`HttpOnly`、`SameSite=Stric
 
 只填写实际代理的 CIDR，例如 `127.0.0.1/32` 或 `::1/128`，不要填写整个客户端网段。服务从右向左处理 XFF，忽略伪造的左侧前缀，不使用 `X-Forwarded-Host`。客户端不能直接访问受信代理的内部入口。
 
-启用后只接受配置的 HTTPS 源，直接 HTTP 管理请求会被拒绝。CORS 只允许匹配源、凭据和明确声明的请求头，认证与管理响应使用 `Cache-Control: no-store`。完整检查顺序见 [`server/admin_session_auth.py` 的 `install()`](../server/admin_session_auth.py)。
+启用后只接受配置的 HTTPS 源，直接 HTTP 管理请求会被拒绝。CORS 只允许匹配源、凭据和明确声明的请求头，认证与管理响应使用 `Cache-Control: no-store`。完整检查顺序见 [`server/admin/session_auth.py` 的 `install()`](../server/admin/session_auth.py)。

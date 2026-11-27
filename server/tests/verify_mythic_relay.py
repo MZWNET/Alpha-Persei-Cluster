@@ -6,18 +6,17 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import account_db
-import codec
-import generator
-import middleware as mw
-import mythic_final_service as service
-import res_version_manager as versions
-from event_bus import bus
-
-from tests.test_commit_recovery import deny_once
-from tests.verify_mythic_cycle import MythicCycleTests
-from tests.verify_report_small_fixes import UID
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.challenges.mythic.final as service
+import server.engine.generator as generator
+import server.engine.middleware as mw
+import server.network.protocol.codec as codec
+import server.resource_delivery.versions as versions
+import server.storage.account_db as account_db
+from server.engine.event_bus import bus
+from server.tests.test_commit_recovery import deny_once
+from server.tests.verify_mythic_cycle import MythicCycleTests
+from server.tests.verify_report_small_fixes import UID
 
 ROOT = Path(__file__).resolve().parents[2]
 

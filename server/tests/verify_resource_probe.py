@@ -8,8 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import res_version_manager as versions
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.resource_delivery.versions as versions
 
 
 def response_items(platform):
@@ -41,7 +41,7 @@ class OfficialProbeChecks(unittest.TestCase):
         for platform, channel in [("pc", "9"), ("android", "7"), ("ios", "7")]:
             with (
                 self.subTest(platform=platform),
-                patch("cdn_proxy.fetch_upstream") as fetch,
+                patch("server.resource_delivery.cdn.proxy.fetch_upstream") as fetch,
             ):
                 fetch.return_value = (
                     200,
@@ -73,7 +73,7 @@ class OfficialProbeChecks(unittest.TestCase):
             {**items[0], "matchedAppVersion": "999", "platformType": "android"}
         )
         with patch(
-            "cdn_proxy.fetch_upstream",
+            "server.resource_delivery.cdn.proxy.fetch_upstream",
             return_value=(200, {}, json.dumps({"data": items}).encode()),
         ):
             ok, info, _ = versions.probe_official_latest("ios")
@@ -88,7 +88,7 @@ class OfficialProbeChecks(unittest.TestCase):
 
     def test_03_error_code_without_code_is_not_success(self):
         with patch(
-            "cdn_proxy.fetch_upstream",
+            "server.resource_delivery.cdn.proxy.fetch_upstream",
             return_value=(200, {}, b'{"errorCode":"500","data":[]}'),
         ):
             ok, _, message = versions.probe_official_latest("ios")
@@ -133,8 +133,9 @@ class OfficialProbeChecks(unittest.TestCase):
         self.assertEqual(result["diff_summary"]["modified_count"], 0)
 
     def test_05_metadata_survives_manifest_download_failure_in_gm_api(self):
-        import gm_api
         from flask import Flask
+
+        import server.admin.api as gm_api
 
         app = Flask(__name__)
         app.register_blueprint(gm_api.gm_bp, url_prefix="/api/gm")
@@ -153,7 +154,7 @@ class OfficialProbeChecks(unittest.TestCase):
         )
         with (
             patch(
-                "resource_manifests.get_platform_config",
+                "server.resource_delivery.manifests.get_platform_config",
                 return_value={"version": "321"},
             ),
             patch.object(versions, "calculate_manifest_diff", return_value=data),

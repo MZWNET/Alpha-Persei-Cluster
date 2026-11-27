@@ -7,7 +7,7 @@ namespace LocalServer;
 internal static class ServerProcessStartInfo
 {
     // Keep values as Unicode arguments; ProcessStartInfo handles Windows quoting.
-    internal static ProcessStartInfo Create(string python, string mainPy, string directory,
+    internal static ProcessStartInfo Create(string python, string module, string directory,
                                            IEnumerable<string>? arguments = null)
     {
         var start = new ProcessStartInfo
@@ -24,7 +24,8 @@ internal static class ServerProcessStartInfo
         start.ArgumentList.Add("-B");
         start.ArgumentList.Add("-X");
         start.ArgumentList.Add("utf8");
-        start.ArgumentList.Add(mainPy);
+        start.ArgumentList.Add("-m");
+        start.ArgumentList.Add(module);
         if (arguments is not null)
             foreach (string argument in arguments) start.ArgumentList.Add(argument);
         start.Environment["PYTHONIOENCODING"] = "utf-8";

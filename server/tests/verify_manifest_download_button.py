@@ -12,12 +12,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
-SERVER = Path(__file__).resolve().parents[1]
+SERVER = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SERVER))
-import cdn_proxy
-import gm_api
-import res_version_manager as versions
 from flask import Flask
+
+import server.admin.api as gm_api
+import server.resource_delivery.cdn.proxy as cdn_proxy
+import server.resource_delivery.versions as versions
 
 ROOT = (
     SERVER.parent
@@ -81,7 +82,7 @@ class Checks(unittest.TestCase):
         self.name = "assethash_308_321_" + hashlib.md5(self.raw).hexdigest() + ".bytes"
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        import cdn_transfer_control as transfers
+        import server.resource_delivery.cdn.transfer_control as transfers
 
         self.stack.enter_context(
             patch.object(
@@ -115,7 +116,7 @@ class Checks(unittest.TestCase):
         )
         self.stack.enter_context(
             patch(
-                "resource_manifests.register_official_bundle",
+                "server.resource_delivery.manifests.register_official_bundle",
                 side_effect=AssertionError("selection mutation"),
             )
         )
@@ -204,7 +205,7 @@ class Checks(unittest.TestCase):
         app.register_blueprint(gm_api.gm_bp, url_prefix="/api/gm")
         with (
             patch(
-                "resource_manifests.get_platform_config",
+                "server.resource_delivery.manifests.get_platform_config",
                 return_value={"version": "321"},
             ),
             patch.object(cdn_proxy, "download_verified") as download,
@@ -221,8 +222,8 @@ class Checks(unittest.TestCase):
         self.assertEqual(result["data"]["remote_assethash"], self.name)
 
     def test_07_post_api_reports_saved_then_skipped(self):
-        import cdn_download_queue as queues
-        import cdn_transfer_control as transfers
+        import server.resource_delivery.cdn.download_queue as queues
+        import server.resource_delivery.cdn.transfer_control as transfers
 
         queue = queues.DownloadQueue(
             self.root / "queue", gate=transfers.gate, autostart=False

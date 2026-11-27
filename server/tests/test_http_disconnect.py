@@ -12,11 +12,15 @@ from typing import Any
 from unittest.mock import Mock, patch
 
 SERVER = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SERVER))
-import cdn_proxy as cdn
-import cdn_transfer_control as transfer
-from http_streaming import DisconnectAwareHandlerMixin, ensure_response_closed
+sys.path.insert(0, str(SERVER.parent))
 from werkzeug.serving import WSGIRequestHandler
+
+import server.resource_delivery.cdn.proxy as cdn
+import server.resource_delivery.cdn.transfer_control as transfer
+from server.network.http.streaming import (
+    DisconnectAwareHandlerMixin,
+    ensure_response_closed,
+)
 
 
 def tls_error(reason):

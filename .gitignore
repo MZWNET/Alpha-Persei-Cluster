@@ -86,6 +86,13 @@ Thumbs.db
 linux_config.json
 linux_generated/
 
+# Generated TLS material (server.network.certificates)
+/server/network/data/AetherGazer.mobileconfig
+/server/network/data/sdk_ca.crt
+/server/network/data/sdk_ca.mobileconfig
+/server/network/data/sdk_cert.cer
+/server/network/data/sdk_cert.crt
+
 # Host download state
 /server/runtime/
 /server/cdn_cache/

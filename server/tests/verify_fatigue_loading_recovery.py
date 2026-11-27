@@ -9,14 +9,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import fatigue_service as fatigue
-import generator
-import login
-from account_db import AccountDB
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.fatigue.service as fatigue
+import server.engine.generator as generator
+import server.network.login as login
+import server.network.protocol.codec as codec
+from server.storage.account_db import AccountDB
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 NOW = 1793667600
 DEFAULT = [2109401, 2109403, 2109402]
@@ -126,7 +125,7 @@ class RecoveryTests(MemoryTests):
                 self.assertEqual(self.db.get("loading_set", UID)["id_list"], value)
 
     def test_new_save_still_uses_empty_selection(self):
-        import new_player_service
+        import server.domains.new_player.service as new_player_service
 
         with patch.object(new_player_service, "enabled", return_value=True):
             self.set_loading("[]")
@@ -150,7 +149,7 @@ class RecoveryTests(MemoryTests):
                 login, "reconcile_oath_rights_before_login", return_value=False
             ),
             patch.object(login, "prepare_skin_draw_login", return_value=([], False)),
-            patch("ai_translator.AITranslator.trigger_login_greeting"),
+            patch("server.domains.ai.translator.AITranslator.trigger_login_greeting"),
         ):
             login.send_login_flood(sock, self.db, UID, generator, frame_delay=0)
         return sock

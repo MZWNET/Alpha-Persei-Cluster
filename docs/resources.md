@@ -8,16 +8,16 @@
 
 以下事实直接从代码读取，不在文档中复制版本或文件名清单：
 
-- 当前业务版本与版本配置：[`res_version_manager.get_current_version()` 和 `get_version_config()`](../server/res_version_manager.py)。
-- 官方版本探测、清单下载与差异：[`res_version_manager.probe_official_latest()`、`download_official_manifest()` 和 `calculate_manifest_diff()`](../server/res_version_manager.py)。
-- 渠道选择、有效清单与客户端分发条目：[`resource_manifests.get_status()`、`get_platform_config()` 和 `distribution_entries()`](../server/resource_manifests.py)。
-- 派生文件名与内容摘要：[`resource_manifests.preview_profile()`](../server/resource_manifests.py)。
+- 当前业务版本与版本配置：[`versions.get_current_version()` 和 `get_version_config()`](../server/resource_delivery/versions.py)。
+- 官方版本探测、清单下载与差异：[`versions.probe_official_latest()`、`download_official_manifest()` 和 `calculate_manifest_diff()`](../server/resource_delivery/versions.py)。
+- 渠道选择、有效清单与客户端分发条目：[`manifests.get_status()`、`get_platform_config()` 和 `distribution_entries()`](../server/resource_delivery/manifests.py)。
+- 派生文件名与内容摘要：[`manifests.preview_profile()`](../server/resource_delivery/manifests.py)。
 
 ## 资源存储位置
 
 资源分发页的“资源存储位置”浏览和保存的是**运行服务端的机器**上的路径。保存后使用 `pc/`、`android/`、`ios/` 子目录，旧根目录保留为只读来源，不会自动搬迁整库资源。
 
-切换目录前应暂停并等待传输与索引结束。`CDN_CACHE_DIR` 或各平台目录环境变量具有覆盖作用；存在覆盖时，先在环境中移除覆盖再使用面板配置。路径解析、历史目录与保存规则见 [`resource_storage.Storage`](../server/resource_storage.py)。
+切换目录前应暂停并等待传输与索引结束。`CDN_CACHE_DIR` 或各平台目录环境变量具有覆盖作用；存在覆盖时，先在环境中移除覆盖再使用面板配置。路径解析、历史目录与保存规则见 [`storage.Storage`](../server/resource_delivery/storage.py)。
 
 ## 主动下载
 
@@ -33,21 +33,21 @@
 
 ## 命令行
 
-以下命令在 `server/` 目录执行。默认连接本机运行中的服务端：
+以下命令在仓库或发行包根目录执行。默认连接本机运行中的服务端：
 
 ```sh
-python tools/download_assets.py --platform pc --scope all
-python tools/download_assets.py --platform ios --profile "方案短ID" --scope extended --analyze
-python tools/download_assets.py --platform pc --profile "方案短ID" --voice zh --voice ja --scope all --analyze
-python tools/download_assets.py --platform ios --manifest "完整清单名.bytes" --manifest-only --voice zh --voice ja
+python -m server.tools.assets.download_assets --platform pc --scope all
+python -m server.tools.assets.download_assets --platform ios --profile "方案短ID" --scope extended --analyze
+python -m server.tools.assets.download_assets --platform pc --profile "方案短ID" --voice zh --voice ja --scope all --analyze
+python -m server.tools.assets.download_assets --platform ios --manifest "完整清单名.bytes" --manifest-only --voice zh --voice ja
 ```
 
 无运行中的服务端时，显式使用独立模式：
 
 ```sh
-python tools/download_assets.py --standalone --platform android --manifest "完整清单名.bytes" --scope required
+python -m server.tools.assets.download_assets --standalone --platform android --manifest "完整清单名.bytes" --scope required
 ```
 
 `--voice-only` 必须与至少一个 `--voice` 一起使用；`--server-url` 指定其他服务端，`--workers` 设置文件并发窗口。独立模式与在线服务共用队列目录和跨进程门控。Ctrl+C 暂停任务，保留完整缓存。
 
-完整参数以 `python tools/download_assets.py --help` 和 [`server/tools/download_assets.py` 的参数解析器](../server/tools/download_assets.py) 为准。
+完整参数以 `python -m server.tools.assets.download_assets --help` 和 [`server/tools/assets/download_assets.py` 的参数解析器](../server/tools/assets/download_assets.py) 为准。

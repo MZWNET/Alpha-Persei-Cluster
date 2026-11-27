@@ -6,14 +6,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-import achievement_service as achievements
-import codec
-import rogueteam_achievement as projection
-
-from tests.verify_report_small_fixes import UID
-from tests.verify_rogueteam_battle import RogueBattleTests
+import server.domains.achievement.service as achievements
+import server.domains.rogueteam.achievement as projection
+import server.network.protocol.codec as codec
+from server.tests.verify_report_small_fixes import UID
+from server.tests.verify_rogueteam_battle import RogueBattleTests
 
 
 class IndependentTests(RogueBattleTests):
@@ -105,7 +104,7 @@ class IndependentTests(RogueBattleTests):
         self.assertEqual(self.progress(63010), 1)
 
     def test_review_contract_reproduces_native_and_runtime_metadata(self):
-        from tools.export_rogueteam_achievement_contract import export
+        from server.tools.exports.export_rogueteam_achievement_contract import export
 
         self.assertEqual(projection.CONTRACT, export())
         self.assertEqual(len(projection.CONTRACT["achievements"]), 10)
@@ -227,7 +226,7 @@ class IndependentTests(RogueBattleTests):
         self.assertEqual(self.balance(1), balance + 10)
 
     def test_review_account_and_database_isolation(self):
-        from account_db import AccountDB
+        from server.storage.account_db import AccountDB
 
         self.prepare_terminal()
         self.assertEqual(self.call(88306, {}, 88307)[0]["result"], 0)

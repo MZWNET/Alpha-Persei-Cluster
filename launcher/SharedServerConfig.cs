@@ -15,7 +15,7 @@ internal static class SharedServerConfig
 {
     internal static string ConfigPath(string directory) => Path.GetFullPath(
         Environment.GetEnvironmentVariable("AETHERGAZER_SERVER_CONFIG") is { Length: > 0 } selected
-            ? selected : Path.Combine(directory, "server_config.json"), directory);
+            ? selected : Path.Combine(directory, "resource_delivery", "data", "server_config.json"), directory);
 
     internal static string? RecommendRoot()
     {
@@ -28,17 +28,19 @@ internal static class SharedServerConfig
             .Select(d => Path.Combine(d.Name, "AlphaPersei_CDN_Cache")).FirstOrDefault();
     }
 
-    internal static string AbsoluteRoot(string value, string config)
+    internal static string AbsoluteRoot(string value, string baseDirectory)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 4096 || value.Any(char.IsControl))
             throw new ArgumentException("请选择有效的资源根目录");
-        return Path.GetFullPath(value.Trim(), Path.GetDirectoryName(config)!);
+        return Path.GetFullPath(value.Trim(), baseDirectory);
     }
 
     internal static async Task SaveAsync(string directory, object patch, string root, bool running)
     {
         string path = ConfigPath(directory);
-        root = AbsoluteRoot(root, path);
+        string baseDirectory = Environment.GetEnvironmentVariable("AETHERGAZER_SERVER_CONFIG") is { Length: > 0 }
+            ? Path.GetDirectoryName(path)! : directory;
+        root = AbsoluteRoot(root, baseDirectory);
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
         JsonObject? state = null;
         try

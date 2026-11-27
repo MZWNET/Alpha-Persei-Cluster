@@ -6,15 +6,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import battle_server as udp
-import codec
-import hero_codec
-import middleware as mw
-import rogueteam_flow as flow
-import rogueteam_service as rogue
-
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.rogueteam.flow as flow
+import server.domains.rogueteam.service as rogue
+import server.engine.middleware as mw
+import server.network.battle as udp
+import server.network.protocol.codec as codec
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 
 class RogueBattleTests(MemoryTests):

@@ -11,10 +11,9 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import server_net as net
-
-import tests.verify_slot_delete_ui as base
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.network.server as net
+import server.tests.verify_slot_delete_ui as base
 
 HOST = base.HOST
 codec = base.codec
@@ -147,8 +146,8 @@ class GatewayHandoffTests(unittest.TestCase):
             game_port=8105,
         )
         with (
-            patch("lazy_timer.lazy_timer.on_disconnect"),
-            patch("fatigue_service.unregister_active_conn"),
+            patch("server.engine.lazy_timer.lazy_timer.on_disconnect"),
+            patch("server.domains.fatigue.service.unregister_active_conn"),
         ):
             handler.handle()
         return sock
@@ -172,7 +171,7 @@ class GatewayHandoffTests(unittest.TestCase):
 
     def test_actual_gateway_stays_open_until_real_game_handshake_then_eof(self):
         sock = FakeGateway()
-        path = str(Path(__file__).resolve().parents[1] / "account.db")
+        path = str(Path(__file__).resolve().parents[2] / "account.db")
         mapping = self.manager.get_slot_mapping()
         mapping[3] = replace(mapping[3], db_path=path)
         handler: Any = net.GatewayHandler.__new__(net.GatewayHandler)
@@ -191,7 +190,10 @@ class GatewayHandoffTests(unittest.TestCase):
         with (
             patch.object(base.slots, "get_slot_manager", return_value=self.manager),
             patch.object(self.manager, "get_active_db", return_value=path),
-            patch("new_player_service.gateway_new_player", return_value=False),
+            patch(
+                "server.domains.new_player.service.gateway_new_player",
+                return_value=False,
+            ),
             patch.object(
                 base.slots,
                 "switch_active_database",

@@ -7,12 +7,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import inventory_service as inv
-from inventory_service import InventoryService as Inventory
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.inventory.service as inv
+import server.network.protocol.codec as codec
+from server.domains.inventory.service import InventoryService as Inventory
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -126,7 +125,7 @@ class UseTests(MemoryTests):
             self.reject([entry(30031)])
 
     def test_ack_or_required_delta_failure_rolls_back_then_retries(self):
-        import generator
+        import server.engine.generator as generator
 
         ctx = self.conn.to_handler_ctx()
         encode = ctx.codec_encode
@@ -218,7 +217,7 @@ class UseTests(MemoryTests):
         self.assertLess(response.scs.index(17023), response.scs.index(17013))
 
     def test_replay_keepsakes_remain_owned_for_repeated_entries(self):
-        from birthday_service import commemorative_items
+        from server.domains.activities.birthday import commemorative_items
 
         iid = next(iter(commemorative_items()))
         self.db.execute("INSERT INTO item_catalog(id,type) VALUES(?,4)", (iid,))

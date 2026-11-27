@@ -6,11 +6,10 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import autochess_service as ac
-import codec
-
-from tests.verify_autochess_persistence import UID, PersistenceTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.autochess.service as ac
+import server.network.protocol.codec as codec
+from server.tests.verify_autochess_persistence import UID, PersistenceTests
 
 
 class FinishTests(PersistenceTests):
@@ -326,7 +325,7 @@ class FinishTests(PersistenceTests):
         self.assertEqual((p["atk"], p["hp"]), (5, 7))
 
     def test_action_budget_failure_cannot_save_win_or_pending(self):
-        from autochess_combat import Combat
+        from server.domains.autochess.combat import Combat
 
         self.start()
         self.edit(win_count=1, board_chess=[dict(self.piece(), atk=0, hp=100000)])

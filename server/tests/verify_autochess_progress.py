@@ -6,18 +6,17 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import autochess_progress as progress
-import autochess_service as ac
-import codec
-import core
-import generator
-from activity_content_service import catalog
-from event_bus import Events, bus
-from middleware import DownFrame
-from operations import _refresh_frames
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.autochess.progress as progress
+import server.domains.autochess.service as ac
+import server.engine.core as core
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+from server.domains.activities.content import catalog
+from server.engine.event_bus import Events, bus
+from server.engine.middleware import DownFrame
+from server.engine.operations import _refresh_frames
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class CompletionProbe(core.Operation):
@@ -279,7 +278,7 @@ class ProgressTests(MemoryTests):
             self.assertEqual(self.balance(80), 1)
 
     def test_failure_after_grant_rolls_back_stage_token_and_tasks(self):
-        from inventory_service import InventoryService
+        from server.domains.inventory.service import InventoryService
 
         real = InventoryService.grant_items
         before = self.state()

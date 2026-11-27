@@ -6,16 +6,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import account_db
-import codec
-import hero_codec
-import middleware as mw
-import operations
-import rogueteam_flow as flow
-import rogueteam_service as rogue
-
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.rogueteam.flow as flow
+import server.domains.rogueteam.service as rogue
+import server.engine.middleware as mw
+import server.engine.operations as operations
+import server.network.protocol.codec as codec
+import server.storage.account_db as account_db
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 
 class Issue8Tests(MemoryTests):

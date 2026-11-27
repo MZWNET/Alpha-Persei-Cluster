@@ -7,13 +7,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import draw_service as draw
-import operations
-
-from tests.verify_draw_atomic_response import DrawAtomicTests
-from tests.verify_report_small_fixes import UID
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.gacha.draw as draw
+import server.engine.operations as operations
+import server.network.protocol.codec as codec
+from server.tests.verify_draw_atomic_response import DrawAtomicTests
+from server.tests.verify_report_small_fixes import UID
 
 ROOT = Path(__file__).resolve().parents[2]
 A, B, FIXED = 99001, 99002, 99003
@@ -26,7 +25,7 @@ class PoolIsolationTests(DrawAtomicTests):
         self.db.execute("INSERT OR IGNORE INTO item_catalog(id,type) VALUES(1076,2)")
         self.db.execute("INSERT OR IGNORE INTO item_catalog(id,type) VALUES(11076,3)")
         self.db.execute("INSERT INTO hero_cfg(hero_id,unlock_star) VALUES(1076,300)")
-        from profile_rules import skin_portrait_config
+        from server.domains.peripherals.rules import skin_portrait_config
 
         portrait = skin_portrait_config()["1076"]["portrait_id"]
         self.db.execute(

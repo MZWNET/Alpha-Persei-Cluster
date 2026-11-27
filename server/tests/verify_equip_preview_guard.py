@@ -6,10 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.network.protocol.codec as codec
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class PreviewTests(MemoryTests):

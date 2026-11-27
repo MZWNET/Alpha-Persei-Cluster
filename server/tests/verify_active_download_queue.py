@@ -17,14 +17,15 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 SERVER = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SERVER))
-import cdn_active_downloads as active
-import cdn_integrity as core
-import cdn_proxy as cdn
-import cdn_transfer_control as transfers
-import gm_api
-from cdn_download_queue import DownloadQueue
+sys.path.insert(0, str(SERVER.parent))
 from flask import Flask
+
+import server.admin.api as gm_api
+import server.resource_delivery.cdn.active_downloads as active
+import server.resource_delivery.cdn.integrity as core
+import server.resource_delivery.cdn.proxy as cdn
+import server.resource_delivery.cdn.transfer_control as transfers
+from server.resource_delivery.cdn.download_queue import DownloadQueue
 
 if len(sys.argv) > 1 and sys.argv[1] == "--passive-child":
     root = Path(sys.argv[2])
@@ -105,7 +106,7 @@ class QueueChecks(unittest.TestCase):
         self.stack.enter_context(
             patch.object(cdn, "DEFAULT_STATIC_DIR", str(self.root / "static"))
         )
-        import res_version_manager as versions
+        import server.resource_delivery.versions as versions
 
         self.stack.enter_context(
             patch.object(versions, "STATIC_RESOURCES_DIR", str(self.root / "static"))
@@ -147,7 +148,10 @@ class QueueChecks(unittest.TestCase):
             folder.mkdir(parents=True)
             (self.root / "data" / platform).mkdir(parents=True)
             entries = []
-            for name, body in [("core.ys", b"CORE"), ("chapter.ys", b"CHAPTER")]:
+            for name, body in [
+                ("server.engine.core.ys", b"CORE"),
+                ("chapter.ys", b"CHAPTER"),
+            ]:
                 digest = hashlib.md5(body).hexdigest()
                 self.payloads[digest + ".ys"] = body
                 entries.append(f"{name}|{digest}|{len(body)}")
@@ -591,7 +595,7 @@ class QueueChecks(unittest.TestCase):
         )
 
     def test_24_start_reindexes_selected_storage_after_switch(self):
-        import resource_storage
+        import server.resource_delivery.storage as resource_storage
 
         old_root = self.root / "data"
         new_root = self.root / "新缓存"
@@ -696,7 +700,7 @@ class QueueChecks(unittest.TestCase):
         return name, list(files), list(companions)
 
     def test_25_voice_scope_and_approval_through_api(self):
-        import cdn_download_queue
+        import server.resource_delivery.cdn.download_queue as cdn_download_queue
 
         main, files, _ = self.voice_fixture()
         app = Flask(__name__)
@@ -777,7 +781,7 @@ class QueueChecks(unittest.TestCase):
         self.assertNotIn(f"/pc/resources/{files[2]}", self.opens)
 
     def test_27_prepare_companion_indexes_after_confirmation(self):
-        import res_version_manager as versions
+        import server.resource_delivery.versions as versions
 
         main, _, companions = self.voice_fixture(write_companions=False)
         ident = self.queue.enqueue(
@@ -828,7 +832,7 @@ class QueueChecks(unittest.TestCase):
         self.assertFalse(list((self.root / "data/pc").glob("*.ys")))
 
     def test_28_derived_profile_uses_native_voice_snapshot(self):
-        import resource_manifests as manifests
+        import server.resource_delivery.manifests as manifests
 
         main, files, companions = self.voice_fixture("ios")
         folder = self.root / "static/ios"
@@ -1001,7 +1005,10 @@ class QueueChecks(unittest.TestCase):
 
         self.add()
         with (
-            patch("cdn_download_index.RECEIPT_CHECKPOINT_SECONDS", 0),
+            patch(
+                "server.resource_delivery.cdn.download_index.RECEIPT_CHECKPOINT_SECONDS",
+                0,
+            ),
             patch.object(cdn, "_upstream_opener", side_effect=block_second),
         ):
             worker = threading.Thread(target=self.queue.run_once)
@@ -1021,7 +1028,7 @@ class QueueChecks(unittest.TestCase):
         self.assertFalse(worker.is_alive())
 
     def test_34_shutdown_persists_completed_objects_before_resume(self):
-        import cdn_download_queue
+        import server.resource_delivery.cdn.download_queue as cdn_download_queue
 
         self.settings.save(1)
         self.queue.autostart = True
@@ -1079,7 +1086,7 @@ class QueueChecks(unittest.TestCase):
         )
 
     def test_12_api_get_has_no_task_side_effect_and_actions_roundtrip(self):
-        import cdn_download_queue
+        import server.resource_delivery.cdn.download_queue as cdn_download_queue
 
         app = Flask(__name__)
         app.register_blueprint(gm_api.gm_bp, url_prefix="/api/gm")

@@ -6,13 +6,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import battle_server as wire
-import hero_codec
-import hodur_challenge as challenge
-import hodur_service as normal
-
-from tests.verify_hodur_mainline import UID, HodurTests, mw
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.minigames.hodur.challenge as challenge
+import server.domains.minigames.hodur.service as normal
+import server.network.battle as wire
+from server.tests.verify_hodur_mainline import UID, HodurTests, mw
 
 
 class ChallengeTests(HodurTests):

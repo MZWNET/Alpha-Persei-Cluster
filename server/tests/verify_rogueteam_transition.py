@@ -7,13 +7,12 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import hero_codec
-import rogueteam_flow as flow
-import rogueteam_transition as transition
-from rogueteam_service import RogueTeamService
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.rogueteam.flow as flow
+import server.domains.rogueteam.transition as transition
+from server.domains.rogueteam.service import RogueTeamService
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class TransitionTests(MemoryTests):

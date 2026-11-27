@@ -13,9 +13,9 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-import linux_manager as lm
-import linux_nginx as ng
+sys.path.insert(0, str(ROOT.parent))
+import server.admin.linux.manager as lm
+import server.admin.linux.nginx as ng
 
 
 class LinuxSetupTests(unittest.TestCase):
@@ -90,7 +90,9 @@ class LinuxSetupTests(unittest.TestCase):
                 lm.validate_config(dict(self.config(), **updates))
 
     def test_gateway_mapping_matches_actual_core(self):
-        tree = ast.parse((ROOT / "save_slot_manager.py").read_text("utf-8-sig"))
+        tree = ast.parse(
+            (ROOT / "storage" / "save_slot_manager.py").read_text("utf-8-sig")
+        )
         function = next(
             n
             for n in tree.body
@@ -312,7 +314,7 @@ class LinuxSetupTests(unittest.TestCase):
         self.assertEqual(auth_data["schema"], 1)
         self.assertEqual(auth_data["origin"], "https://127.0.0.1")
         self.assertEqual(auth_data["session_seconds"], 3600)
-        from admin_session_auth import load_password_config
+        from server.admin.session_auth import load_password_config
 
         cfg = load_password_config(str(auth_file))
         self.assertTrue(cfg.verify("ValidPassword123"))
@@ -343,7 +345,7 @@ class LinuxSetupTests(unittest.TestCase):
             stack.enter_context(patch.object(lm.os, "chdir"))
             stack.enter_context(
                 patch(
-                    "main.main",
+                    "server.main.main",
                     side_effect=lambda *a, **k: observed.append(
                         os.environ.get("AG_ADMIN_PASSWORD_FILE")
                     ),
@@ -380,7 +382,7 @@ class LinuxSetupTests(unittest.TestCase):
             stack.enter_context(patch.object(lm.os, "chdir"))
             stack.enter_context(
                 patch(
-                    "main.main",
+                    "server.main.main",
                     side_effect=lambda argv, **k: observed.append(
                         (argv, os.environ.get("AG_ADMIN_AUTH_FILE"))
                     ),
@@ -430,7 +432,15 @@ class LinuxSetupTests(unittest.TestCase):
         ):
             lm.generate_templates(self.config())
         unit = (target / "linux_generated/aethergazer.service").read_text("utf-8")
-        self.assertIn("$$folder %%space", unit)
+        working_dir = target.parent.as_posix().replace("%", "%%")
+        self.assertIn(f"WorkingDirectory={working_dir}", unit)
+        script = (
+            (target.parent / "scripts" / "server.sh")
+            .as_posix()
+            .replace("%", "%%")
+            .replace("$", "$$")
+        )
+        self.assertIn(f'ExecStart=/bin/sh "{script}" run', unit)
         self.assertIn(
             'Environment="PYTHON_BIN='
             + venv_python.as_posix().replace("%", "%%")
@@ -438,7 +448,7 @@ class LinuxSetupTests(unittest.TestCase):
             unit,
         )
         self.assertIn("Restart=on-failure", unit)
-        self.assertIn('server.sh" run', unit)
+        self.assertIn('scripts/server.sh" run', unit)
         self.assertNotIn("run_server.sh", unit)
         self.assertNotIn("AG_ADMIN_AUTH_FILE", unit)
 
@@ -446,8 +456,10 @@ class LinuxSetupTests(unittest.TestCase):
         target = self.folder()
         confdir = target / "conf.d"
         confdir.mkdir()
+        certificates = target / "network" / "data"
+        certificates.mkdir(parents=True)
         for file in ("sdk_cert.pem", "sdk_key.pem", "sdk_ca.crt"):
-            (target / file).write_text("fixture")
+            (certificates / file).write_text("fixture")
         config = dict(
             self.config(),
             nginx=True,
@@ -726,8 +738,10 @@ class LinuxSetupTests(unittest.TestCase):
         site_conf.write_text(original, encoding="utf-8")
         game_conf = vhost_dir / ng.NAME
         panel_conf = extension / ng.PANEL_NAME
+        certificates = target / "network" / "data"
+        certificates.mkdir(parents=True, exist_ok=True)
         for name in ("sdk_cert.pem", "sdk_key.pem", "sdk_ca.crt"):
-            (target / name).write_text("fixture", encoding="utf-8")
+            (certificates / name).write_text("fixture", encoding="utf-8")
 
         def dump():
             return "\n".join(
@@ -902,7 +916,7 @@ class LinuxSetupTests(unittest.TestCase):
                 stack.enter_context(patch.object(lm, fn))
             stack.enter_context(patch.object(lm, "is_termux", return_value=False))
             stack.enter_context(patch("builtins.input", side_effect=answers))
-            stack.enter_context(patch("linux_nginx.apply_nginx"))
+            stack.enter_context(patch("server.admin.linux.nginx.apply_nginx"))
             stack.enter_context(contextlib.redirect_stdout(output))
             lm.setup()
 
@@ -956,7 +970,7 @@ class LinuxSetupTests(unittest.TestCase):
         for snippet in (panel, game):
             self.assertIn("proxy_ssl_verify on;", snippet)
             self.assertIn(
-                f"proxy_ssl_trusted_certificate {ng.quoted_path(folder / 'sdk_ca.crt')};",
+                f"proxy_ssl_trusted_certificate {ng.quoted_path(folder / 'network' / 'data' / 'sdk_ca.crt')};",
                 snippet,
             )
 

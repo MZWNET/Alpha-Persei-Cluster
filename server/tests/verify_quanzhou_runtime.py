@@ -6,18 +6,17 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import battle_server as udp
-import codec
-import generator
-import hero_codec
-import middleware as mw
-import quanzhou_collection as collection
-import quanzhou_quest as quest
-import quanzhou_service as runtime
-
-from tests.verify_minigame_point_rewards import ITEM_TYPES
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.quanzhou.collection as collection
+import server.domains.quanzhou.quest as quest
+import server.domains.quanzhou.service as runtime
+import server.engine.generator as generator
+import server.engine.middleware as mw
+import server.network.battle as udp
+import server.network.protocol.codec as codec
+from server.tests.verify_minigame_point_rewards import ITEM_TYPES
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 
 class RuntimeTests(MemoryTests):

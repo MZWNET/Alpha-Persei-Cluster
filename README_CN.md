@@ -9,7 +9,7 @@
 从 [GitHub Releases](https://github.com/Mint-ARK/Alpha-Persei-Cluster/releases) 下载所需发行包。
 
 - **Windows**：解压便携包，运行 `LocalServer.exe`。启动壳提供服务启停、证书与 HOSTS 配置、日志和控制面板入口。
-- **Linux**：解压 Linux Core 包，在包含 `server.sh` 的目录运行 `sh server.sh setup`，再运行 `sh server.sh run`。依赖准备、证书、Nginx 和 systemd 配置见 [Linux 部署指南](docs/linux.md)。
+- **Linux**：解压 Linux Core 包，在发行包根目录运行 `sh scripts/server.sh setup`，再运行 `sh scripts/server.sh run`。依赖准备、证书、Nginx 和 systemd 配置见 [Linux 部署指南](docs/linux.md)。
 
 ## 源码开发
 

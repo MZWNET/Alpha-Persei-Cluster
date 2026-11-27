@@ -8,8 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import battle_server as battle
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.network.battle as battle
 
 
 class BattleEntryTests(unittest.TestCase):

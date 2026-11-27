@@ -6,14 +6,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import battle_payload
-import codec
-from battle_server import parse_pb_top
-from equip_service import INHERIT_COST_DEFAULT
-from hero_service import HeroService
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.network.protocol.battle_payload as battle_payload
+import server.network.protocol.codec as codec
+from server.domains.heroes.service import HeroService
+from server.domains.inventory.equipment import INHERIT_COST_DEFAULT
+from server.network.battle import parse_pb_top
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class OwnershipTests(MemoryTests):

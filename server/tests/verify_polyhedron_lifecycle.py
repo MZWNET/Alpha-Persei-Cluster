@@ -5,17 +5,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from types import SimpleNamespace
 
-import battle_server as wire
-import codec
-import generator
-import hero_codec
-import middleware as mw
-from polyhedron_service import PolyhedronRunManager as M
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+import server.domains.heroes.codec as hero_codec
+import server.engine.generator as generator
+import server.engine.middleware as mw
+import server.network.battle as wire
+import server.network.protocol.codec as codec
+from server.domains.polyhedron.service import PolyhedronRunManager as M
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class PolyhedronTests(MemoryTests):
@@ -108,7 +107,7 @@ class PolyhedronTests(MemoryTests):
         self.assertEqual(self.state(), before)
 
     def test_terminal_empty_is_authoritative(self):
-        from weekly_challenge_service import get_polyhedron_data
+        from server.domains.challenges.weekly import get_polyhedron_data
 
         self.assertEqual(
             get_polyhedron_data(UID, self.db)["terminal"]["upgrade_id_list"], []
@@ -181,7 +180,7 @@ class PolyhedronTests(MemoryTests):
         self.assertEqual(packet["result"], 0)
         # The shared codec aliases player_info to a skin struct; validate the
         # actual p54 field contract instead of that unrelated schema alias.
-        from battle_server import _character_fields as fields
+        from server.network.battle import _character_fields as fields
 
         raw = next(f["payload"] for f in response.frames if f["sc"] == 54003)
         player = next(v for f, w, v in fields(raw) if f == 1)
@@ -286,8 +285,8 @@ class PolyhedronTests(MemoryTests):
         self.assertEqual(self.state(), before)
 
     def test_same_uid_other_database_cannot_consume_battle(self):
-        import core
-        from account_db import AccountDB
+        import server.engine.core as core
+        from server.storage.account_db import AccountDB
 
         self.enter()
         bid = self.conn.battle_id[0]
@@ -386,7 +385,7 @@ class PolyhedronTests(MemoryTests):
         self.assert_cold_receipt(self.saved()["end_info"])
 
     def assert_cold_receipt(self, expected):
-        from polyhedron_login import prepare_login_frames
+        from server.domains.polyhedron.login import prepare_login_frames
 
         rows = [
             (0, cmd, b"", b"captured", 0, None)
@@ -574,7 +573,7 @@ class PolyhedronTests(MemoryTests):
             self.assertEqual(self.state(), before)
         self.db.set_currency(UID, 46, 2400)
         self.assertEqual(self.call(66034, dict(beacon_id=2), 66035)[0]["result"], 0)
-        from polyhedron_account import add_progress
+        from server.domains.polyhedron.account import add_progress
 
         add_progress(self.db, UID, kills=50)
         self.assertEqual(self.call(66034, dict(beacon_id=11), 66035)[0]["result"], 0)
@@ -651,8 +650,10 @@ class PolyhedronTests(MemoryTests):
 
     def test_fresh_save_uses_polyhedron_eligibility_not_story_stage_gate(self):
         with (
-            patch("new_player_service.enabled", return_value=True),
-            patch("new_player_service.stage_available", return_value=False),
+            patch("server.domains.new_player.service.enabled", return_value=True),
+            patch(
+                "server.domains.new_player.service.stage_available", return_value=False
+            ),
         ):
             self.assertEqual(self.enter()[0]["result"], 0)
 
@@ -713,7 +714,9 @@ class PolyhedronTests(MemoryTests):
         )
         self.assertEqual(self.call(66002, {}, 66003)[0]["result"], 0)
         baseline = M.get_policy_cycle_id()
-        with patch("polyhedron_service.time.time", return_value=baseline + 1):
+        with patch(
+            "server.domains.polyhedron.service.time.time", return_value=baseline + 1
+        ):
             M.check_and_refresh_policy_cycle(UID, self.db, activity_id=987654)
         self.assertTrue(
             all(
@@ -723,7 +726,10 @@ class PolyhedronTests(MemoryTests):
                 )
             )
         )
-        with patch("polyhedron_service.time.time", return_value=baseline + 604800):
+        with patch(
+            "server.domains.polyhedron.service.time.time",
+            return_value=baseline + 604800,
+        ):
             M.check_and_refresh_policy_cycle(UID, self.db, activity_id=987654)
         self.assertTrue(
             all(

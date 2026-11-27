@@ -28,10 +28,7 @@ if (-not $isAdmin) {
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $projectRoot
-$certPath = Join-Path $projectRoot "server\sdk_ca.crt"
-if (-not (Test-Path $certPath)) {
-    $certPath = Join-Path $projectRoot "sdk_ca.crt"
-}
+$certPath = Join-Path $projectRoot "server\network\data\sdk_ca.crt"
 
 if (-not (Test-Path $certPath)) {
     Write-Host "[ERROR] 未找到根证书文件 sdk_ca.crt！" -ForegroundColor Red

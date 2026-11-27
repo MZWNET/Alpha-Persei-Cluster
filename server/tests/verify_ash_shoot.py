@@ -6,26 +6,27 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ash_service as ash
-import battle_server as wire
-import codec
-import generator
-import hero_codec
-import middleware as mw
-import minigame_point_service as point
-import new_player_service
-import task_listener
-from core import OperationError
-from event_bus import Events, bus
-
-import tests.verify_minigame_point_rewards as items
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.minigames.ash.service as ash
+import server.domains.minigames.points as point
+import server.domains.new_player.service as new_player_service
+import server.engine.generator as generator
+import server.engine.middleware as mw
+import server.engine.task_listener as task_listener
+import server.network.battle as wire
+import server.network.protocol.codec as codec
+import server.tests.verify_minigame_point_rewards as items
+from server.engine.core import OperationError
+from server.engine.event_bus import Events, bus
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 ROOT = Path(__file__).resolve().parents[2]
-TASKS = json.loads((ROOT / "server/data/activity_content_cfg.json").read_text("utf-8"))[
-    "versions"
-]["229"]["tasks"]
+TASKS = json.loads(
+    (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
+        "utf-8"
+    )
+)["versions"]["229"]["tasks"]
 NORMAL = [v["stage_id"] for v in ash.STAGES.values() if v["type"] == 1]
 ENDLESS = 5280327
 
@@ -487,7 +488,7 @@ class AshTests(MemoryTests):
         )
 
     def test_native_contract_sweep_and_report_bounds(self):
-        from tools.export_ash_contract import build
+        from server.tools.exports.export_ash_contract import build
 
         self.assertEqual(ash.CFG, build())
         self.assertEqual(len(ash.STAGES), 13)
@@ -516,14 +517,14 @@ class AshTests(MemoryTests):
         self.assertEqual(self.state(), before)
 
     def test_static_captures_rebuilt_for_both_account_pushes_in_actual_login(self):
-        import tests.verify_minigame_empty_login as flood
+        import server.tests.verify_minigame_empty_login as flood
 
         # Reuse the real flood/codec fixture; it isolates unrelated login services.
         with patch.object(flood, "COMMANDS", (68181, 12119)):
             flood.EmptyLoginTests.flood(self, dynamic=0)
 
     def test_actual_229_311_catalog_uses_parent_state_not_version_number(self):
-        import res_version_manager as versions
+        import server.resource_delivery.versions as versions
 
         self.activity_patch.stop()
         for aid in [

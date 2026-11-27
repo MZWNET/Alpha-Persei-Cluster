@@ -5,15 +5,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import generator
-import illustrated_listener
-import operations
-import res_version_manager as versions
-import weekly_challenge_service as weekly
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.challenges.weekly as weekly
+import server.domains.heroes.illustrated as illustrated_listener
+import server.engine.generator as generator
+import server.engine.operations as operations
+import server.network.protocol.codec as codec
+import server.resource_delivery.versions as versions
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 A, B = 1000101, 1000201
 NOW = 1793667600

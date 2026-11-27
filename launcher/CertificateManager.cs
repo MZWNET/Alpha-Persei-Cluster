@@ -49,7 +49,7 @@ public static class CertificateManager
         var start = new ProcessStartInfo
         {
             FileName = python,
-            WorkingDirectory = directory,
+            WorkingDirectory = Path.GetDirectoryName(directory)!,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
@@ -58,7 +58,8 @@ public static class CertificateManager
             StandardErrorEncoding = Encoding.UTF8,
         };
         start.ArgumentList.Add("-B");
-        start.ArgumentList.Add(Path.Combine(directory, "gen_cert.py"));
+        start.ArgumentList.Add("-m");
+        start.ArgumentList.Add("server.network.certificates");
         foreach (string argument in arguments) start.ArgumentList.Add(argument);
         start.Environment["PYTHONIOENCODING"] = "utf-8";
         using var process = Process.Start(start) ?? throw new InvalidOperationException("无法启动证书工具。");
@@ -92,7 +93,7 @@ public static class CertificateManager
         result.Issues.AddRange(files.Issues);
         try
         {
-            using var root = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(directory, "sdk_ca.crt"));
+            using var root = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(directory, "network", "data", "sdk_ca.crt"));
             foreach (StoreLocation location in new[] { StoreLocation.CurrentUser, StoreLocation.LocalMachine })
             {
                 try
@@ -109,7 +110,7 @@ public static class CertificateManager
             if (!result.RootTrusted)
                 result.Issues.Add("当前根证书指纹未在 Windows 受信任根库中注册，请点击重新部署并安装根证书。");
             if (!files.RootUsable || files.NeedsLeafRenewal) return result;
-            using var leaf = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(directory, "sdk_cert.pem"));
+            using var leaf = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(directory, "network", "data", "sdk_cert.pem"));
             using var chain = new X509Chain();
             chain.ChainPolicy.ExtraStore.Add(root);
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
@@ -137,7 +138,7 @@ public static class CertificateManager
 
     public static void InstallCurrentUserRoot(string directory)
     {
-        using var root = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(directory, "sdk_ca.crt"));
+        using var root = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(directory, "network", "data", "sdk_ca.crt"));
         using var store = new X509Store(StoreName.Root, StoreLocation.CurrentUser);
         store.Open(OpenFlags.ReadWrite);
         store.Add(root);
@@ -147,12 +148,12 @@ public static class CertificateManager
 
     public static async Task<int> InstallMachineRootAsync(string directory)
     {
-        using var root = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(directory, "sdk_ca.crt"));
+        using var root = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(directory, "network", "data", "sdk_ca.crt"));
         if (IsRootInstalled(root.Thumbprint, StoreLocation.LocalMachine)) return 0;
         var start = new ProcessStartInfo
         {
             FileName = "certutil.exe",
-            Arguments = $"-addstore -f \"Root\" \"{Path.Combine(directory, "sdk_ca.crt")}\"",
+            Arguments = $"-addstore -f \"Root\" \"{Path.Combine(directory, "network", "data", "sdk_ca.crt")}\"",
             WorkingDirectory = directory,
             UseShellExecute = true,
             Verb = "runas",

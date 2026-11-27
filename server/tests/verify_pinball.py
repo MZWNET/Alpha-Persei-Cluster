@@ -6,24 +6,25 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import core
-import generator
-import hero_codec
-import middleware as mw
-import new_player_service
-import pinball_service as pin
-from account_db import AccountDB
-from event_bus import Events, bus
-
-import tests.verify_minigame_point_rewards as point_checks
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.minigames.pinball.service as pin
+import server.domains.new_player.service as new_player_service
+import server.engine.core as core
+import server.engine.generator as generator
+import server.engine.middleware as mw
+import server.network.protocol.codec as codec
+import server.tests.verify_minigame_point_rewards as point_checks
+from server.engine.event_bus import Events, bus
+from server.storage.account_db import AccountDB
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 ROOT = Path(__file__).resolve().parents[2]
-TASKS = json.loads((ROOT / "server/data/activity_content_cfg.json").read_text("utf-8"))[
-    "versions"
-]["229"]["tasks"]
+TASKS = json.loads(
+    (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
+        "utf-8"
+    )
+)["versions"]["229"]["tasks"]
 
 
 class PinballTests(MemoryTests):
@@ -407,12 +408,14 @@ class PinballTests(MemoryTests):
         self.assertEqual(pin.read(self.db, UID + 1)["cleared_stage_list"], [])
 
     def test_export_matches_current_lua_and_native_task_shapes(self):
-        from tools.export_pinball_contract import build
+        from server.tools.exports.export_pinball_contract import build
 
         self.assertEqual(pin.CFG, build())
         for version in ("229", "311"):
             tasks = json.loads(
-                (ROOT / "server/data/activity_content_cfg.json").read_text("utf-8")
+                (
+                    ROOT / "server/domains/activities/data/activity_content_cfg.json"
+                ).read_text("utf-8")
             )["versions"][version]["tasks"]
             self.assertTrue(
                 all(

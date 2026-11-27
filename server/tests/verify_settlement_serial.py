@@ -8,15 +8,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import core
-import enemy_kill_service
-import middleware as mw
-from inventory_service import InventoryService
-from operations import _refresh_frames
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.chapters.enemy_kills as enemy_kill_service
+import server.engine.core as core
+import server.engine.middleware as mw
+import server.network.protocol.codec as codec
+from server.domains.inventory.service import InventoryService
+from server.engine.operations import _refresh_frames
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class SerialTests(MemoryTests):

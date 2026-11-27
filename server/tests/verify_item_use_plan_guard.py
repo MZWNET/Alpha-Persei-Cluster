@@ -8,12 +8,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import inventory_service as inv
-from inventory_service import InventoryService as Inventory
-
-from tests.verify_item_use_atomic_random import UseTests, entry
-from tests.verify_report_small_fixes import UID
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.inventory.service as inv
+from server.domains.inventory.service import InventoryService as Inventory
+from server.tests.verify_item_use_atomic_random import UseTests, entry
+from server.tests.verify_report_small_fixes import UID
 
 ROOT = Path(__file__).resolve().parents[2]
 

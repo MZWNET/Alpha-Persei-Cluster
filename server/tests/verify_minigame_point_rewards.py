@@ -7,17 +7,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import core
-import generator
-import minigame_point_service as point
-import minigame_service as mini
-import multiplayer_policy
-import operations
-from inventory_service import InventoryService
-
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.minigames.points as point
+import server.domains.minigames.service as mini
+import server.engine.core as core
+import server.engine.generator as generator
+import server.engine.operations as operations
+import server.network.multiplayer_policy as multiplayer_policy
+import server.network.protocol.codec as codec
+from server.domains.inventory.service import InventoryService
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 ITEM_TYPES = {}
 for source in (

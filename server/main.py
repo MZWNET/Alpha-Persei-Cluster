@@ -4,16 +4,16 @@ main.py — V5 服务器入口（模块装配）
 职责（老大定稿）：
 - MAIN 按启动参数装配模块；未激活模块不运行不干扰
 - --replay：激活重放模块（登录洪流走素材流）
-- 组装 CORE（core.dispatch）+ server_net（网络层）+ 数据库
+- 组装 CORE（core.dispatch）+ network.server（网络层）+ 数据库
 
 架构（V5架构总览.md）：
-  server_net ──→ core ──→ (generator / codec / account_db / skeleton)
+  network.server ──→ core ──→ (generator / codec / account_db / skeleton)
   replay（旁路，--replay 激活才挂载）
 
 启动：
-  python main.py                    # 纯 CORE 模式（无重放）
-  python main.py --replay <素材目录>  # 重放模式（登录洪流素材流）
-  python main.py --self-check       # 自检退出
+  python -m server.main                    # 纯 CORE 模式（无重放）
+  python -m server.main --replay <素材目录>  # 重放模式（登录洪流素材流）
+  python -m server.main --self-check       # 自检退出
 """
 
 import argparse
@@ -45,21 +45,15 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-# V5 自包含目录：全部模块（core/operations/generator/codec/account_db/
-# server_net/login/replay/transport 等）与本文件同目录，直接 import，无需 sys.path 注入。
-# schema 工具（decode_schema）与素材目录仍在仓库其他位置，由各模块自行以根目录相对路径引用。
+import server.engine.core as core_mod
+import server.engine.generator as _gen
 
-import contextlib
-
-import core as core_mod  # noqa: E402  CORE（响应调度+操作调度）
-import generator as _gen  # noqa: E402  响应生成
-
-# 网络层（V5 server_net 模块）与重放模块（--replay 激活才加载）
-import server_net  # noqa: E402
-from account_db import get_db  # noqa: E402  数据层
-from codec import decode as _dec
-from codec import encode as _enc  # noqa: E402
-from save_slot_manager import TOTAL_SLOTS, slot_id_to_port  # noqa: E402
+# 网络层与重放模块（--replay 激活才加载）
+import server.network.server as server_net
+from server.network.protocol.codec import decode as _dec
+from server.network.protocol.codec import encode as _enc
+from server.storage.account_db import get_db
+from server.storage.save_slot_manager import TOTAL_SLOTS, slot_id_to_port
 
 _replay = None
 
@@ -67,7 +61,7 @@ _replay = None
 def _load_replay():
     global _replay
     if _replay is None:
-        import replay
+        import server.network.replay as replay
 
         _replay = replay
     return _replay
@@ -99,7 +93,7 @@ def _check_protocol_assets(encoder):
 
 
 def main(argv=None, *, launcher_arg_count=None):
-    import launch_settings
+    import server.admin.launch_settings as launch_settings
 
     raw_args = list(sys.argv[1:] if argv is None else argv)
     if launcher_arg_count is None and raw_args[:1] == ["--supervised"]:
@@ -252,10 +246,10 @@ def main(argv=None, *, launcher_arg_count=None):
         ap, raw_args, launcher_arg_count=launcher_arg_count
     )
     if args.supervised:
-        ap.error("--supervised 仅支持直接运行 main.py，并且必须放在首位")
+        ap.error("--supervised 必须放在首位")
 
     if args.list_resource_profiles:
-        import resource_manifests
+        import server.resource_delivery.manifests as resource_manifests
 
         for profile in resource_manifests.get_status()["profiles"]:
             if not profile.get("removed"):
@@ -265,13 +259,13 @@ def main(argv=None, *, launcher_arg_count=None):
         return 0
 
     if args.check_update:
-        import res_version_manager
+        import server.resource_delivery.versions as res_version_manager
 
         res_version_manager.check_and_print_update(sync=False)
         sys.exit(0)
 
     if args.sync_update:
-        import res_version_manager
+        import server.resource_delivery.versions as res_version_manager
 
         result = res_version_manager.check_and_print_update(sync=True)
         sys.exit(result or 0)
@@ -280,11 +274,11 @@ def main(argv=None, *, launcher_arg_count=None):
         minimum = 0 if name in ("http_port", "battle_port") else 1
         if not minimum <= getattr(args, name) <= 65535:
             ap.error(f"{name} 端口范围错误")
-    from admin_access import validate_environment
+    from server.admin.access import validate_environment
 
     validate_environment()
     if not args.self_check:
-        from linux_manager import check_ports
+        from server.admin.linux.manager import check_ports
 
         try:
             check_ports(
@@ -299,7 +293,7 @@ def main(argv=None, *, launcher_arg_count=None):
         except OSError as exc:
             ap.error(str(exc))
 
-    import logger as _logger
+    import server.engine.logger as _logger
 
     _logger.set_level(args.log_level)
 
@@ -318,16 +312,16 @@ def main(argv=None, *, launcher_arg_count=None):
             target_db = cand
     target_db = os.path.abspath(target_db)
     os.environ["ACCOUNT_DB_PATH"] = target_db
-    import account_db
+    import server.storage.account_db as account_db
 
     account_db.DEFAULT_DB = target_db
-    import gm_reader
+    import server.storage.gm_reader as gm_reader
 
     gm_reader.DEFAULT_DB = target_db
 
     # 同步初始化多存档管理器活跃库
     try:
-        from save_slot_manager import get_slot_manager
+        from server.storage.save_slot_manager import get_slot_manager
 
         slot_mgr = get_slot_manager(
             v5_dir, base_port=args.gw_port, game_port=args.game_port
@@ -337,8 +331,8 @@ def main(argv=None, *, launcher_arg_count=None):
         _logger.log(f"多存档管理器初始化异常: {_e}", "WARN", module="SAVE")
 
     # Resource channel selections and global gameplay are independent.
-    import res_version_manager
-    import resource_manifests
+    import server.resource_delivery.manifests as resource_manifests
+    import server.resource_delivery.versions as res_version_manager
 
     target_res_ver = str(args.res_version).strip()
     client_dir = args.client_assets_dir.strip() if args.client_assets_dir else None
@@ -425,8 +419,8 @@ def main(argv=None, *, launcher_arg_count=None):
             module="VERSION",
         )
 
-    import cdn_proxy
-    import gen_cert
+    import server.network.certificates as gen_cert
+    import server.resource_delivery.cdn.proxy as cdn_proxy
 
     host_ip = args.host_ip.strip() if args.host_ip else gen_cert.get_default_lan_ip()
     server_net.set_host_ip(host_ip)
@@ -452,7 +446,7 @@ def main(argv=None, *, launcher_arg_count=None):
     if args.self_check:
         print("=== 深空之眼单机服务核心自检 ===")
         print(f"工作目录: {os.path.dirname(os.path.abspath(__file__))}")
-        print("网络核心: OK (server_net)")
+        print("网络核心: OK (network.server)")
         curr_ver = res_version_manager.get_current_version()
         curr_cfg = res_version_manager.get_version_config(curr_ver)
         client_info = res_version_manager.get_detected_client_info()
@@ -470,7 +464,7 @@ def main(argv=None, *, launcher_arg_count=None):
         print(f"CORE 操作注册表: {sorted(core_mod.OPERATIONS.keys())}")
         print(f"代码版操作数: {len(core_mod.OPERATIONS)}")
         try:
-            import middleware as _mw
+            import server.engine.middleware as _mw
 
             print(f"骨架条目: {len(_mw.load_skeleton())}")
         except Exception as e:
@@ -481,7 +475,7 @@ def main(argv=None, *, launcher_arg_count=None):
     # ---------------- 服务端单例生命周期管理 (Singleton Process Management) ----------------
     # 严格遵循同名同路径进程匹配原则；严禁通过端口占用判断或杀伤进程，杜绝误杀 Nginx/系统关键服务
     try:
-        from linux_manager import is_server_process, stop_server_process
+        from server.admin.linux.manager import is_server_process, stop_server_process
     except ImportError:
         is_server_process: Any = None
         stop_server_process: Any = None
@@ -530,15 +524,16 @@ def main(argv=None, *, launcher_arg_count=None):
 
     # 自动校验与生成 ATS 合规双层证书与 iPhone 描述文件（若已有对应证书则不主动生成）
     v5_dir = os.path.dirname(os.path.abspath(__file__))
+    certificate_dir = os.path.join(v5_dir, "network", "data")
     if not gen_cert.generate_dual_layer_certs(
-        output_dir=v5_dir, extra_ips=[host_ip], log=log, force=False
+        output_dir=certificate_dir, extra_ips=[host_ip], log=log, force=False
     ):
         log("证书准备失败，请在启动壳重新部署证书后再启动。", module="CERT")
         return 1
 
     # 启动可选内置 DNS 服务
     if args.dns:
-        import dns_server
+        import server.network.dns as dns_server
 
         upstreams = (
             [(str(ip), 53) for ip in args.dns_upstream] if args.dns_upstream else None
@@ -557,7 +552,7 @@ def main(argv=None, *, launcher_arg_count=None):
 
     # 挂载版本守卫：若当前客户端资源分发版本为 229，执行幂等清洗下架 311 专属卡池
     try:
-        from draw_service import DrawService
+        from server.domains.gacha.draw import DrawService
 
         draw_svc = DrawService.get_instance(db=db)
         cleaned = draw_svc.sanitize_pools_for_version(curr_ver)
@@ -570,7 +565,7 @@ def main(argv=None, *, launcher_arg_count=None):
         log(f"启动版本守卫异常: {_e_sanitize}", "WARN", module="GACHA")
 
     # 装配全局时间与周期事件订阅器
-    import timer_listeners
+    import server.engine.timer_listeners as timer_listeners
 
     timer_listeners.register_timer_listeners()
 
@@ -578,7 +573,7 @@ def main(argv=None, *, launcher_arg_count=None):
     import atexit
     import signal
 
-    import event_bus
+    import server.engine.event_bus as event_bus
 
     _gws = None
     _srv = None
@@ -626,7 +621,7 @@ def main(argv=None, *, launcher_arg_count=None):
                 _battle_srv.stop()
 
         try:
-            from cdn_download_queue import close_manager
+            from server.resource_delivery.cdn.download_queue import close_manager
 
             close_manager()
         except Exception as error:
@@ -653,7 +648,7 @@ def main(argv=None, *, launcher_arg_count=None):
                 module="CDN",
             )
         else:
-            import fetch_manifests
+            import server.resource_delivery.fetch as fetch_manifests
 
             fetch_manifests.prepare_manifests(log=log)
         cdn_proxy.sync_initial_manifests()
@@ -698,8 +693,8 @@ def main(argv=None, *, launcher_arg_count=None):
     # 启动 UDP 动态战斗服（XServer/KCP 协议，2026-08-22 V5 重写版）
     battle_srv = None
     if args.battle_port > 0:
-        import battle_server as _bs
-        import middleware as _mw
+        import server.engine.middleware as _mw
+        import server.network.battle as _bs
 
         battle_srv = _bs.BattleServer(
             args.battle_port,
@@ -717,7 +712,7 @@ def main(argv=None, *, launcher_arg_count=None):
         )
     _battle_srv = battle_srv
 
-    # 启动 game TCP 服务器（server_net 网络层）
+    # 启动 game TCP 服务器（网络层）
     srv = server_net.start_game_server(
         args.game_port,
         core,

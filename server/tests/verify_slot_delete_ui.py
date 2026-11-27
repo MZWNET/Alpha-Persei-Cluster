@@ -9,12 +9,12 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 os.environ["ACCOUNT_DB_PATH"] = ":memory:"
-import codec
-import save_slot_manager as slots
-from server_net import GatewayHandler
-from transport import pack_up, unpack_down
+import server.network.protocol.codec as codec
+import server.storage.save_slot_manager as slots
+from server.network.server import GatewayHandler
+from server.network.transport import pack_up, unpack_down
 
 NOW = 1792828800
 HOST = "192.168.0.103"

@@ -6,23 +6,24 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import core
-import generator
-import new_player_service
-import res_version_manager as versions
-import vehicle_ball_service as vehicle
-from account_db import AccountDB
-from event_bus import Events, bus
-from inventory_service import InventoryService
-
-import tests.verify_minigame_point_rewards as item_types
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.minigames.vehicle_ball.service as vehicle
+import server.domains.new_player.service as new_player_service
+import server.engine.core as core
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+import server.resource_delivery.versions as versions
+import server.tests.verify_minigame_point_rewards as item_types
+from server.domains.inventory.service import InventoryService
+from server.engine.event_bus import Events, bus
+from server.storage.account_db import AccountDB
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 ROOT = Path(__file__).resolve().parents[2]
 TASKS = json.loads(
-    (ROOT / "v5_server/data/activity_content_cfg.json").read_text("utf-8")
+    (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
+        "utf-8"
+    )
 )["versions"]["229"]["tasks"]
 
 
@@ -450,7 +451,7 @@ class VehicleTests(MemoryTests):
         self.assertEqual(vehicle.read(self.db, UID + 1)["stages"], [])
 
     def test_config_export_and_required_listener_failure_once(self):
-        from tools.export_vehicle_ball_contract import build
+        from server.tools.exports.export_vehicle_ball_contract import build
 
         self.assertEqual(vehicle.CFG, build())
         calls = []

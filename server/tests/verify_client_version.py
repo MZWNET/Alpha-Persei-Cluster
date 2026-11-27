@@ -16,26 +16,26 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 os.environ["ACCOUNT_DB_PATH"] = ":memory:"
-SERVER = Path(__file__).resolve().parents[1]
+SERVER = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SERVER))
-import account_db
-import client_version
-import codec
-import core
-import event_bus
-import generator
-import gm_api
-import login
-import paid_entitlement_service as paid
-import res_version_manager as versions
-import resource_manifests as manager
-import server_net as net
 from flask import Flask
-from lazy_timer import lazy_timer
-from transport import FrameParser, pack_up, unpack_down
 
-from tests.verify_manifest_management import fixture
-from tests.verify_paid_entitlements import memory_db
+import server.admin.api as gm_api
+import server.domains.commerce.entitlements as paid
+import server.engine.core as core
+import server.engine.event_bus as event_bus
+import server.engine.generator as generator
+import server.network.client_version as client_version
+import server.network.login as login
+import server.network.protocol.codec as codec
+import server.network.server as net
+import server.resource_delivery.manifests as manager
+import server.resource_delivery.versions as versions
+import server.storage.account_db as account_db
+from server.engine.lazy_timer import lazy_timer
+from server.network.transport import FrameParser, pack_up, unpack_down
+from server.tests.verify_manifest_management import fixture
+from server.tests.verify_paid_entitlements import memory_db
 
 
 class VersionChecks(unittest.TestCase):
@@ -265,7 +265,9 @@ class VersionChecks(unittest.TestCase):
 
     def test_reward_request_retargets_before_checking_claims(self):
         self.seed_claimed_pass()
-        tree = ast.parse((SERVER / "operations.py").read_text("utf-8-sig"))
+        tree = ast.parse(
+            (SERVER / "server" / "engine" / "operations.py").read_text("utf-8-sig")
+        )
         names = {
             "_get_battlepass_cfg",
             "_get_battlepass_level",
@@ -274,7 +276,8 @@ class VersionChecks(unittest.TestCase):
         }
         nodes = [node for node in tree.body if getattr(node, "name", None) in names]
         namespace = dict(
-            __file__=str(SERVER / "operations.py"),
+            __file__=str(SERVER / "server" / "engine" / "operations.py"),
+            SERVER_ROOT=SERVER / "server",
             _BATTLEPASS_CFG=None,
             os=os,
             json=json,
@@ -284,7 +287,11 @@ class VersionChecks(unittest.TestCase):
             _item_add=lambda *a: self.fail("Already claimed reward was issued again"),
         )
         exec(
-            compile(ast.Module(body=nodes, type_ignores=[]), "operations.py", "exec"),
+            compile(
+                ast.Module(body=nodes, type_ignores=[]),
+                "server/engine/operations.py",
+                "exec",
+            ),
             namespace,
         )
         self.db.execute("UPDATE battlepass SET pay_level=201 WHERE uid=42")
@@ -412,8 +419,8 @@ class VersionChecks(unittest.TestCase):
             game_port=8105,
             frame_delay=0,
         )
-        import fatigue_service
-        from ai_translator import AITranslator
+        import server.domains.fatigue.service as fatigue_service
+        from server.domains.ai.translator import AITranslator
 
         with (
             patch.object(engine, "_dispatch", side_effect=dispatch),

@@ -6,18 +6,18 @@ os.environ["ACCOUNT_DB_PATH"] = ":memory:"
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import datetime
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import codec
-import generator
-import timer_listeners
-import weekly_challenge_service as weekly
-from account_db import AccountDB
-from polyhedron_service import PolyhedronRunManager as Run
+import server.domains.challenges.weekly as weekly
+import server.engine.generator as generator
+import server.engine.timer_listeners as timer_listeners
+import server.network.protocol.codec as codec
+from server.domains.polyhedron.service import PolyhedronRunManager as Run
+from server.storage.account_db import AccountDB
 
 
 def stamp(value):
@@ -38,7 +38,7 @@ class WeeklyTests(unittest.TestCase):
         self.db._checked_conn().close()
 
     def refresh(self, now, activity=4407301):
-        with patch("polyhedron_service.time.time", return_value=now):
+        with patch("server.domains.polyhedron.service.time.time", return_value=now):
             return Run.check_and_refresh_policy_cycle(42, self.db, activity_id=activity)
 
     def test_fixed_zone_boundary(self):
@@ -87,7 +87,9 @@ class WeeklyTests(unittest.TestCase):
 
     def test_activity_list_and_incremental_match_for_all_versions(self):
         for version in ("229", "311", "321"):
-            with patch("weekly_challenge_service.time.time", return_value=self.now):
+            with patch(
+                "server.domains.challenges.weekly.time.time", return_value=self.now
+            ):
                 activity = weekly.get_polyhedron_activity(version)
                 listed = generator.get_activity_list(self.db, 42, version)
             matched = [a for a in listed if a["activity_id"] == activity["activity_id"]]
@@ -111,7 +113,7 @@ class WeeklyTests(unittest.TestCase):
         self.refresh(self.now)
         ctx = SimpleNamespace(db=self.db, uid=42, res_version="321", pending_frames=[])
         new = self.now + 604800
-        with patch("polyhedron_service.time.time", return_value=new):
+        with patch("server.domains.polyhedron.service.time.time", return_value=new):
             timer_listeners.on_polyhedron_weekly_reset(ctx, 42, now_ts=new)
         self.assertEqual([f.cmd for f in ctx.pending_frames], [11003, 17023, 18001])
         data = codec.decode(ctx.pending_frames[0].payload, "sc_11003")
@@ -124,7 +126,9 @@ class WeeklyTests(unittest.TestCase):
             return None if cmd == 18001 else real(cmd, *args, **kwargs)
 
         with (
-            patch("polyhedron_service.time.time", return_value=new + 604800),
+            patch(
+                "server.domains.polyhedron.service.time.time", return_value=new + 604800
+            ),
             patch.object(generator, "gen_payload", side_effect=broken),
             self.assertRaises(ValueError),
         ):

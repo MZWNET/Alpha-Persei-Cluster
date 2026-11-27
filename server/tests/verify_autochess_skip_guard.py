@@ -5,11 +5,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import autochess_progress as progress
-import autochess_service as ac
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.autochess.progress as progress
+import server.domains.autochess.service as ac
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class SkipGuardTests(MemoryTests):

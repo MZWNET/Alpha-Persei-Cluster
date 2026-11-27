@@ -5,13 +5,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import generator
-from activity_content_service import catalog
-from offline_minigame_rewards import TASK_IDS, restore_tasks
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+from server.domains.activities.content import catalog
+from server.domains.minigames.offline_rewards import TASK_IDS, restore_tasks
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class OfflineRewardTests(MemoryTests):

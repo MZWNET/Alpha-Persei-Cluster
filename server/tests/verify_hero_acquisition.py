@@ -9,16 +9,15 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import draw_service as draw
-import inventory_service as inv
-from event_bus import Events, bus
-from hero_codec import initial_hero_row
-from inventory_service import InventoryService as Inventory
-
-from tests.verify_item_use_atomic_random import UseTests, entry
-from tests.verify_report_small_fixes import UID
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.gacha.draw as draw
+import server.domains.inventory.service as inv
+import server.network.protocol.codec as codec
+from server.domains.heroes.codec import initial_hero_row
+from server.domains.inventory.service import InventoryService as Inventory
+from server.engine.event_bus import Events, bus
+from server.tests.verify_item_use_atomic_random import UseTests, entry
+from server.tests.verify_report_small_fixes import UID
 
 ROOT = Path(__file__).resolve().parents[2]
 HERO = 1075
@@ -39,7 +38,7 @@ class AcquisitionTests(UseTests):
                 "INSERT OR REPLACE INTO hero_cfg(hero_id,unlock_star,name) VALUES(?,?,?)",
                 (hid, star, "probe"),
             )
-            from profile_rules import skin_portrait_config
+            from server.domains.peripherals.rules import skin_portrait_config
 
             portrait = skin_portrait_config()[str(hid)]["portrait_id"]
             self.db.execute(
@@ -375,8 +374,8 @@ if __name__ == "__main__":
     )
     suite = unittest.TestSuite(AcquisitionTests(name) for name in names)
     if not before:
-        from tests.verify_item_choice_count import ChoiceTests
-        from tests.verify_item_use_plan_guard import PlanTests
+        from server.tests.verify_item_choice_count import ChoiceTests
+        from server.tests.verify_item_use_plan_guard import PlanTests
 
         suite.addTests(
             ChoiceTests(name)

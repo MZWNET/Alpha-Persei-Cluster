@@ -6,24 +6,25 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import core
-import generator
-import minigame_service as mini
-import new_player_service
-import resident_music_service as music
-from account_db import AccountDB
-from event_bus import Events, bus
-from inventory_service import InventoryService
-
-import tests.verify_minigame_point_rewards as point_tests
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.activities.music as music
+import server.domains.minigames.service as mini
+import server.domains.new_player.service as new_player_service
+import server.engine.core as core
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+import server.tests.verify_minigame_point_rewards as point_tests
+from server.domains.inventory.service import InventoryService
+from server.engine.event_bus import Events, bus
+from server.storage.account_db import AccountDB
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 ROOT = Path(__file__).resolve().parents[2]
-TASKS = json.loads((ROOT / "server/data/activity_content_cfg.json").read_text("utf-8"))[
-    "versions"
-]["229"]["tasks"]
+TASKS = json.loads(
+    (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
+        "utf-8"
+    )
+)["versions"]["229"]["tasks"]
 
 
 class MusicTests(MemoryTests):
@@ -334,12 +335,14 @@ class MusicTests(MemoryTests):
         self.assertEqual(self.claim([1])[0]["result"], 0)
 
     def test_native_config_targets_and_all_condition_parameters_are_supported(self):
-        from tools.export_resident_music_contract import build
+        from server.tools.exports.export_resident_music_contract import build
 
         self.assertEqual(music.CONTRACT, build())
         for version in ("229", "311"):
             tasks = json.loads(
-                (ROOT / "server/data/activity_content_cfg.json").read_text("utf-8")
+                (
+                    ROOT / "server/domains/activities/data/activity_content_cfg.json"
+                ).read_text("utf-8")
             )["versions"][version]["tasks"]
             native = [r for r in tasks.values() if r["condition"] == 50104]
             self.assertTrue(native)

@@ -5,14 +5,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import account_db
-import codec
-import generator
-import minigame_service as mini
-import rogue_card_service as rogue
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.minigames.service as mini
+import server.domains.rogue_card.service as rogue
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+import server.storage.account_db as account_db
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class RogueCardTests(MemoryTests):
@@ -175,7 +174,7 @@ class RogueCardTests(MemoryTests):
 
     def test_completed_post_updates_once_and_post_story_is_confirmed(self):
         self.begin()
-        from event_bus import Events, bus
+        from server.engine.event_bus import Events, bus
 
         with patch.object(bus, "emit", wraps=bus.emit) as emit:
             packet, response = self.call_rc(

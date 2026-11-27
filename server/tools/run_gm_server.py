@@ -8,19 +8,19 @@ run_gm_server.py — V5 控制面板专用轻量级 GM 服务启动器
 """
 
 import argparse
-import os
 import sys
+from pathlib import Path
 
-# 将 server 加入路径
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from flask import Flask
-from gm_api import gm_bp, init_gm_api
+
+from server.admin.api import gm_bp, init_gm_api
 
 
 def create_app():
     app = Flask("v5_gm_dev_server")
-    from admin_access import install_admin_guard
+    from server.admin.access import install_admin_guard
 
     install_admin_guard(app)
     init_gm_api(host_ip="127.0.0.1")

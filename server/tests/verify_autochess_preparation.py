@@ -5,11 +5,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import autochess_preparation as prep
-import autochess_service as ac
-
-from tests.verify_autochess_persistence import PersistenceTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.autochess.preparation as prep
+import server.domains.autochess.service as ac
+from server.tests.verify_autochess_persistence import PersistenceTests
 
 
 class PreparationTests(PersistenceTests):

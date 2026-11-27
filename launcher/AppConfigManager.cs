@@ -57,7 +57,7 @@ public static class AppConfigManager
             string[] candidates = [
                 ConfigFilePath,
                 legacyConfig,
-                !string.IsNullOrEmpty(srvDir) ? Path.Combine(srvDir, "server_config.json") : ""
+                !string.IsNullOrEmpty(srvDir) ? Path.Combine(srvDir, "resource_delivery", "data", "server_config.json") : ""
             ];
 
             foreach (var path in candidates)
@@ -128,7 +128,7 @@ public static class AppConfigManager
             string[] candidates = [
                 ConfigFilePath,
                 legacyConfig,
-                !string.IsNullOrEmpty(srvDir) ? Path.Combine(srvDir, "server_config.json") : ""
+                !string.IsNullOrEmpty(srvDir) ? Path.Combine(srvDir, "resource_delivery", "data", "server_config.json") : ""
             ];
 
             foreach (var path in candidates)

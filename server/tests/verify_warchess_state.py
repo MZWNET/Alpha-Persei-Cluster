@@ -8,16 +8,15 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import generator
-import hero_codec
-import middleware as mw
-import warchess_battle as battle
-import warchess_service as w
-from core import OperationError
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.minigames.warchess.battle as battle
+import server.domains.minigames.warchess.service as w
+import server.engine.generator as generator
+import server.engine.middleware as mw
+import server.network.protocol.codec as codec
+from server.engine.core import OperationError
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class WarChessTests(MemoryTests):

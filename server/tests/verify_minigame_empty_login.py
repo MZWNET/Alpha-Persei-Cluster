@@ -9,13 +9,12 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import generator
-import login
-import new_player_service
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.new_player.service as new_player_service
+import server.engine.generator as generator
+import server.network.login as login
+import server.network.protocol.codec as codec
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 COMMANDS = (68181, 60105, 60107, 68171, 83021)
 
@@ -68,21 +67,27 @@ class EmptyLoginTests(MemoryTests):
                 ),
             )
         stubs = {
-            "new_player_login_policy": SimpleNamespace(LoginPolicy=Policy),
-            "birthday_service": SimpleNamespace(ensure_official_mail=lambda *a: False),
-            "support_cosmetic_service": SimpleNamespace(
+            "server.domains.new_player.login_policy": SimpleNamespace(
+                LoginPolicy=Policy
+            ),
+            "server.domains.activities.birthday": SimpleNamespace(
+                ensure_official_mail=lambda *a: False
+            ),
+            "server.domains.peripherals.cosmetics": SimpleNamespace(
                 ensure_support_cosmetic_mails=lambda *a: []
             ),
-            "paid_entitlement_service": SimpleNamespace(settle=lambda *a, **kw: None),
-            "res_version_manager": SimpleNamespace(
+            "server.domains.commerce.entitlements": SimpleNamespace(
+                settle=lambda *a, **kw: None
+            ),
+            "server.resource_delivery.versions": SimpleNamespace(
                 get_current_version=lambda: "229", get_version_config=lambda v: {}
             ),
-            "rogueteam_service": SimpleNamespace(
+            "server.domains.rogueteam.service": SimpleNamespace(
                 RogueTeamService=SimpleNamespace(
                     get=lambda **kw: SimpleNamespace(get_session_data=lambda uid: None)
                 )
             ),
-            "trust_service": SimpleNamespace(
+            "server.domains.heroes.trust": SimpleNamespace(
                 TrustService=SimpleNamespace(
                     get_instance=lambda: SimpleNamespace(
                         get_displace_limit_payload=lambda *a: dict(limit_list=[]),
@@ -92,7 +97,7 @@ class EmptyLoginTests(MemoryTests):
                     )
                 )
             ),
-            "ai_translator": SimpleNamespace(
+            "server.domains.ai.translator": SimpleNamespace(
                 AITranslator=SimpleNamespace(
                     get_instance=lambda **kw: SimpleNamespace(
                         trigger_login_greeting=lambda *a, **kw: None

@@ -8,11 +8,11 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 os.environ["ACCOUNT_DB_PATH"] = ":memory:"
-import autochess_service as ac
-import codec
-from autochess_combat import Combat
+import server.domains.autochess.service as ac
+import server.network.protocol.codec as codec
+from server.domains.autochess.combat import Combat
 
 
 class CombatTests(unittest.TestCase):

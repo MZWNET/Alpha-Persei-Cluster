@@ -5,15 +5,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import generator
-import middleware
-from activity_content_service import catalog, sync_catalogs
-from battle_server import parse_pb_top
-from pt_scroll_service import login_frames
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.engine.generator as generator
+import server.engine.middleware as middleware
+import server.network.protocol.codec as codec
+from server.domains.activities.content import catalog, sync_catalogs
+from server.domains.activities.pt_scroll import login_frames
+from server.network.battle import parse_pb_top
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 ALPHA = 4324301
 BETA = 4224301

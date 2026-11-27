@@ -14,11 +14,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT.parent))
 os.environ["ACCOUNT_DB_PATH"] = ":memory:"
-import admin_access as access
-import admin_session_auth as auth
 from flask import Blueprint, Flask, jsonify
+
+import server.admin.access as access
+import server.admin.session_auth as auth
 
 ORIGIN = "https://admin.example.test"
 PASSWORD = "test-only-long-password"
@@ -551,8 +552,8 @@ class PasswordTests(unittest.TestCase):
     def test_actual_app_route_census_and_real_blueprint_cors_are_guarded_before_db(
         self,
     ):
-        import gm_api
-        import server_net
+        import server.admin.api as gm_api
+        import server.network.server as server_net
 
         with (
             patch.object(gm_api, "init_gm_api"),

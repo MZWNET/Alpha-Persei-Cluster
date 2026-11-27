@@ -12,11 +12,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from server_net import build_https_app
-
-import tests.verify_slot_delete_ui as base
-import tests.verify_slot_gateway_actions as gateway_actions
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.tests.verify_slot_delete_ui as base
+import server.tests.verify_slot_gateway_actions as gateway_actions
+from server.network.server import build_https_app
 
 slots = base.slots
 HOST = base.HOST
@@ -29,7 +28,7 @@ class SlotRefreshTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Prevent registration from changing GM globals; no account DB exists.
-        with patch("gm_api.init_gm_api"):
+        with patch("server.admin.api.init_gm_api"):
             cls.app = build_https_app(
                 SimpleNamespace(log=lambda *a, **k: None), host_ip=HOST
             )
@@ -270,7 +269,10 @@ class SlotRefreshTests(unittest.TestCase):
             patch.object(slots.os.path, "isfile", return_value=True),
             patch.object(slots.os.path, "exists", return_value=True),
             patch.object(slots.os.path, "samefile", return_value=True),
-            patch("new_player_service.gateway_new_player", return_value=False),
+            patch(
+                "server.domains.new_player.service.gateway_new_player",
+                return_value=False,
+            ),
         ):
             # Retained mixId, fresh server-side state, and no new SDK login.
             self.rows(self.request())

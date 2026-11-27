@@ -10,16 +10,15 @@ from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from account_db import AccountDB
-from server_net import GatewayHandler
-
-import tests.verify_slot_delete_ui as base
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.tests.verify_slot_delete_ui as base
+from server.network.server import GatewayHandler
+from server.storage.account_db import AccountDB
 
 slots = base.slots
 HOST = base.HOST
 codec = base.codec
-SERVER = Path(__file__).resolve().parents[1]
+SERVER = Path(__file__).resolve().parents[2]
 
 
 class GatewayActions(unittest.TestCase):
@@ -131,7 +130,10 @@ class GatewayActions(unittest.TestCase):
             patch.object(slots.os.path, "isfile", return_value=True),
             patch.object(slots.os.path, "exists", return_value=True),
             patch.object(slots.os.path, "samefile", return_value=True),
-            patch("new_player_service.gateway_new_player", return_value=False),
+            patch(
+                "server.domains.new_player.service.gateway_new_player",
+                return_value=False,
+            ),
         ):
             sock, frames = self.exchange(8104, commands=(10038, 10042))
         self.assertEqual([cmd for cmd, _ in frames], [10039, 10043])

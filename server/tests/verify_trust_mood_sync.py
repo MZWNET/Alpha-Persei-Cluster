@@ -5,17 +5,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import battle_payload
-import codec
-import generator
-import middleware as mw
-from event_bus import Events, bus
-from hero_service import HeroService
-from trust_service import TrustService
-
-import tests.verify_sweep_context as sweep_fixture
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.engine.generator as generator
+import server.engine.middleware as mw
+import server.network.protocol.battle_payload as battle_payload
+import server.network.protocol.codec as codec
+import server.tests.verify_sweep_context as sweep_fixture
+from server.domains.heroes.service import HeroService
+from server.domains.heroes.trust import TrustService
+from server.engine.event_bus import Events, bus
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class MoodTests(MemoryTests):
@@ -34,7 +33,8 @@ class MoodTests(MemoryTests):
             bus._handlers[event] = [
                 h
                 for h in handlers
-                if h.__module__ not in ("trust_service", "hero_service")
+                if h.__module__
+                not in ("server.domains.heroes.trust", "server.domains.heroes.service")
             ]
         self.db.execute("UPDATE users SET level=70 WHERE uid=?", (UID,))
         self.db.execute(
@@ -124,7 +124,7 @@ class MoodTests(MemoryTests):
 
     def test_daily_reset_only_pushes_changed_owned_mood(self):
         ctx = self.conn.to_handler_ctx()
-        with patch("trust_service.random.choice", return_value=2):
+        with patch("server.domains.heroes.trust.random.choice", return_value=2):
             bus.emit(Events.DAILY_RESET_5AM, ctx, UID)
         frames = ctx.pop_pending_frames()
         heroes = [
@@ -134,7 +134,7 @@ class MoodTests(MemoryTests):
         ]
         self.assertEqual(len(heroes), 1)
         self.assertEqual(heroes[0]["trust"]["mood"], 2)
-        with patch("trust_service.random.choice", return_value=2):
+        with patch("server.domains.heroes.trust.random.choice", return_value=2):
             bus.emit(Events.DAILY_RESET_5AM, ctx, UID)
         self.assertFalse(any(f.cmd == 14007 for f in ctx.pop_pending_frames()))
 
@@ -156,7 +156,9 @@ class MoodTests(MemoryTests):
 
     def test_snapshot_uses_final_growth_even_if_trust_listener_runs_first(self):
         callbacks = bus._handlers[Events.STAGE_PASS]
-        callbacks.sort(key=lambda h: 0 if h.__module__ == "trust_service" else 1)
+        callbacks.sort(
+            key=lambda h: 0 if h.__module__ == "server.domains.heroes.trust" else 1
+        )
         answer, response = self.battle(times=3)
         self.assertEqual(answer["result"], 0)
         self.assertEqual(self.heroes(response)[0]["clear_times"], 7)

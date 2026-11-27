@@ -5,13 +5,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import generator
-import new_player_service
-from newbie_notice_service import NOTICE_COLUMNS
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.new_player.service as new_player_service
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+from server.domains.new_player.notices import NOTICE_COLUMNS
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 WIRE = {
     "mc_new_role": ("first_monthly_card_reward", "is_new_tag_role_reward"),

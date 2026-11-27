@@ -14,12 +14,12 @@ from unittest.mock import patch
 from urllib.parse import quote
 from uuid import uuid4
 
-SERVER = Path(__file__).resolve().parents[1]
+SERVER = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SERVER))
-import ai_api_profiles as profiles
-import ai_bot_config
-import gm_save_scope
-from account_db import AccountDB
+import server.domains.ai.api_profiles as profiles
+import server.domains.ai.bot_config as ai_bot_config
+import server.storage.gm_save_scope as gm_save_scope
+from server.storage.account_db import AccountDB
 
 UID = 261026130001
 CID = 90001001
@@ -156,7 +156,7 @@ class ProfileTests(unittest.TestCase):
     def test_real_chat_consumes_selected_db_profile(self):
         from types import SimpleNamespace
 
-        import ai_bot_service
+        import server.domains.ai.bot_service as ai_bot_service
 
         self.add()
         self.db.set_character_persona_prompt(UID, CID, "你是海拉，简短自然地聊天。")
@@ -186,9 +186,10 @@ class RequestTests(unittest.TestCase):
     def setUpClass(cls):
         import uuid
 
-        import gm_api
         from flask import Flask
-        from save_slot_manager import SaveSlotManager
+
+        import server.admin.api as gm_api
+        from server.storage.save_slot_manager import SaveSlotManager
 
         cls.root = SERVER.parent / (
             "archive/panel_save_api_20261026/fixtures_" + uuid.uuid4().hex[:8]
@@ -211,7 +212,8 @@ class RequestTests(unittest.TestCase):
 
     def setUp(self):
         self.patcher = patch(
-            "save_slot_manager.get_slot_manager", return_value=self.manager
+            "server.storage.save_slot_manager.get_slot_manager",
+            return_value=self.manager,
         )
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
@@ -297,7 +299,7 @@ class RequestTests(unittest.TestCase):
         ).get_json()
         self.assertEqual(other["data"]["profiles"], [])
         pid = response["data"]["active_id"]
-        import ai_bot_service
+        import server.domains.ai.bot_service as ai_bot_service
 
         with patch.object(
             ai_bot_service,
@@ -332,7 +334,7 @@ class RequestTests(unittest.TestCase):
         )
 
     def test_z_generate_unicode_save_registers_and_has_no_api_credentials(self):
-        import save_generator
+        import server.storage.save_generator as save_generator
 
         with patch.object(save_generator, "SLOTS", self.root):
             r = self.client.post(
@@ -374,10 +376,11 @@ class RequestTests(unittest.TestCase):
 
 class SaveDeleteTests(unittest.TestCase):
     def setUp(self):
-        import account_db
-        import gm_api
-        import save_slot_manager
         from flask import Flask
+
+        import server.admin.api as gm_api
+        import server.storage.account_db as account_db
+        import server.storage.save_slot_manager as save_slot_manager
 
         self.root = SERVER.parent / "archive/panel_save_delete_20261113" / uuid4().hex
         self.manager = save_slot_manager.SaveSlotManager(str(self.root / "server"))
@@ -407,8 +410,13 @@ class SaveDeleteTests(unittest.TestCase):
         )
         stack.enter_context(
             patch.object(
-                account_db, "__file__", str(self.manager.server_dir / "account_db.py")
+                account_db,
+                "__file__",
+                str(self.manager.server_dir / "storage" / "account_db.py"),
             )
+        )
+        stack.enter_context(
+            patch.object(account_db, "SERVER_ROOT", self.manager.server_dir)
         )
 
     def delete(self, filename=None, uid=UID):
@@ -418,7 +426,7 @@ class SaveDeleteTests(unittest.TestCase):
         ).get_json()
 
     def test_delete_backs_up_and_releases_only_target_slot(self):
-        import save_slot_manager
+        import server.storage.save_slot_manager as save_slot_manager
 
         def recycle(paths):
             paths[0].rename(self.root / "recycled")
@@ -456,8 +464,9 @@ class SaveDeleteTests(unittest.TestCase):
         self.assertEqual(self.manager._load_registry(), self.registry)
 
     def test_online_and_panel_requests_block_recycle(self):
-        import server_net
         from flask import Flask
+
+        import server.network.server as server_net
 
         conn = SimpleNamespace(db=SimpleNamespace(path=str(self.target)))
         with patch.dict(server_net._online_game_conns, {UID: [conn]}, clear=True):
@@ -475,7 +484,7 @@ class SaveDeleteTests(unittest.TestCase):
         self.assertEqual(self.manager._panel_requests, {})
 
     def test_unregistered_save_recycles_with_sidecars(self):
-        import save_slot_manager
+        import server.storage.save_slot_manager as save_slot_manager
 
         self.manager._save_registry(
             {3: self.primary.name, 8: self.mounted.name}, strict=True

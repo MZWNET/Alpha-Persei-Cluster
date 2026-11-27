@@ -5,13 +5,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import achievement_service as achievement
-import codec
-import task_listener
-from event_bus import Events, bus
-
-from tests.verify_report_small_fixes import UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.achievement.service as achievement
+import server.engine.task_listener as task_listener
+import server.network.protocol.codec as codec
+from server.engine.event_bus import Events, bus
+from server.tests.verify_report_small_fixes import UID, MemoryTests
 
 
 class BoundaryTests(MemoryTests):

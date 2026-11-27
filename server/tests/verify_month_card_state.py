@@ -5,13 +5,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import generator
-import paid_entitlement_service as paid
-from recharge_service import RechargeService
-
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.commerce.entitlements as paid
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
+from server.domains.commerce.recharge import RechargeService
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 
 class MonthStateTests(MemoryTests):

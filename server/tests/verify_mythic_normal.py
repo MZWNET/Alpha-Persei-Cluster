@@ -6,17 +6,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import battle_server as udp
-import codec
-import generator
-import hero_codec
-import inventory_service as inventory
-import middleware as mw
-import mythic_normal_service as normal
-import weekly_challenge_service as weekly
-
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.challenges.mythic.normal as normal
+import server.domains.challenges.weekly as weekly
+import server.domains.heroes.codec as hero_codec
+import server.domains.inventory.service as inventory
+import server.engine.generator as generator
+import server.engine.middleware as mw
+import server.network.battle as udp
+import server.network.protocol.codec as codec
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 
 class NormalTests(MemoryTests):
@@ -116,7 +115,7 @@ class NormalTests(MemoryTests):
             generator.gen_payload(44009, uid=UID, db=self.db), "sc_44009"
         )
         self.assertEqual({key: cold.get(key, []) for key in expected}, expected)
-        from new_player_service import payload
+        from server.domains.new_player.service import payload
 
         self.assertEqual(payload(self.db, UID, 44009), expected)
 

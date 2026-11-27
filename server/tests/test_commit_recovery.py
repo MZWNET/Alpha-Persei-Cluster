@@ -17,13 +17,15 @@ from types import ModuleType
 from types import SimpleNamespace as NS
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from account_db import AccountDB  # No constructor or schema initialization.
-from operation_notifications import (
+sys.path.insert(0, str(ROOT.parent))
+from server.engine.operation_notifications import (
     checkpoint_notifications,
     clear_instance_deletions,
     restore_notifications,
     take_pending_frames,
+)
+from server.storage.account_db import (
+    AccountDB,  # No constructor or schema initialization.
 )
 
 
@@ -265,30 +267,30 @@ class CommitRecovery(unittest.TestCase):
         logs = []
         logger = ModuleType("logger")
         logger.log = lambda *a, **k: None
-        old_logger = sys.modules.get("logger")
-        sys.modules["logger"] = logger
+        old_logger = sys.modules.get("server.engine.logger")
+        sys.modules["server.engine.logger"] = logger
         self.addCleanup(
             lambda: (
-                sys.modules.pop("logger", None)
+                sys.modules.pop("server.engine.logger", None)
                 if old_logger is None
-                else sys.modules.__setitem__("logger", old_logger)
+                else sys.modules.__setitem__("server.engine.logger", old_logger)
             )
         )
-        codec = importlib.import_module("codec")
+        codec = importlib.import_module("server.network.protocol.codec")
         codec._ensure_schema()
         # The Thursday helper now delegates to this pure, explicit-zone clock.
         imports = {
             name: importlib.import_module(name)
             for name in (
-                "boss_challenge_cycle",
-                "res_version_manager",
-                "multiplayer_policy",
+                "server.domains.challenges.boss.cycle",
+                "server.resource_delivery.versions",
+                "server.network.multiplayer_policy",
             )
         }
 
         def safe_import(name, *args, **kwargs):
             if name in imports:
-                return imports[name]
+                return builtins.__import__(name, *args, **kwargs)
             raise AssertionError("Unexpected application import: " + name)
 
         env = dict(
@@ -303,10 +305,10 @@ class CommitRecovery(unittest.TestCase):
             take_pending_frames=take_pending_frames,
             __builtins__=dict(vars(builtins), __import__=safe_import),
         )
-        selected("event_bus.py", {"EventBus", "Events"}, env)
+        selected("engine/event_bus.py", {"EventBus", "Events"}, env)
         env["bus"] = env["EventBus"]()
         selected(
-            "lazy_timer.py",
+            "engine/lazy_timer.py",
             {
                 "get_daily_5am_ts",
                 "get_weekly_mon_5am_ts",
@@ -326,7 +328,7 @@ class CommitRecovery(unittest.TestCase):
             last_monthly_ts=env["get_monthly_5am_ts"](now[0]),
         )
         selected(
-            "middleware.py",
+            "engine/middleware.py",
             {
                 "CSRequest",
                 "CSResponse",
@@ -338,7 +340,7 @@ class CommitRecovery(unittest.TestCase):
             env,
         )
         selected(
-            "core.py",
+            "engine/core.py",
             {
                 "Core",
                 "CoreRequest",
@@ -350,7 +352,7 @@ class CommitRecovery(unittest.TestCase):
             },
             env,
         )
-        selected("operations.py", {"MomoTalkSetReadOp"}, env)
+        selected("engine/operations.py", {"MomoTalkSetReadOp"}, env)
         imports.update(
             time=env["time"],
             json=json,

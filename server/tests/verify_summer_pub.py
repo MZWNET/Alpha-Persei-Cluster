@@ -8,23 +8,24 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import codec
-import generator
-import hero_codec
-import middleware as mw
-import new_player_service
-import summer_pub_service as pub
-from core import OperationError
-from event_bus import Events, bus
-
-from tests.verify_minigame_point_rewards import ITEM_TYPES
-from tests.verify_report_small_fixes import NOW, UID, MemoryTests
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import server.domains.heroes.codec as hero_codec
+import server.domains.new_player.service as new_player_service
+import server.domains.summer.pub as pub
+import server.engine.generator as generator
+import server.engine.middleware as mw
+import server.network.protocol.codec as codec
+from server.engine.core import OperationError
+from server.engine.event_bus import Events, bus
+from server.tests.verify_minigame_point_rewards import ITEM_TYPES
+from server.tests.verify_report_small_fixes import NOW, UID, MemoryTests
 
 ROOT = Path(__file__).resolve().parents[2]
-TASKS = json.loads((ROOT / "server/data/activity_content_cfg.json").read_text("utf-8"))[
-    "versions"
-]["229"]["tasks"]
+TASKS = json.loads(
+    (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
+        "utf-8"
+    )
+)["versions"]["229"]["tasks"]
 
 
 class PubTests(MemoryTests):
@@ -503,10 +504,10 @@ class PubTests(MemoryTests):
         )
 
     def test_contract_export_and_static_login_state_override(self):
-        from tools.export_summer_pub_contract import build
+        from server.tools.exports.export_summer_pub_contract import build
 
         self.assertEqual(pub.CFG, build())
-        import login
+        import server.network.login as login
 
         class Policy:
             def __init__(self, *a):
@@ -540,21 +541,27 @@ class PubTests(MemoryTests):
             (generator.build_frame(89011, capture)[:11], capture),
         )
         stubs = {
-            "new_player_login_policy": SimpleNamespace(LoginPolicy=Policy),
-            "birthday_service": SimpleNamespace(ensure_official_mail=lambda *a: False),
-            "support_cosmetic_service": SimpleNamespace(
+            "server.domains.new_player.login_policy": SimpleNamespace(
+                LoginPolicy=Policy
+            ),
+            "server.domains.activities.birthday": SimpleNamespace(
+                ensure_official_mail=lambda *a: False
+            ),
+            "server.domains.peripherals.cosmetics": SimpleNamespace(
                 ensure_support_cosmetic_mails=lambda *a: []
             ),
-            "paid_entitlement_service": SimpleNamespace(settle=lambda *a, **kw: None),
-            "res_version_manager": SimpleNamespace(
+            "server.domains.commerce.entitlements": SimpleNamespace(
+                settle=lambda *a, **kw: None
+            ),
+            "server.resource_delivery.versions": SimpleNamespace(
                 get_current_version=lambda: "229", get_version_config=lambda v: {}
             ),
-            "rogueteam_service": SimpleNamespace(
+            "server.domains.rogueteam.service": SimpleNamespace(
                 RogueTeamService=SimpleNamespace(
                     get=lambda **kw: SimpleNamespace(get_session_data=lambda uid: None)
                 )
             ),
-            "trust_service": SimpleNamespace(
+            "server.domains.heroes.trust": SimpleNamespace(
                 TrustService=SimpleNamespace(
                     get_instance=lambda: SimpleNamespace(
                         get_displace_limit_payload=lambda *a: dict(limit_list=[]),
@@ -564,7 +571,7 @@ class PubTests(MemoryTests):
                     )
                 )
             ),
-            "ai_translator": SimpleNamespace(
+            "server.domains.ai.translator": SimpleNamespace(
                 AITranslator=SimpleNamespace(
                     get_instance=lambda **kw: SimpleNamespace(
                         trigger_login_greeting=lambda *a, **kw: None
@@ -596,7 +603,7 @@ class PubTests(MemoryTests):
         self.assertEqual(codec.decode(packets[0][11:], "sc_89011"), dict(time_state=1))
 
     def test_actual_catalog_resident_policy_under_229_and_311(self):
-        import res_version_manager as versions
+        import server.resource_delivery.versions as versions
 
         self.activity_patch.stop()
         for aid in [
