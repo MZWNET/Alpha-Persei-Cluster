@@ -11,6 +11,7 @@ middleware.py — 中间件：统一请求处理入口（V5 CORE 第一步）
 """
 
 import contextlib
+import datetime
 import os
 import struct
 import threading
@@ -21,6 +22,7 @@ import server.engine.schema_default as _sd
 import server.network.protocol.battle_payload as battle_payload  # 动态战斗初始化帧构建器
 from server import SERVER_ROOT
 from server.domains.inventory.enchant_slots import default_slot_list
+from server.engine.game_clock import ZONE
 from server.engine.logger import log as _file_log
 
 
@@ -264,7 +266,7 @@ def _refresh_timestamps(now_ts):
     """返回 (now_ts, next_refresh, next_weekly, next_monthly)（刷新点 04:00，与真实服务器一致）。"""
     import datetime as _dt
 
-    now = _dt.datetime.fromtimestamp(now_ts)
+    now = _dt.datetime.fromtimestamp(now_ts, ZONE)
 
     def next_4am(d):
         t = d.replace(hour=4, minute=0, second=0, microsecond=0)
@@ -520,7 +522,7 @@ def h_34024(req, ctx):
 
         import server.engine.generator as _g
 
-        now = _t.localtime()
+        now = datetime.datetime.fromtimestamp(_t.time(), ZONE)
         st = _g._sign_state(ctx.db, req.uid, _g._SIGN_MONTHCARD)
         reward_list = []
         if not st["signed_today"]:
@@ -530,13 +532,13 @@ def h_34024(req, ctx):
                 "ON CONFLICT(uid, id) DO UPDATE SET num = num + excluded.num",
                 (req.uid,),
             )
-            sl = list(st["sign_list"]) + [now.tm_mday]
+            sl = list(st["sign_list"]) + [now.day]
             ctx.db.set_sign(
                 req.uid,
                 activity_id=_g._SIGN_MONTHCARD,
-                year=now.tm_year,
-                month=now.tm_mon,
-                day=now.tm_mday,
+                year=now.year,
+                month=now.month,
+                day=now.day,
                 sign_list=sl,
                 sign_count=st["sign_count"] + 1,
                 last_sign_ts=int(_t.time()),

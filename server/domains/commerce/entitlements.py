@@ -8,8 +8,10 @@ import json
 import random
 import time
 from collections import Counter
+from datetime import datetime
 
 from server import SERVER_ROOT
+from server.engine.game_clock import ZONE
 from server.engine.lazy_timer import get_daily_5am_ts, get_weekly_mon_5am_ts
 from server.storage.account_db import savepoint_transaction
 
@@ -552,16 +554,16 @@ def claim_small(ctx, uid, now_ts=None):
     import server.engine.generator as generator
 
     st = generator._sign_state(db, uid, 34024)
-    date = time.localtime(now - 5 * 3600)
+    date = datetime.fromtimestamp(now - 5 * 3600, ZONE)
     days = list(st["sign_list"])
-    if date.tm_mday not in days:
-        days.append(date.tm_mday)
+    if date.day not in days:
+        days.append(date.day)
     db.set_sign(
         uid,
         activity_id=34024,
-        year=date.tm_year,
-        month=date.tm_mon,
-        day=date.tm_mday,
+        year=date.year,
+        month=date.month,
+        day=date.day,
         sign_list=days,
         sign_count=len(days),
         last_sign_ts=now,

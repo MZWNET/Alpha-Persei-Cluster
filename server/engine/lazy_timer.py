@@ -14,6 +14,7 @@ import logging
 import time
 
 from server.engine.event_bus import Events, bus
+from server.engine.game_clock import ZONE
 
 logger = logging.getLogger("lazy_timer")
 
@@ -25,7 +26,7 @@ def get_daily_5am_ts(now_ts=None):
     """计算当前时间所处每日 05:00 周期的起始时间戳。"""
     if now_ts is None:
         now_ts = int(time.time())
-    dt = datetime.datetime.fromtimestamp(now_ts)
+    dt = datetime.datetime.fromtimestamp(now_ts, ZONE)
     today_5am = dt.replace(hour=5, minute=0, second=0, microsecond=0)
     cycle_dt = (
         today_5am if dt >= today_5am else (today_5am - datetime.timedelta(days=1))
@@ -37,7 +38,7 @@ def get_weekly_mon_5am_ts(now_ts=None):
     """计算当前时间所处每周一 05:00 周期的起始时间戳（Monday=0）。"""
     if now_ts is None:
         now_ts = int(time.time())
-    dt = datetime.datetime.fromtimestamp(now_ts)
+    dt = datetime.datetime.fromtimestamp(now_ts, ZONE)
     days_since_mon = dt.weekday()
     this_mon_5am = (dt - datetime.timedelta(days=days_since_mon)).replace(
         hour=5, minute=0, second=0, microsecond=0
@@ -61,7 +62,7 @@ def get_monthly_5am_ts(now_ts=None):
     """计算当前时间所处每月 1 日 05:00 周期的起始时间戳。"""
     if now_ts is None:
         now_ts = int(time.time())
-    dt = datetime.datetime.fromtimestamp(now_ts)
+    dt = datetime.datetime.fromtimestamp(now_ts, ZONE)
     first_day_5am = dt.replace(day=1, hour=5, minute=0, second=0, microsecond=0)
     if dt >= first_day_5am:
         cycle_dt = first_day_5am
@@ -79,7 +80,7 @@ def get_monthly_5am_ts(now_ts=None):
 
 def get_next_monthly_5am_ts(now_ts=None):
     """当前游戏月结束的自然月1日05:00，兼容月初05:00前与跨年。"""
-    start = datetime.datetime.fromtimestamp(get_monthly_5am_ts(now_ts))
+    start = datetime.datetime.fromtimestamp(get_monthly_5am_ts(now_ts), ZONE)
     year, month = (
         (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
     )
@@ -210,7 +211,7 @@ class LazyTimerBroadcaster:
         today_online_sec = int(watermark.get("today_online_seconds") or 0)
         rec_date = str(watermark.get("today_online_date") or "")
 
-        today_str = datetime.date.fromtimestamp(now_ts).isoformat()
+        today_str = datetime.datetime.fromtimestamp(now_ts, ZONE).date().isoformat()
         if rec_date != today_str:
             today_online_sec = 0
 

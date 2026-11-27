@@ -15,7 +15,7 @@
 3. **TypeScript and Tooling**: Enabled strict TypeScript 7 through `typescript-native-bridge`; added oxfmt, type-aware oxlint with `@mzwing/oxc-config`, and knip.
 4. **Verification**: `pnpm -r update -L` succeeded; existing `check-avatar-assets` (216), `check-save-catalog` (8), and `check-save-form` (20) checks passed.
 5. **Test Suite Cleanup**: Renamed the `verify_*.py` scripts to `test_*.py` so CI runs them, moved shared fixtures into `server/tests/support/`, and removed source-text, duplicate, and implementation-detail tests; `unittest discover` now runs 1201 tests.
-6. **Server Fixes**: Minigame operations are registered at startup instead of on the first login payload; PT Scroll no longer claims Citong voyage (type 84) stages; save generation config hashes ignore CRLF line endings.
+6. **Server Fixes**: Minigame operations are registered at startup instead of on the first login payload; PT Scroll no longer claims Citong voyage (type 84) stages; save generation config hashes ignore CRLF line endings; daily, weekly and monthly 05:00 resets, sign-in dates and other game calendar logic now always use UTC+8 instead of the host time zone.
 
 ---
 

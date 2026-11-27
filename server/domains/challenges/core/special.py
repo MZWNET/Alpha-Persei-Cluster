@@ -4,7 +4,8 @@ import time
 from datetime import datetime
 from typing import NamedTuple
 
-from server.domains.challenges.boss.cycle import WEEK, ZONE
+from server.domains.challenges.boss.cycle import WEEK
+from server.engine.game_clock import ZONE
 
 
 class Group(NamedTuple):

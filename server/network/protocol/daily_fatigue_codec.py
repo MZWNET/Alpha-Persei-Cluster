@@ -7,8 +7,10 @@ daily_fatigue_codec.py — 每日定时免费体力补给状态与领取台账�
 """
 
 import time
+from datetime import datetime
 
-UTC8_OFFSET_SECONDS = 8 * 60 * 60
+from server.engine.game_clock import ZONE
+
 DAILY_FATIGUE_TYPES = (11, 18)
 DAILY_FATIGUE_HOURS = {11: 11, 18: 18}
 DAILY_FATIGUE_KIND = "daily_fatigue"
@@ -20,14 +22,13 @@ def _now_ts(now_ts=None):
 
 def get_today_zero_ts(now_ts=None):
     """获取东八区今日 0 点时间戳。"""
-    now = _now_ts(now_ts)
-    return ((now + UTC8_OFFSET_SECONDS) // 86400) * 86400 - UTC8_OFFSET_SECONDS
+    now = datetime.fromtimestamp(_now_ts(now_ts), ZONE)
+    return int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
 
 
 def get_today_date_str(now_ts=None):
     """返回东八区业务日字符串，避免依赖宿主机本地时区。"""
-    now = _now_ts(now_ts)
-    return time.strftime("%Y-%m-%d", time.gmtime(now + UTC8_OFFSET_SECONDS))
+    return datetime.fromtimestamp(_now_ts(now_ts), ZONE).date().isoformat()
 
 
 def is_claim_time_open(fatigue_type, now_ts=None):

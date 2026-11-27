@@ -3,7 +3,7 @@
 import datetime
 import time
 
-ZONE = datetime.timezone(datetime.timedelta(hours=8))
+from server.engine.game_clock import ZONE
 
 
 def bounds(now_ts=None):

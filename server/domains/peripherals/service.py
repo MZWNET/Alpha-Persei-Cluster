@@ -34,11 +34,13 @@ import json
 import logging
 import os
 import time
+from datetime import datetime
 from typing import Any
 
 from server import SERVER_ROOT
 from server.engine.core import Operation, OperationError, operation
 from server.engine.event_bus import Events, bus
+from server.engine.game_clock import ZONE
 from server.engine.middleware import DownFrame
 
 logger = logging.getLogger("peripheral_service")
@@ -431,7 +433,7 @@ class PeripheralService:
         - 送赞者（uid）记录今日已点赞玩家列表（extra.today_send_like），支持跨天重置。
         """
         target_uid = int(target_uid or 0)
-        today_str = time.strftime("%Y-%m-%d")
+        today_str = datetime.now(ZONE).strftime("%Y-%m-%d")
 
         # 1. 维护发起者（uid）的今日已点赞 UID 列表
         extra = _load_user_extra(self.db, uid)

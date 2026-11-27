@@ -3,7 +3,8 @@
 import datetime
 import time
 
-ZONE = datetime.timezone(datetime.timedelta(hours=8))
+from server.engine.game_clock import ZONE
+
 LEGACY_ANCHOR = 1700000000
 WEEK = 604800
 # 从周四结算边界切换，保留上一期已开放的首领和成绩。

@@ -10,6 +10,7 @@ payload，再与帧头（size/cmd/idx/srv）组合成下行帧，交给服务器
   idx/srv 回显请求（SendWithLoadingNew 回调匹配必需）
 """
 
+import datetime
 import os
 import struct
 import time
@@ -18,6 +19,7 @@ from typing import Any
 from server import SERVER_ROOT
 from server.domains.inventory.enchant_slots import normalize_enchant_slots
 from server.domains.rogueteam.flow import assignment_phase as _rogue_assignment_phase
+from server.engine.game_clock import ZONE
 from server.network.protocol.codec import decode, encode
 from server.storage.account_db import DEFAULT_DB, get_db
 
@@ -717,7 +719,7 @@ def get_game_time(ts=None):
 
     if ts is None:
         ts = _t.time()
-    return _t.localtime(ts - 5 * 3600)
+    return datetime.datetime.fromtimestamp(ts - 5 * 3600, ZONE)
 
 
 def _mc_signed_today(db, uid):
@@ -730,7 +732,7 @@ def _mc_signed_today(db, uid):
         return False
     a = get_game_time(int(ts))
     b = get_game_time()
-    return (a.tm_year, a.tm_mon, a.tm_mday) == (b.tm_year, b.tm_mon, b.tm_mday)
+    return a.date() == b.date()
 
 
 def _sign_state(db, uid, activity_id):
@@ -754,32 +756,28 @@ def _sign_state(db, uid, activity_id):
     if activity_id not in (_SIGN_DAILY, _SIGN_MONTHCARD):
         ts = int(row.get("last_sign_ts") or 0) if row else 0
         a = get_game_time(ts) if ts else None
-        signed = bool(
-            a
-            and (a.tm_year, a.tm_mon, a.tm_mday)
-            == (now.tm_year, now.tm_mon, now.tm_mday)
-        )
+        signed = bool(a and a.date() == now.date())
         return {
-            "year": now.tm_year,
-            "month": now.tm_mon,
-            "day": now.tm_mday,
+            "year": now.year,
+            "month": now.month,
+            "day": now.day,
             "sign_list": [],
             "sign_count": int(row.get("sign_count") or 0) if row else 0,
             "signed_today": signed,
         }
 
-    if row and row.get("year") == now.tm_year and row.get("month") == now.tm_mon:
+    if row and row.get("year") == now.year and row.get("month") == now.month:
         try:
             sl = _j.loads(row.get("sign_list") or "[]")
         except Exception:
             sl = []
-        is_signed = now.tm_mday in sl
+        is_signed = now.day in sl
         if activity_id == 34024 and not is_signed:
             is_signed = _mc_signed_today(db, uid)
         return {
-            "year": now.tm_year,
-            "month": now.tm_mon,
-            "day": now.tm_mday,
+            "year": now.year,
+            "month": now.month,
+            "day": now.day,
             "sign_list": sl,
             "sign_count": row.get("sign_count") or len(sl),
             "signed_today": is_signed,
@@ -788,9 +786,9 @@ def _sign_state(db, uid, activity_id):
     if activity_id == 34024:
         is_signed = _mc_signed_today(db, uid)
     return {
-        "year": now.tm_year,
-        "month": now.tm_mon,
-        "day": now.tm_mday,
+        "year": now.year,
+        "month": now.month,
+        "day": now.day,
         "sign_list": [],
         "sign_count": 0,
         "signed_today": is_signed,
@@ -1576,7 +1574,7 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         import time as _t
 
         now_ts = int(_t.time())
-        now = _dt.datetime.fromtimestamp(now_ts)
+        now = _dt.datetime.fromtimestamp(now_ts, ZONE)
 
         # 每日 5 点刷新
         next_day = now.replace(hour=5, minute=0, second=0, microsecond=0)
@@ -1596,7 +1594,7 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         # 每月 1 日 5 点刷新
         year = now.year + 1 if now.month == 12 else now.year
         month = 1 if now.month == 12 else now.month + 1
-        next_month = _dt.datetime(year, month, 1, 5, 0, 0)
+        next_month = _dt.datetime(year, month, 1, 5, 0, 0, tzinfo=ZONE)
 
         return encode(
             "sc_10503",
@@ -1614,10 +1612,10 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         import time as _t
 
         now = int(_t.time())
-        lt = _t.localtime(now)
+        lt = datetime.datetime.fromtimestamp(now, ZONE)
         # 本周一 0 点（周一凌晨）
         monday = now - (
-            (lt.tm_wday) * 86400 + lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec
+            lt.weekday() * 86400 + lt.hour * 3600 + lt.minute * 60 + lt.second
         )
         return encode(
             "sc_10201",
@@ -1653,9 +1651,7 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         return gen_11015(act_id, uid=uid, db=db)
     if cmd == 12045:
         # 每日免费体力甜点（百宝囊上下午领蛋，登录推，seq=144）
-        import time as _t
-
-        today_str = _t.strftime("%Y-%m-%d")
+        today_str = datetime.datetime.now(ZONE).strftime("%Y-%m-%d")
         rows = db.query(
             "SELECT type FROM daily_fatigue WHERE uid=? AND date_str=?",
             (uid, today_str),

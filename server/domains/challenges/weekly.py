@@ -12,18 +12,19 @@ import time
 from typing import Any
 
 from server import SERVER_ROOT
+from server.engine.game_clock import ZONE
 
 # ----------------- 1. 周期与时间戳计算引擎（周四 05:00 / 周一与周四 05:00） -----------------
 
 
 def get_next_thursday_5am(now_ts=None):
     """
-    计算下一个周四 05:00:00（东八区/本地时间）的时间戳。
+    计算下一个周四 05:00:00（东八区）的时间戳。
     用于：梦境再构 (Boss Challenge)、迭代校验 (Core Verification) 等周常。
     """
     if now_ts is None:
         now_ts = int(time.time())
-    dt = datetime.datetime.fromtimestamp(now_ts)
+    dt = datetime.datetime.fromtimestamp(now_ts, ZONE)
     target_weekday = 3  # Thursday (0=Mon, ..., 3=Thu, ..., 6=Sun)
     days_ahead = target_weekday - dt.weekday()
     target_dt = dt.replace(
@@ -36,12 +37,12 @@ def get_next_thursday_5am(now_ts=None):
 
 def get_next_monday_5am(now_ts=None):
     """
-    计算下一个周一 05:00:00（东八区/本地时间）的时间戳。
+    计算下一个周一 05:00:00（东八区）的时间戳。
     用于：多维变量 (Polyhedron) 周期轮换。
     """
     if now_ts is None:
         now_ts = int(time.time())
-    dt = datetime.datetime.fromtimestamp(now_ts)
+    dt = datetime.datetime.fromtimestamp(now_ts, ZONE)
     target_weekday = 0  # Monday (0=Mon, ..., 6=Sun)
     days_ahead = target_weekday - dt.weekday()
     target_dt = dt.replace(
@@ -100,8 +101,7 @@ POLYHEDRON_POLICY_EXP = (
 def get_polyhedron_cycle(now_ts=None):
     """多维历程统一按东八区周一05:00轮换，与宿主机时区无关。"""
     now_ts = int(time.time() if now_ts is None else now_ts)
-    zone = datetime.timezone(datetime.timedelta(hours=8))
-    now = datetime.datetime.fromtimestamp(now_ts, zone)
+    now = datetime.datetime.fromtimestamp(now_ts, ZONE)
     start = (now - datetime.timedelta(days=now.weekday())).replace(
         hour=5, minute=0, second=0, microsecond=0
     )
@@ -155,7 +155,7 @@ def get_last_thursday_5am(now_ts=None):
 def get_daily_5am(now_ts=None):
     if now_ts is None:
         now_ts = int(time.time())
-    dt = datetime.datetime.fromtimestamp(now_ts)
+    dt = datetime.datetime.fromtimestamp(now_ts, ZONE)
     today_5am = dt.replace(hour=5, minute=0, second=0, microsecond=0)
     if today_5am.timestamp() > now_ts:
         today_5am -= datetime.timedelta(days=1)
@@ -1105,11 +1105,9 @@ def get_core_verification_challenge_data(uid, db, activity_id=None):
 
 # ----------------- 7. 介质攫取 (Equip Seizure) 数据构建与调度 -----------------
 
-SEIZURE_TIMEZONE = datetime.timezone(datetime.timedelta(hours=8))
-
 
 def get_seizure_day_start(now_ts):
-    now = datetime.datetime.fromtimestamp(now_ts, SEIZURE_TIMEZONE)
+    now = datetime.datetime.fromtimestamp(now_ts, ZONE)
     start = now.replace(hour=5, minute=0, second=0, microsecond=0)
     if now < start:
         start -= datetime.timedelta(days=1)
@@ -1146,7 +1144,7 @@ def get_seizure_challenge_rate(now_ts=None):
     """
     if now_ts is None:
         now_ts = int(time.time())
-    dt = datetime.datetime.fromtimestamp(now_ts, SEIZURE_TIMEZONE)
+    dt = datetime.datetime.fromtimestamp(now_ts, ZONE)
     eff_dt = dt - datetime.timedelta(days=1) if dt.hour < 5 else dt
     if eff_dt.weekday() in (5, 6):  # Saturday=5, Sunday=6
         return 1.2
@@ -1158,7 +1156,7 @@ def get_seizure_cycle_index(now_ts=None):
     if now_ts is None:
         now_ts = int(time.time())
     game_day = datetime.datetime.fromtimestamp(
-        get_seizure_day_start(now_ts), SEIZURE_TIMEZONE
+        get_seizure_day_start(now_ts), ZONE
     ).date()
     return (game_day - datetime.date(2026, 1, 1)).days
 

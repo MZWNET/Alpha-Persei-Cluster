@@ -15,10 +15,12 @@ import sqlite3
 import sys
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from server import SERVER_ROOT
+from server.engine.game_clock import ZONE
 
 DEFAULT_DB = os.environ.get(
     "ACCOUNT_DB_PATH",
@@ -586,10 +588,10 @@ class GMReader:
         """按记录自身年月返回签到日期；当月统计不借用其他月份的数据。"""
         from datetime import date
 
-        now_time = time.localtime()
-        y = year or now_time.tm_year
-        m = month or now_time.tm_mon
-        today = now_time.tm_mday
+        now_time = datetime.fromtimestamp(time.time(), ZONE)
+        y = year or now_time.year
+        m = month or now_time.month
+        today = now_time.day
 
         if not uid:
             u_row = self.query_one(
@@ -624,8 +626,8 @@ class GMReader:
         signed_days = sorted(d.day for d in signed_dates if (d.year, d.month) == (y, m))
 
         is_signed_today = (y, m) == (
-            now_time.tm_year,
-            now_time.tm_mon,
+            now_time.year,
+            now_time.month,
         ) and today in signed_days
 
         return {
@@ -2950,11 +2952,9 @@ class GMReader:
 
     def get_aichat_calendar_view(self, uid=None):
         """获取日历引擎状态、今日节日/节气与当月寿星名册。"""
-        import datetime
-
         from server.domains.ai.calendar import _get_hero_birthdays, get_calendar_events
 
-        today = datetime.date.today()
+        today = datetime.fromtimestamp(time.time(), ZONE).date()
         cal_events = get_calendar_events(today, uid=uid, db=self)
 
         b_dict = _get_hero_birthdays()

@@ -285,11 +285,8 @@ class RelayTests(MythicCycleFixture):
                     else:
                         raise RuntimeError("isolated error after publication")
 
-                try:
-                    with patch.object(mw, "register_battle_session", side_effect=fail):
-                        packet, response = self.start()
-                finally:
-                    connection.set_authorizer(None)
+                with patch.object(mw, "register_battle_session", side_effect=fail):
+                    packet, response = self.start()
                 self.assertNotEqual(packet["result"], 0)
                 self.assertEqual(self.state(), before)
                 self.assertEqual(set(mw._BATTLE_SESSIONS), sessions)

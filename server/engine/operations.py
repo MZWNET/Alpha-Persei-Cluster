@@ -5,6 +5,7 @@ operations.py — CORE 操作调度：玩家操作 → 解析/校验/计算/落�
 @operation 装饰器自动注册进 core.OPERATIONS。
 """
 
+import datetime
 import json
 import os
 import time
@@ -22,6 +23,7 @@ from server.domains.challenges.mythic.final import MythicMutationOperation
 from server.domains.heroes.service import HeroService as _HeroSvc_activate
 from server.domains.polyhedron.service import PolyhedronRunManager
 from server.engine.core import Operation, OperationError, operation
+from server.engine.game_clock import ZONE
 from server.engine.middleware import DownFrame
 
 _HeroSvc_activate.get_instance()
@@ -492,7 +494,7 @@ class SignOp(Operation):
         st = _g._sign_state(ctx.db, self.uid, aid)
         if st["signed_today"]:
             if aid in (_g._SIGN_DAILY, _g._SIGN_MONTHCARD):
-                rw = _g._sign_reward(ctx.db, now.tm_mon, st["sign_count"])
+                rw = _g._sign_reward(ctx.db, now.month, st["sign_count"])
             else:
                 rw = _g.seven_day_reward(aid, st["sign_count"])
             items = [{"item_id": rw[0], "item_num": rw[1]}] if rw and rw[0] else []
@@ -504,7 +506,7 @@ class SignOp(Operation):
             }
         new_count = st["sign_count"] + 1
         if aid in (_g._SIGN_DAILY, _g._SIGN_MONTHCARD):
-            rw = _g._sign_reward(ctx.db, now.tm_mon, new_count)
+            rw = _g._sign_reward(ctx.db, now.month, new_count)
         else:
             # 七日/限时签到：奖励来自活动 config_list 第 N 项（signcfg），非月历表
             rw = _g.seven_day_reward(aid, new_count)
@@ -517,16 +519,16 @@ class SignOp(Operation):
             _item_add(ctx, self.uid, it["item_id"], it["item_num"])
         # 七日语义 count 只增不减（此前 len(sign_list) 会把种子 count 归零）
         new_list = (
-            st["sign_list"] + [now.tm_mday]
+            st["sign_list"] + [now.day]
             if aid == _g._SIGN_DAILY
             else list(st["sign_list"])
         )
         ctx.db.set_sign(
             self.uid,
             activity_id=aid,
-            year=now.tm_year,
-            month=now.tm_mon,
-            day=now.tm_mday,
+            year=now.year,
+            month=now.month,
+            day=now.day,
             sign_list=new_list,
             sign_count=new_count,
             last_sign_ts=now_ts,
@@ -610,8 +612,8 @@ class DailySignOp(Operation):
         if not st["signed_today"]:
             sign_count = st["sign_count"] + 1
             if sign_act_id in (_g._SIGN_DAILY, _g._SIGN_MONTHCARD):
-                rw = _g._sign_reward(ctx.db, now.tm_mon, sign_count)
-                new_list = sign_list + [now.tm_mday]
+                rw = _g._sign_reward(ctx.db, now.month, sign_count)
+                new_list = sign_list + [now.day]
                 # 联动时迹回赠：已统一交由 task_listener.on_user_login 事件总线幂等驱动
             else:
                 # 七日/限时签到：奖励来自活动 config_list 第 N 项（signcfg），非月历表
@@ -630,9 +632,9 @@ class DailySignOp(Operation):
             ctx.db.set_sign(
                 self.uid,
                 activity_id=sign_act_id,
-                year=now.tm_year,
-                month=now.tm_mon,
-                day=now.tm_mday,
+                year=now.year,
+                month=now.month,
+                day=now.day,
                 sign_list=new_list,
                 sign_count=sign_count,
                 last_sign_ts=now_ts,
@@ -642,7 +644,7 @@ class DailySignOp(Operation):
         else:
             # 今日已签：按当前 sign_count 回显今日已得奖励，确保界面展示不为空
             if sign_act_id in (_g._SIGN_DAILY, _g._SIGN_MONTHCARD):
-                rw = _g._sign_reward(ctx.db, now.tm_mon, sign_count)
+                rw = _g._sign_reward(ctx.db, now.month, sign_count)
             else:
                 rw = _g.seven_day_reward(sign_act_id, sign_count)
             if rw and rw[0]:
@@ -911,12 +913,12 @@ class GetVersionRechargeBonusOp(Operation):
 
 
 def _is_today(ts):
-    """时间戳是否落在本地当天（4 点刷新的日历语义由各活动自行处理，这里只判自然日）。"""
+    """时间戳是否落在游戏当天（4 点刷新的日历语义由各活动自行处理，这里只判自然日）。"""
     if not ts:
         return False
-    a = time.localtime(int(ts))
-    b = time.localtime()
-    return (a.tm_year, a.tm_mon, a.tm_mday) == (b.tm_year, b.tm_mon, b.tm_mday)
+    a = datetime.datetime.fromtimestamp(int(ts), ZONE).date()
+    b = datetime.datetime.now(ZONE).date()
+    return a == b
 
 
 # ---------------- 28010 单个任务 / 28014 批量任务 ----------------

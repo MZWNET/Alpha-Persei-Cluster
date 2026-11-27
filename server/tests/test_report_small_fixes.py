@@ -3,7 +3,6 @@
 import json
 import struct
 import threading
-import time
 import unittest
 from types import SimpleNamespace
 from typing import Any
@@ -27,9 +26,7 @@ class CatTests(MemoryTests):
             self.db.execute(
                 "INSERT OR REPLACE INTO item_catalog(id,type) VALUES(?,1)", (iid,)
             )
-        clock = patch.object(
-            cat, "time", SimpleNamespace(time=lambda: NOW, localtime=time.localtime)
-        )
+        clock = patch.object(cat.time, "time", return_value=NOW)
         clock.start()
         self.addCleanup(clock.stop)
         self.svc = cat.AdminCatExploreService.get_instance()

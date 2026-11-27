@@ -12,9 +12,11 @@ admin_cat_explore_service.py — 管理员猫咪探索（弥弥尔探索 / 远�
 
 import random
 import time
+from datetime import datetime
 from typing import Any, Optional
 
 from server.domains.inventory.service import InventoryService
+from server.engine.game_clock import ZONE
 from server.engine.lazy_timer import get_daily_5am_ts, get_weekly_mon_5am_ts
 
 
@@ -708,7 +710,9 @@ class AdminCatExploreService:
 
         # Lua CheckCanGetWeeklyReward只开放游戏星期6/7（05:00换日）。
         # 周一05:00前仍是周日；周六05:00前仍是周五。
-        game_weekday = time.localtime(get_daily_5am_ts(int(time.time()))).tm_wday
+        game_weekday = datetime.fromtimestamp(
+            get_daily_5am_ts(int(time.time())), ZONE
+        ).weekday()
         if game_weekday not in (5, 6):
             return AdminCatExploreConst.ERR_CONDITION_NOT_MET, []
 

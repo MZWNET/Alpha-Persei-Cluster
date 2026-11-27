@@ -10,11 +10,12 @@ from collections import Counter
 from contextlib import closing, contextmanager
 from copy import deepcopy
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
 from server import SERVER_ROOT
+from server.engine.game_clock import ZONE
 
 SERVER = SERVER_ROOT
 SLOTS = SERVER
@@ -133,9 +134,7 @@ def used_uids(directory=None):
 
 
 def allocate_uid(occupied, now=None):
-    moment = datetime.fromtimestamp(
-        time.time() if now is None else now, timezone(timedelta(hours=8))
-    )
+    moment = datetime.fromtimestamp(time.time() if now is None else now, ZONE)
     # Bounded same-second collision handling, at most the following 59 seconds.
     for offset in range(60):
         candidate = validate_uid(

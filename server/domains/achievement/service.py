@@ -16,11 +16,13 @@ import logging
 import os
 import threading
 import time
+from datetime import datetime
 from typing import Any
 
 from server import SERVER_ROOT
 from server.engine.core import Operation, OperationError, operation
 from server.engine.event_bus import Events, bus
+from server.engine.game_clock import ZONE
 from server.engine.middleware import DownFrame
 from server.network.protocol.codec import encode
 
@@ -718,7 +720,7 @@ class AchievementService:
         if not self.db or not uid:
             return
         now_ts = now_ts or int(time.time())
-        now_date_str = time.strftime("%Y-%m-%d", time.localtime(now_ts))
+        now_date_str = datetime.fromtimestamp(now_ts, ZONE).strftime("%Y-%m-%d")
         extra = _load_user_extra(self.db, uid)
 
         total_login_days = extra.get("total_login_days")

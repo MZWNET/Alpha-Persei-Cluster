@@ -6,6 +6,8 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
+from server.engine.game_clock import ZONE
+
 
 @lru_cache(maxsize=1)
 def config():
@@ -36,7 +38,7 @@ def trigger_today_greeting(db, uid, today=None):
     """After commit, check the most recent birthday, including missed birthdays."""
     if getattr(db, "_in_txn", lambda: False)():
         raise RuntimeError("Birthday greeting must be scheduled after commit")
-    today = today or datetime.date.today()
+    today = today or datetime.datetime.now(ZONE).date()
     if latest_eligible_birthday(db, uid, today) is None:
         return None
     from server.domains.ai.translator import AITranslator
@@ -52,7 +54,7 @@ def record_birthday_setting(db, uid, today=None, infer_legacy=False):
 
     if not read_birthday(db, uid)["month"]:
         return
-    today = today or datetime.date.today()
+    today = today or datetime.datetime.now(ZONE).date()
     start = today
     basis = "birthday_set" if not infer_legacy else "first_seen"
     if infer_legacy:
@@ -99,7 +101,7 @@ def latest_eligible_birthday(db, uid, today=None):
     """Latest birthday; explicit DOB setting also grants this year's past date."""
     from server.domains.peripherals.rules import read_birthday
 
-    today = today or datetime.date.today()
+    today = today or datetime.datetime.now(ZONE).date()
     birthday = read_birthday(db, uid)
     if not birthday["month"]:
         return None
@@ -119,7 +121,7 @@ def latest_eligible_birthday(db, uid, today=None):
         return None
     registered = int(user[0]["register_ts"] or 0)
     if registered > 0:
-        start = max(start, datetime.date.fromtimestamp(registered))
+        start = max(start, datetime.datetime.fromtimestamp(registered, ZONE).date())
     # At most eight years between Gregorian Feb 29 dates (century boundary).
     for year in range(today.year, max(0, today.year - 9), -1):
         try:
@@ -137,7 +139,7 @@ def latest_eligible_birthday(db, uid, today=None):
 
 def due_greeting_event(db, uid, today=None):
     """Dispatch-only catch-up event; the public calendar still describes today."""
-    today = today or datetime.date.today()
+    today = today or datetime.datetime.now(ZONE).date()
     due = latest_eligible_birthday(db, uid, today)
     if due is None:
         return None
@@ -158,7 +160,7 @@ def ensure_official_mail(db, uid, today=None, ctx=None):
     from server.domains.mail.service import MailService
     from server.storage.save_generator import NOOB_END_TS
 
-    today = today or datetime.date.today()
+    today = today or datetime.datetime.now(ZONE).date()
     with db.transaction():
         record_birthday_setting(db, uid, today, infer_legacy=True)
         due = latest_eligible_birthday(db, uid, today)

@@ -2,8 +2,8 @@
 
 import json
 import sqlite3
-import time
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from server.storage.gm_reader import GMReader
@@ -22,8 +22,8 @@ class CalendarTests(unittest.TestCase):
         self.reader = GMReader()
         self.reader._local.conn = self.db
         clock = patch(
-            "server.storage.gm_reader.time.localtime",
-            return_value=time.struct_time((2026, 11, 3, 12, 0, 0, 1, 307, 0)),
+            "server.storage.gm_reader.time.time",
+            return_value=datetime(2026, 11, 3, 4, tzinfo=timezone.utc).timestamp(),
         )
         clock.start()
         self.addCleanup(clock.stop)

@@ -12,10 +12,12 @@ import math
 import os
 import random
 import time
+from datetime import datetime
 from typing import Any
 
 from server import SERVER_ROOT
 from server.engine.event_bus import Events, bus
+from server.engine.game_clock import ZONE
 
 logger = logging.getLogger("trust_service")
 
@@ -767,7 +769,7 @@ class TrustService:
     def _displace_day_key(self, now_ts=None):
         """每日 05:00 跨天日键（与全局 DAILY_RESET_5AM 周期同边界）"""
         ts = int(now_ts if now_ts is not None else time.time())
-        return time.strftime("%Y%m%d", time.localtime(ts - 5 * 3600))
+        return datetime.fromtimestamp(ts - 5 * 3600, ZONE).strftime("%Y%m%d")
 
     def _get_displace_used(self, db, uid, day_key):
         """查询当日各礼物已置换数量 {item_id: use}"""

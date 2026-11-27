@@ -28,6 +28,7 @@ from contextlib import contextmanager
 
 from server.domains.mail.service import MailService
 from server.engine.event_bus import Events, bus
+from server.engine.game_clock import ZONE
 from server.engine.lazy_timer import get_daily_5am_ts
 from server.storage.account_db import savepoint_transaction
 
@@ -130,7 +131,7 @@ class PeriodicGiftService:
 
         now_ts = int(time.time())
         cur_5am = get_daily_5am_ts(now_ts)
-        cur_date = datetime.datetime.fromtimestamp(cur_5am).strftime("%Y-%m-%d")
+        cur_date = datetime.datetime.fromtimestamp(cur_5am, ZONE).strftime("%Y-%m-%d")
 
         total_days = int(cfg.get("total_days") or 0)
         if total_days <= 0 or int(buy_num or 1) <= 0:
@@ -226,7 +227,7 @@ class PeriodicGiftService:
     def _dispatch_daily(self, uid, now_ts, _db):
         now_ts = int(now_ts) if now_ts else int(time.time())
         cur_5am = get_daily_5am_ts(now_ts)
-        cur_date = datetime.datetime.fromtimestamp(cur_5am).strftime("%Y-%m-%d")
+        cur_date = datetime.datetime.fromtimestamp(cur_5am, ZONE).strftime("%Y-%m-%d")
 
         rows = _db.query(
             "SELECT * FROM user_periodic_gift WHERE uid=? AND status=1", (uid,)
@@ -251,7 +252,7 @@ class PeriodicGiftService:
                     last_d = datetime.datetime.strptime(
                         last_date_str, "%Y-%m-%d"
                     ).date()
-                    cur_d = datetime.datetime.fromtimestamp(cur_5am).date()
+                    cur_d = datetime.datetime.fromtimestamp(cur_5am, ZONE).date()
                     diff_days = (cur_d - last_d).days
                 except Exception:
                     diff_days = 1
