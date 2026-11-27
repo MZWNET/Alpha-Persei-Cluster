@@ -1,5 +1,5 @@
 import type { ApiResponse } from './client'
-import historicalInventory from '../../../panel_historical_items.json'
+import historicalInventory from '../../../domains/mail/data/panel_historical_items.json'
 import { apiRequest, getActiveUid } from './client'
 
 export interface InventoryItemEntry {

@@ -125,9 +125,8 @@ class LinuxSetupTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, str(port)):
                 lm.check_ports(port, 0, 0, 0, 0, "127.0.0.1")
             self.assertEqual(occupied.getsockname(), ("127.0.0.1", port))
-            self.assertEqual(
-                occupied.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN), 1
-            )
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                occupied.accept()[0].close()
         lm.check_ports(0, 0, 0, 0, 0)
 
     def test_all_failures_reported_and_sockets_closed(self):
