@@ -25,11 +25,11 @@ from flask import Response, has_request_context, request
 from werkzeug.exceptions import RequestedRangeNotSatisfiable
 
 import server.resource_delivery.cdn.integrity as integrity
-from server import SERVER_ROOT
+from server import STATE_ROOT, shipped, state_or_shipped
 from server.engine.logger import log as _logger_log
 from server.resource_delivery.storage import storage
 
-_SERVER_DIR = str(SERVER_ROOT)
+_SERVER_DIR = str(STATE_ROOT)
 DEFAULT_STATIC_DIR = os.path.join(_SERVER_DIR, "resources")
 
 PLATFORM_DIRS = storage.directories()
@@ -136,15 +136,18 @@ def sync_initial_manifests():
     """Only seed from the explicitly qualified platform directory."""
     for plat in ("pc", "ios", "android"):
         source = os.path.join(DEFAULT_STATIC_DIR, plat)
-        if not os.path.isdir(source):
+        folders = [f for f in (source, shipped(source)) if os.path.isdir(f)]
+        if not folders:
             continue
         target = get_data_dir(plat)
-        for name in os.listdir(source):
+        for name in {name for folder in folders for name in os.listdir(folder)}:
             if not name.endswith((".bytes", ".json")):
                 continue
             try:
                 spec = integrity.ObjectSpec(name)
-                integrity.copy_verified(integrity.safe_path(source, name), target, spec)
+                integrity.copy_verified(
+                    state_or_shipped(integrity.safe_path(source, name)), target, spec
+                )
             except (OSError, ValueError) as error:
                 _logger_log(
                     f"[{plat}] 清单未就绪: {name} ({type(error).__name__})",
@@ -383,7 +386,7 @@ def find_cached_file(filename: str, platform: str = "pc"):
     """Validate legacy objects once; reuse only while their file identity holds."""
     spec = integrity.ObjectSpec(filename)
     for root in cache_roots(platform):
-        candidate = integrity.safe_path(root, filename)
+        candidate = str(state_or_shipped(integrity.safe_path(root, filename)))
         if integrity.valid_file(candidate, spec):
             return candidate
     return None

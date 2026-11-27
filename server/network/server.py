@@ -1271,12 +1271,8 @@ def start_https(
 ):
     """启动 Flask HTTPS（SDK 层）。端口 443 需管理员。
     证书：默认用 v5 目录的 sdk_cert.pem/sdk_key.pem（客户端需信任该证书）。"""
-    cert_file = cert_file or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "data", "sdk_cert.pem"
-    )
-    key_file = key_file or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "data", "sdk_key.pem"
-    )
+    cert_file = cert_file or os.path.join(gen_cert.DATA_DIR, "sdk_cert.pem")
+    key_file = key_file or os.path.join(gen_cert.DATA_DIR, "sdk_key.pem")
     if not (os.path.exists(cert_file) and os.path.exists(key_file)):
         raise FileNotFoundError(f"证书缺失: {cert_file} / {key_file}")
     ssl_ctx = (cert_file, key_file)

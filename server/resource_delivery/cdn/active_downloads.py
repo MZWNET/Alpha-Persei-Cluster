@@ -8,12 +8,12 @@ from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 import server.resource_delivery.cdn.integrity as integrity
-from server import SERVER_ROOT
+from server import STATE_ROOT
 
 DEFAULT_CONCURRENCY = 32
 MIN_CONCURRENCY = 1
 MAX_CONCURRENCY = 128
-SETTINGS_PATH = os.path.join(SERVER_ROOT, "cdn_download_settings.json")
+SETTINGS_PATH = os.path.join(STATE_ROOT, "cdn_download_settings.json")
 MAX_BANDWIDTH_KIBPS = 2**31 - 1
 _UNSET = object()
 

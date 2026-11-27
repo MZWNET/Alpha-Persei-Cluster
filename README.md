@@ -10,6 +10,7 @@ Download a package from [GitHub Releases](https://github.com/Mint-ARK/Alpha-Pers
 
 - **Windows**: Extract the portable archive and run `LocalServer.exe`. The launcher provides server controls, certificate and HOSTS configuration, logs, and access to the administration panel.
 - **Linux**: Extract the Linux Core archive, run `sh scripts/server.sh setup` from the extracted package root, then run `sh scripts/server.sh run`. See the [Linux deployment guide](docs/linux.md) for dependencies, certificates, Nginx, and systemd.
+- **NixOS / nix-darwin**: Enable `services.alpha-persei-cluster` from the flake's `nixosModules.default` or `darwinModules.default`, or run directly with `nix run`; see the [NixOS and nix-darwin section](docs/linux.md#nixos-与-nix-darwin) in the Linux deployment guide.
 
 ## Develop from source
 

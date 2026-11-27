@@ -5,12 +5,12 @@ import json
 import sys
 from pathlib import Path
 
-from server import SERVER_ROOT
+from server import STATE_ROOT
 from server.domains.ai.worldbook import load_reviewed_personas
 from server.storage.account_db import AccountDB
 
 
-def discover_save_paths(server_dir: Path = SERVER_ROOT) -> list[Path]:
+def discover_save_paths(server_dir: Path = STATE_ROOT) -> list[Path]:
     candidates = []
     seen = set()
 
@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.all_saves:
         targets = discover_save_paths()
     else:
-        targets = [(SERVER_ROOT / "account.db").resolve()]
+        targets = [(STATE_ROOT / "account.db").resolve()]
     missing = [str(path) for path in targets if not path.is_file()]
     if missing:
         print(

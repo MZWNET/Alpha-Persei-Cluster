@@ -23,6 +23,10 @@ import time
 import uuid
 from typing import Any, cast
 
+from server import STATE_ROOT
+
+DATA_DIR = os.path.join(STATE_ROOT, "network", "data")
+
 try:
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
@@ -119,9 +123,7 @@ def inspect_certificate_files(output_dir=None, extra_ips=None):
     if not HAVE_CRYPTO:
         result["issues"].append("缺少 cryptography 库，无法检查证书")
         return result
-    directory = output_dir or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "data"
-    )
+    directory = output_dir or DATA_DIR
     now = datetime.datetime.now(datetime.timezone.utc)
     try:
         with open(os.path.join(directory, "sdk_ca.crt"), "rb") as source:
@@ -391,9 +393,7 @@ def generate_dual_layer_certs(
         log("[CERT] 缺少 cryptography 库，无法生成证书")
         return False
 
-    out_dir = output_dir or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "data"
-    )
+    out_dir = output_dir or DATA_DIR
     os.makedirs(out_dir, exist_ok=True)
 
     ca_key_path = os.path.join(out_dir, "sdk_ca.key")

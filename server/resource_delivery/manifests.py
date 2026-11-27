@@ -19,10 +19,10 @@ from pathlib import Path
 from typing import Any
 
 import server.resource_delivery.cdn.integrity as integrity
-from server import SERVER_ROOT
+from server import STATE_ROOT, shipped, state_or_shipped
 
-ROOT = SERVER_ROOT
-CONFIG_PATH = Path(__file__).resolve().parent / "data" / "resource_distribution.json"
+ROOT = STATE_ROOT
+CONFIG_PATH = ROOT / "resource_delivery" / "data" / "resource_distribution.json"
 NATIVE_PATH = Path(__file__).resolve().parent / "data" / "native_manifest_sources.json"
 PLATFORMS = ("pc", "android", "ios")
 CHANNELS = {"pc": "9", "android": "7", "ios": "7"}
@@ -36,7 +36,7 @@ _route_stamp = None
 
 def _routes_stamp():
     result = []
-    for path in (CONFIG_PATH, NATIVE_PATH):
+    for path in (state_or_shipped(CONFIG_PATH), NATIVE_PATH):
         try:
             stat = path.stat()
             result.append(
@@ -86,7 +86,7 @@ def _read_json(path, default):
 
 
 def _state():
-    raw = _read_json(CONFIG_PATH, {})
+    raw = _read_json(state_or_shipped(CONFIG_PATH), {})
     if raw.get("version") == 2:
         return raw
     return dict(
@@ -116,7 +116,7 @@ def _main_path(record):
     if record["origin"] == "native":
         return _source_file(record, name)
     if record.get("legacy_storage"):
-        return Path(integrity.safe_path(_folder(record["platform"]), name))
+        return state_or_shipped(integrity.safe_path(_folder(record["platform"]), name))
     return Path(
         integrity.safe_path(
             _folder(record["platform"]) / "generated" / _id(record["id"]), name
@@ -125,7 +125,7 @@ def _main_path(record):
 
 
 def _source_file(record, filename):
-    snapshot = Path(
+    snapshot = state_or_shipped(
         integrity.safe_path(
             _folder(record["platform"]) / "native" / _id(record["id"]), filename
         )
@@ -133,7 +133,9 @@ def _source_file(record, filename):
     return (
         snapshot
         if snapshot.exists()
-        else Path(integrity.safe_path(_folder(record["platform"]), filename))
+        else state_or_shipped(
+            integrity.safe_path(_folder(record["platform"]), filename)
+        )
     )
 
 
@@ -211,7 +213,7 @@ def _legacy_profiles(state, natives):
     legacy = dict(state.get("legacy", {}))
     # The previously shipped iOS 308 compatibility file is derived, never BASE.
     bundled = "assethash_308_331_a1b758805b37e09ab0643ab909c95f2d.bytes"
-    if "ios" not in legacy and (_folder("ios") / bundled).is_file():
+    if "ios" not in legacy and state_or_shipped(_folder("ios") / bundled).is_file():
         legacy["ios"] = dict(
             alias_enabled=True,
             bundled_compat=True,
@@ -239,7 +241,9 @@ def _legacy_profiles(state, natives):
         if not base:
             continue
         try:
-            path = Path(integrity.safe_path(_folder(platform), alias["assethash"]))
+            path = state_or_shipped(
+                integrity.safe_path(_folder(platform), alias["assethash"])
+            )
             raw = path.read_bytes()
             data = integrity.decode_manifest(raw, path.name)
             with _main_path(base).open("rb") as handle:
@@ -436,7 +440,12 @@ def _saved_downloads(rows):
     return [
         dict(platform=platform, filename=filename)
         for platform in PLATFORMS
-        for filename in saved_main_manifests(_folder(platform))
+        for filename in sorted(
+            {
+                *saved_main_manifests(_folder(platform)),
+                *saved_main_manifests(shipped(_folder(platform))),
+            }
+        )
         if (platform, filename) not in registered
     ]
 
@@ -726,7 +735,8 @@ def remove_profile(ident):
             if _startup[platform] == ident:
                 _startup.pop(platform)
         warning = ""
-        if path.exists():
+        # Shipped files are read-only; the saved removal already stops serving them
+        if path.exists() and path.resolve().is_relative_to(ROOT.resolve()):
             try:
                 _recycle(
                     path,
@@ -982,7 +992,7 @@ def register_official_bundle(platform, info):
     integrity.platform(platform)
     filename = integrity.basename(info["assethash"])
     folder = _folder(platform)
-    raw = (folder / filename).read_bytes()
+    raw = state_or_shipped(folder / filename).read_bytes()
     data = integrity.decode_manifest(raw, filename)
     digest = hashlib.md5(raw).hexdigest()
     if digest not in filename:
@@ -1011,14 +1021,13 @@ def register_official_bundle(platform, info):
     if info.get("manual_only"):
         record["manual_only"] = True
     for name in voice:
-        if not integrity.valid_file(folder / name, integrity.ObjectSpec(name)):
+        source = state_or_shipped(folder / name)
+        if not integrity.valid_file(source, integrity.ObjectSpec(name)):
             raise ValueError("官方语音清单未完整就绪")
-        record["voice_files"][name] = hashlib.sha256(
-            (folder / name).read_bytes()
-        ).hexdigest()
+        record["voice_files"][name] = hashlib.sha256(source.read_bytes()).hexdigest()
     if info.get("manual_only"):
         package_data = integrity.decode_manifest(
-            (folder / package).read_bytes(), package
+            state_or_shipped(folder / package).read_bytes(), package
         )
         if {item["name"] for item in package_data["infos"]} != set(VOICE_LANGUAGES):
             raise ValueError("语音包总表缺少中日语索引")

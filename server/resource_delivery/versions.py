@@ -36,13 +36,12 @@ from typing import Any
 
 import server.resource_delivery.cdn.active_downloads as active_downloads
 import server.resource_delivery.cdn.integrity as integrity
-from server import SERVER_ROOT
+from server import STATE_ROOT, state_or_shipped
 
-_V5_DIR = str(SERVER_ROOT)
 DYNAMIC_VERSIONS_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "data", "dynamic_versions.json"
+    STATE_ROOT, "resource_delivery", "data", "dynamic_versions.json"
 )
-STATIC_RESOURCES_DIR = os.path.join(_V5_DIR, "resources")
+STATIC_RESOURCES_DIR = os.path.join(STATE_ROOT, "resources")
 
 # 远期时间戳：活动时间统一在协议输出层延长，避免改写玩家数据库
 FAR_FUTURE_TIMESTAMP = 2440962000
@@ -181,10 +180,11 @@ def supported_versions() -> list[str]:
 
 def _load_persisted_dynamic_versions():
     """从本地 dynamic_versions.json 加载持久化的动态版本。"""
-    if not os.path.isfile(DYNAMIC_VERSIONS_PATH):
+    source = state_or_shipped(DYNAMIC_VERSIONS_PATH)
+    if not source.is_file():
         return
     try:
-        with open(DYNAMIC_VERSIONS_PATH, encoding="utf-8") as f:
+        with open(source, encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, dict):
             for k, v in data.items():
@@ -257,8 +257,8 @@ def _find_default_client_streaming_assets_dir() -> str:
         return env_dir
 
     try:
-        cfg_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "data", "server_config.json"
+        cfg_path = state_or_shipped(
+            STATE_ROOT / "resource_delivery" / "data" / "server_config.json"
         )
         if os.path.isfile(cfg_path):
             with open(cfg_path, encoding="utf-8") as f:
@@ -708,7 +708,9 @@ def manifest_download_status(platform, filename):
         r"assethash_\d+_\d+_[0-9a-fA-F]{32}\.bytes", filename
     ):
         return dict(present=False, valid=False)
-    path = integrity.safe_path(os.path.join(STATIC_RESOURCES_DIR, platform), filename)
+    path = state_or_shipped(
+        integrity.safe_path(os.path.join(STATIC_RESOURCES_DIR, platform), filename)
+    )
     present = os.path.lexists(path)
     return dict(
         present=present,
@@ -743,7 +745,7 @@ def download_official_manifest(platform, filename, channel_id=None):
             **manifest_download_status(plat, filename),
         )
 
-    if os.path.lexists(path):
+    if os.path.lexists(state_or_shipped(path)):
         return result(False, True)
     from server.resource_delivery.cdn.transfer_control import current_token, gate
 
@@ -753,7 +755,7 @@ def download_official_manifest(platform, filename, channel_id=None):
     _check_official_manifest_target(plat, filename)
     # The metadata request above may race another save. Existing files remain
     # untouched, including invalid files which must not be silently overwritten.
-    if os.path.lexists(path):
+    if os.path.lexists(state_or_shipped(path)):
         return result(False, True, official_verified=True)
     cached = cdn_proxy.find_cached_file(filename, platform=plat)
     if cached:
@@ -796,7 +798,7 @@ def prepare_voice_manifests(
     package, hashes = voice_manifest_names(main_filename, languages)
     missing = []
     for name in (package, *hashes.values()):
-        path = integrity.safe_path(folder, name)
+        path = state_or_shipped(integrity.safe_path(folder, name))
         if not os.path.lexists(path):
             missing.append(name)
         elif not integrity.valid_file(path, integrity.ObjectSpec(name)):
@@ -808,7 +810,7 @@ def prepare_voice_manifests(
             cdn_proxy.download_verified(
                 platform, name, folder, deadline=time.monotonic() + 90
             )
-    with open(integrity.safe_path(folder, package), "rb") as handle:
+    with open(state_or_shipped(integrity.safe_path(folder, package)), "rb") as handle:
         entries = integrity.decode_manifest(
             handle.read(integrity.MAX_MANIFEST_BYTES + 1), package
         )["infos"]
@@ -826,7 +828,9 @@ def register_downloaded_distribution(platform, filename):
     )
 
     _, app, build, _ = filename.split("_")
-    path = integrity.safe_path(os.path.join(STATIC_RESOURCES_DIR, platform), filename)
+    path = state_or_shipped(
+        integrity.safe_path(os.path.join(STATIC_RESOURCES_DIR, platform), filename)
+    )
     with open(path, "rb") as handle:
         manifest = integrity.decode_manifest(
             handle.read(integrity.MAX_MANIFEST_BYTES + 1), filename

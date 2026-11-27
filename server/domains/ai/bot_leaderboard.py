@@ -15,8 +15,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any
 
+from server import STATE_ROOT, state_or_shipped
+
 CACHE_FILE = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "data", "ai_leaderboards_cache.json"
+    STATE_ROOT, "domains", "ai", "data", "ai_leaderboards_cache.json"
 )
 _REFRESH_LOCK = threading.Lock()
 
@@ -111,7 +113,7 @@ def get_leaderboard_data() -> dict:
     """只读缓存并规范旧格式，不把本次读取时间当成数据更新时间。"""
     cached = {}
     try:
-        with open(CACHE_FILE, encoding="utf-8") as f:
+        with open(state_or_shipped(CACHE_FILE), encoding="utf-8") as f:
             candidate = json.load(f)
         if isinstance(candidate, dict) and isinstance(candidate.get("sources"), list):
             cached = candidate
@@ -703,6 +705,7 @@ def _save_cache(data: dict) -> None:
         )
         os.makedirs(archive, exist_ok=True)
         shutil.copy2(CACHE_FILE, os.path.join(archive, f"{time.time_ns()}.json"))
+    os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
     temporary = CACHE_FILE + f".{time.time_ns()}.tmp"
     with open(temporary, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False, allow_nan=False)

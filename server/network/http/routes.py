@@ -1060,9 +1060,9 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
 
         # 4.1 证书一键下载（供 iOS / Android 设备 Safari 访问 http://<HOST_IP>/cert 一键安装根证书）
         if path in ("/cert", "/ca.crt", "/sdk_ca.crt", "/sdk_cert.pem", "/cert.crt"):
-            ca_p = os.path.join(SERVER_ROOT, "network", "data", "sdk_ca.crt")
+            ca_p = os.path.join(gen_cert.DATA_DIR, "sdk_ca.crt")
             if not os.path.isfile(ca_p):
-                ca_p = os.path.join(SERVER_ROOT, "network", "data", "sdk_cert.pem")
+                ca_p = os.path.join(gen_cert.DATA_DIR, "sdk_cert.pem")
             if os.path.isfile(ca_p):
                 with open(ca_p, "rb") as f:
                     cdata = f.read()
@@ -1083,13 +1083,9 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
             "/AetherGazer.mobileconfig",
             "/sdk_ca.mobileconfig",
         ):
-            mc_p = os.path.join(
-                SERVER_ROOT, "network", "data", "AetherGazer.mobileconfig"
-            )
+            mc_p = os.path.join(gen_cert.DATA_DIR, "AetherGazer.mobileconfig")
             if not os.path.isfile(mc_p):
-                mc_p = os.path.join(
-                    SERVER_ROOT, "network", "data", "sdk_ca.mobileconfig"
-                )
+                mc_p = os.path.join(gen_cert.DATA_DIR, "sdk_ca.mobileconfig")
             if os.path.isfile(mc_p):
                 with open(mc_p, "rb") as f:
                     mdata = f.read()

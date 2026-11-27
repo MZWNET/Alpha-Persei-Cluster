@@ -14,10 +14,10 @@ import uuid
 from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
 
+import server
 import server.resource_delivery.cdn.integrity as integrity
-from server import SERVER_ROOT
 
-STATE_ROOT = SERVER_ROOT / "runtime" / "cdn_downloads"
+STATE_ROOT = server.STATE_ROOT / "runtime" / "cdn_downloads"
 _local = threading.local()
 
 if os.name == "nt":

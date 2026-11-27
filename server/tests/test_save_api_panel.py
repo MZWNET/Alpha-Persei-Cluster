@@ -374,7 +374,7 @@ class SaveDeleteTests(unittest.TestCase):
             )
         )
         stack.enter_context(
-            patch.object(account_db, "SERVER_ROOT", self.manager.server_dir)
+            patch.object(account_db, "STATE_ROOT", self.manager.server_dir)
         )
 
     def delete(self, filename=None, uid=UID):

@@ -1,0 +1,45 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nix:
+    name: Build Nix Package (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-latest
+            system: x86_64-linux
+          - platform: ubuntu-24.04-arm
+            system: aarch64-linux
+          - platform: macos-latest
+            system: aarch64-darwin
+
+    runs-on: ${{ matrix.platform }}
+
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+
+      - name: Use and populate the firn cache
+        uses: so1ve/firn@v1
+        with:
+          server: https://nix-cache.service.mzwing.eu.org
+
+      - name: Build
+        run: nix build .#packages.${{ matrix.system }}.default --print-build-logs --print-out-paths >> "$FIRN_PATHS_FILE"

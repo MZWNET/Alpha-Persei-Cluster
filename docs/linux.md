@@ -103,6 +103,88 @@ sudo sh scripts/server.sh restart
 
 安装会写入并启用 `aethergazer.service`，记录部署目录、运行用户和 Python 解释器。移动目录或切换 Python 环境后重新安装。无 systemd 的环境使用前台运行。
 
+## NixOS 与 nix-darwin
+
+仓库根目录的 [`flake.nix`](../flake.nix) 提供 `packages.<system>.default`（服务端）、`packages.<system>.web`（控制面板构建产物）、`overlays.default`、`nixosModules.default` 和 `darwinModules.default`，并在 `nixConfig` 中配置了二进制缓存。
+
+两个模块共用 `services.alpha-persei-cluster` 选项和以下行为：
+
+- **可用选项与默认值**：端口、监听地址、CDN 模式、内置 DNS 等选项及默认值见 [`modules/common.nix`](../modules/common.nix) 的 `options`；NixOS 独有的 `openFirewall` 见 [`modules/nixos.nix`](../modules/nixos.nix)。
+- **控制面板登录**：设置 `admin.passwordFile`（纯文本密码文件，如由 agenix 或 sops-nix 管理）与 `admin.origin`（访问控制面板的 `https://` 源），可选 `admin.trustedProxies`。服务每次启动时据此生成认证文件，密码长度及反向代理要求见 [控制面板认证](admin-auth.md)。
+- **状态目录与证书**：服务通过 `AG_STATE_DIR` 将存档、证书、日志、配置和备份统一保存在 `/var/lib/alpha-persei-cluster`。客户端需安装的根证书位于 `/var/lib/alpha-persei-cluster/server/network/data/sdk_ca.crt`（证书说明见 [客户端证书](#客户端证书)）。
+
+### NixOS
+
+在系统 Flake 中引入本仓库并导入 `nixosModules.default`：
+
+```nix
+{
+  inputs.alpha-persei-cluster.url = "github:Mint-ARK/Alpha-Persei-Cluster";
+
+  outputs = {nixpkgs, alpha-persei-cluster, ...}: {
+    nixosConfigurations.my-server = nixpkgs.lib.nixosSystem {
+      modules = [
+        alpha-persei-cluster.nixosModules.default
+        {
+          services.alpha-persei-cluster = {
+            enable = true;
+            openFirewall = true;
+            admin.passwordFile = "/run/secrets/admin-password";
+            admin.origin = "https://panel.example.com";
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
+- **服务**：模块注册以 `DynamicUser` 运行的 `alpha-persei-cluster` systemd 服务，通过 `CAP_NET_BIND_SERVICE` 绑定低位端口；服务配置了 `Restart=on-failure`，控制面板可重启内核。
+- **密码文件**：`admin.passwordFile` 通过 systemd 凭据读取，文件可仅限 root 读取；认证文件写入 `/run/alpha-persei-cluster/admin_auth.json`。
+- **防火墙放行**：开启 `openFirewall` 时，模块会自动放行 HTTPS、HTTP、游戏 TCP 端口、32 个网关端口、战斗 UDP 端口，以及启用 `dns` 时的 53 端口（TCP/UDP）。
+
+### nix-darwin
+
+在 nix-darwin 系统 Flake 中导入 `darwinModules.default`，选项与 NixOS 相同，但没有 `openFirewall`：
+
+```nix
+{
+  inputs = {
+    darwin.url = "github:nix-darwin/nix-darwin";
+    alpha-persei-cluster.url = "github:Mint-ARK/Alpha-Persei-Cluster";
+  };
+
+  outputs = {darwin, alpha-persei-cluster, ...}: {
+    darwinConfigurations.my-mac = darwin.lib.darwinSystem {
+      modules = [
+        alpha-persei-cluster.darwinModules.default
+        {
+          services.alpha-persei-cluster = {
+            enable = true;
+            admin.passwordFile = "/run/secrets/admin-password";
+            admin.origin = "https://panel.example.com";
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
+- **服务**：模块注册 launchd 守护进程 `alpha-persei-cluster`，以 `run --supervised` 运行，控制面板可重启内核；运行日志写入 `/var/lib/alpha-persei-cluster/launchd.log`。
+- **运行用户**：服务以专用用户和组 `_alpha-persei-cluster` 运行，uid 与 gid 默认均为 550，与现有账户冲突时通过 `users.users._alpha-persei-cluster.uid` 和 `users.groups._alpha-persei-cluster.gid` 修改。
+- **密码文件**：macOS 没有 systemd 凭据，`admin.passwordFile` 必须可被 `_alpha-persei-cluster` 读取；认证文件写入 `/var/lib/alpha-persei-cluster/admin_auth.json`。
+
+### 直接运行
+
+不通过系统模块部署时，也可以直接运行与 `scripts/server.sh` 相同的管理入口（子命令与运行参数见 [启动与检查](#启动与检查)）：
+
+```sh
+nix run github:Mint-ARK/Alpha-Persei-Cluster -- run ...
+```
+
+未设置 `AG_STATE_DIR` 时，包装后的 `alpha-persei-cluster` 命令（[`package.nix`](../package.nix)）默认将 `AG_STATE_DIR` 设为 `${XDG_DATA_HOME:-$HOME/.local/share}/alpha-persei-cluster`，因此 `nix run` 会把存档和证书保存在该目录；显式设置 `AG_STATE_DIR` 可覆盖这一路径。
+
 ## Termux
 
 Termux 使用系统 Python 和原生密码学包，不执行 `prepare`：

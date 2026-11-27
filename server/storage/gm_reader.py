@@ -19,12 +19,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from server import SERVER_ROOT
+from server import SERVER_ROOT, STATE_ROOT
 from server.engine.game_clock import ZONE
 
 DEFAULT_DB = os.environ.get(
     "ACCOUNT_DB_PATH",
-    os.path.join(SERVER_ROOT, "account.db"),
+    os.path.join(STATE_ROOT, "account.db"),
 )
 
 SERVER_START_TIME = int(os.environ.get("SERVER_START_TIME", 0))
@@ -229,7 +229,7 @@ def _get_items_catalog_map(conn=None):
         target_conn = conn
         need_close = False
         if target_conn is None:
-            base_dir = str(SERVER_ROOT)
+            base_dir = str(STATE_ROOT)
             for db_name in ["account.db", "account_test.db"]:
                 db_path = os.path.join(base_dir, db_name)
                 if os.path.isfile(db_path):
@@ -643,8 +643,7 @@ class GMReader:
 
     def get_server_logs(self, limit=50, offset=None):
         """读取最近的服务端标准输出与协议日志流（双日志合一，屏蔽面板高频轮询）。"""
-        v5_dir = str(SERVER_ROOT)
-        log_dir = os.path.join(v5_dir, "logs")
+        log_dir = os.path.join(STATE_ROOT, "logs")
         live_log_path = os.path.join(log_dir, "server_live.log")
 
         raw_lines = []

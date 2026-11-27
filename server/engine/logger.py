@@ -18,7 +18,7 @@ import threading
 import time
 
 import server.engine.log_sifter as log_sifter
-from server import SERVER_ROOT
+from server import STATE_ROOT
 
 _LEVELS = {"DEBUG": 10, "INFO": 20, "WARN": 30, "ERROR": 40}
 _DEFAULT_LEVEL = os.environ.get(
@@ -26,7 +26,7 @@ _DEFAULT_LEVEL = os.environ.get(
 ).upper()
 _LEVEL = _LEVELS.get(_DEFAULT_LEVEL, 20)
 
-_LOG_DIR = os.path.join(SERVER_ROOT, "logs")
+_LOG_DIR = os.path.join(STATE_ROOT, "logs")
 _LOCK = threading.Lock()
 _fh = None
 _fh_path = None

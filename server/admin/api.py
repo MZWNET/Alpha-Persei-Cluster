@@ -49,7 +49,7 @@ except Exception:
 import contextlib
 from typing import Any
 
-from server import SERVER_ROOT
+from server import SERVER_ROOT, STATE_ROOT, state_or_shipped
 from server.storage.gm_reader import get_reader
 
 _global_get_db = get_db
@@ -1081,9 +1081,8 @@ def post_clear_inventory():
 # ===========================================================================
 
 # 专有 GM 邮件审计历史配置文件路径
-GM_MAIL_HISTORY_FILE = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "data", "gm_mail_history.json"
-)
+GM_MAIL_HISTORY_FILE = os.path.join(STATE_ROOT, "admin", "data", "gm_mail_history.json")
+SERVER_ZONES_FILE = os.path.join(STATE_ROOT, "admin", "data", "server_zones.json")
 
 # 严苛字符白名单：仅允许中英文、数字、日常标点符号及空白换行
 SAFE_TEXT_PATTERN = re.compile(
@@ -1100,10 +1099,11 @@ def _validate_safe_text(val: str, field_name: str):
 
 
 def _load_gm_mail_history(uid=None):
-    if not os.path.exists(GM_MAIL_HISTORY_FILE):
+    source = state_or_shipped(GM_MAIL_HISTORY_FILE)
+    if not source.exists():
         return []
     try:
-        with open(GM_MAIL_HISTORY_FILE, encoding="utf-8") as f:
+        with open(source, encoding="utf-8") as f:
             raw = json.load(f)
             if isinstance(raw, list):
                 if uid and int(uid) != DEFAULT_UID:
@@ -1119,8 +1119,9 @@ def _append_gm_mail_history(record):
         data_dir = os.path.dirname(GM_MAIL_HISTORY_FILE)
         os.makedirs(data_dir, exist_ok=True)
         history = []
-        if os.path.exists(GM_MAIL_HISTORY_FILE):
-            with open(GM_MAIL_HISTORY_FILE, encoding="utf-8") as f:
+        source = state_or_shipped(GM_MAIL_HISTORY_FILE)
+        if source.exists():
+            with open(source, encoding="utf-8") as f:
                 raw = json.load(f)
                 if isinstance(raw, list):
                     history = raw
@@ -2221,7 +2222,7 @@ def post_aichat_trigger_greeting():
 @gm_bp.route("/server/backup_db", methods=["POST"])
 def post_backup_db():
     """【写通道·安全铁律】一键创建带时间戳的 SQLite account.db 安全快照。"""
-    base_dir = str(SERVER_ROOT)
+    base_dir = str(STATE_ROOT)
     db = get_db()
     db_file = getattr(db, "path", os.path.join(base_dir, "account.db"))
     backup_dir = os.path.join(base_dir, "db_backup")
@@ -3404,9 +3405,7 @@ def gm_recharge_reset():
 @gm_bp.route("/system/server_zones", methods=["GET"])
 def get_server_zones():
     """获取服务端当前配置的区服列表与默认区服。"""
-    cfg_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "data", "server_zones.json"
-    )
+    cfg_path = state_or_shipped(SERVER_ZONES_FILE)
     if os.path.isfile(cfg_path):
         try:
             with open(cfg_path, encoding="utf-8") as f:
@@ -3443,9 +3442,7 @@ def get_server_zones():
 @gm_bp.route("/system/server_zones", methods=["POST"])
 def post_server_zones():
     """保存/更新区服列表与自定义服名。"""
-    cfg_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "data", "server_zones.json"
-    )
+    cfg_path = SERVER_ZONES_FILE
     body = request.get_json(silent=True) or {}
 
     zones = body.get("zones")
@@ -3639,11 +3636,8 @@ def regenerate_cert_api():
     try:
         import server.network.certificates as gen_cert
 
-        base_dir = os.path.join(SERVER_ROOT, "network", "data")
         host_ip = _context.get("host_ip", "127.0.0.1")
-        ok_flag = gen_cert.generate_dual_layer_certs(
-            output_dir=base_dir, extra_ips=[host_ip], force=True
-        )
+        ok_flag = gen_cert.generate_dual_layer_certs(extra_ips=[host_ip], force=True)
         if ok_flag:
             return ok(
                 {

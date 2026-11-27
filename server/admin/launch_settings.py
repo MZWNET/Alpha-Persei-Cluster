@@ -10,10 +10,9 @@ from functools import lru_cache
 from ipaddress import IPv4Address
 from pathlib import Path
 
-from server import SERVER_ROOT
+from server import SERVER_ROOT, STATE_ROOT
 
-ROOT = SERVER_ROOT
-CONFIG = ROOT / "data" / "launch_overrides.json"
+CONFIG = STATE_ROOT / "data" / "launch_overrides.json"
 RESTART_EXIT_CODE = 75
 PORTS = ("https_port", "http_port", "gw_port", "game_port", "battle_port")
 FIELDS = (
@@ -36,24 +35,33 @@ _pending = False
 
 
 @lru_cache(maxsize=1)
-def _systemd_restarts_on_exit():
+def _systemd_restarts_on_exit(unit):
     try:
         result = subprocess.run(
-            [
-                "systemctl",
-                "show",
-                "aethergazer.service",
-                "--property=Restart",
-                "--value",
-            ],
+            ["systemctl", "show", unit, "--property=Restart", "--value"],
             capture_output=True,
             text=True,
             timeout=2,
             check=True,
         )
+        # Panel restarts exit with RESTART_EXIT_CODE, which only these policies relaunch
         return result.stdout.strip() in ("always", "on-failure")
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def _systemd_unit():
+    try:
+        groups = Path("/proc/self/cgroup").read_text("utf-8").splitlines()
+    except OSError:
+        return ""
+    units = [
+        name
+        for group in groups
+        for name in group.split(":", 2)[-1].split("/")
+        if name.endswith(".service")
+    ]
+    return units[-1] if units else ""
 
 
 def supervisor():
@@ -87,14 +95,8 @@ def supervisor():
     if manager == "cli":
         return manager
     if sys.platform.startswith("linux") and os.environ.get("INVOCATION_ID"):
-        try:
-            groups = Path("/proc/self/cgroup").read_text("utf-8").splitlines()
-        except OSError:
-            groups = []
-        if (
-            any(group.endswith("/aethergazer.service") for group in groups)
-            and _systemd_restarts_on_exit()
-        ):
+        unit = _systemd_unit()
+        if unit and _systemd_restarts_on_exit(unit):
             return "systemd"
     return ""
 
@@ -118,7 +120,7 @@ def run_supervised(argv):
     previous = signal.signal(signal.SIGTERM, stop)
     try:
         while not stopping:
-            child = subprocess.Popen(command, env=env, cwd=ROOT.parent)
+            child = subprocess.Popen(command, env=env, cwd=SERVER_ROOT.parent)
             try:
                 result = child.wait()
             except KeyboardInterrupt:
@@ -284,7 +286,7 @@ def _validate(changes, merged, replays):
     if "db_path" in changes:
         from server.storage.save_slot_manager import is_valid_save_db
 
-        candidate = ROOT / merged["db_path"]
+        candidate = STATE_ROOT / merged["db_path"]
         if (
             not merged["db_path"]
             or not candidate.is_file()

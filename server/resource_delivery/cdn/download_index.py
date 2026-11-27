@@ -14,6 +14,7 @@ from typing import Any, cast
 
 import server.resource_delivery.cdn.integrity as integrity
 import server.resource_delivery.cdn.proxy as cdn_proxy
+from server import state_or_shipped
 
 SCOPES = ("required", "extended", "all")
 VOICE_LANGUAGES = ("zh", "ja")
@@ -84,10 +85,12 @@ def resolve_source(platform, profile_id=None, filename=None, languages=()):
 def freeze_source(root, platform, profile_id=None, filename=None, languages=()):
     source, label, base = resolve_source(platform, profile_id, filename, languages)
     spec = integrity.ObjectSpec(source.name)
-    if not integrity.valid_file(source, spec):
+    if not integrity.valid_file(state_or_shipped(source), spec):
         raise ValueError("主清单缺失或校验失败，请先准备清单")
     result = dict(
-        platform=platform, label=label, **_freeze_manifest(root, platform, source, spec)
+        platform=platform,
+        label=label,
+        **_freeze_manifest(root, platform, state_or_shipped(source), spec),
     )
     if languages:
         package, hashes = voice_manifest_names(
@@ -104,7 +107,7 @@ def freeze_source(root, platform, profile_id=None, filename=None, languages=()):
                 path = manifests._source_file(base, name)
             else:
                 expected_sha256 = None
-                path = Path(integrity.safe_path(source.parent, name))
+                path = state_or_shipped(integrity.safe_path(source.parent, name))
             if not path.is_file():
                 raise ValueError(f"缺少 {name}，请先准备主清单和配套语音清单")
             with path.open("rb") as handle:

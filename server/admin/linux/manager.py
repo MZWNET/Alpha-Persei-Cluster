@@ -20,11 +20,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-from server import SERVER_ROOT
+from server import SERVER_ROOT, STATE_ROOT
 
-ROOT = SERVER_ROOT
-CONFIG = ROOT / "linux_config.json"
-ADMIN_AUTH_FILE = ROOT / "linux_admin_auth.json"
+CONFIG = STATE_ROOT / "linux_config.json"
+ADMIN_AUTH_FILE = STATE_ROOT / "linux_admin_auth.json"
 SERVICE = "aethergazer.service"
 DEFAULTS = dict(
     host_ip="127.0.0.1",
@@ -135,6 +134,39 @@ def derive_admin_origin(config, proxy_mode):
             return f"https://{ip}"
         port = config.get("https_port", 443)
         return f"https://{ip}" if port == 443 else f"https://{ip}:{port}"
+
+
+def write_admin_auth(path, password_hash, origin, trusted_proxies):
+    auth_data = {
+        "schema": 1,
+        "password_hash": password_hash,
+        "origin": origin,
+        "session_seconds": 3600,
+        "trusted_proxies": trusted_proxies,
+    }
+    backup_write(
+        path, json.dumps(auth_data, ensure_ascii=False, indent=2) + "\n", mode=0o600
+    )
+
+
+def admin_auth(argv):
+    """Non-interactive password provisioning; the password is read from stdin, never argv"""
+    ap = argparse.ArgumentParser(prog="manager admin-auth")
+    ap.add_argument(
+        "--origin", required=True, help="控制面板 HTTPS 源，如 https://example.com"
+    )
+    ap.add_argument("--output", required=True, type=Path)
+    ap.add_argument(
+        "--trusted-proxy", action="append", default=[], dest="trusted_proxies"
+    )
+    args = ap.parse_args(argv)
+    from server.admin.session_auth import hash_password, load_password_config
+
+    password = sys.stdin.readline().removesuffix("\n")
+    write_admin_auth(
+        args.output, hash_password(password), args.origin, args.trusted_proxies
+    )
+    load_password_config(str(args.output))
 
 
 def backup_write(path, content, mode=0o600):
@@ -368,8 +400,12 @@ def prepare_environment():
         raise RuntimeError(
             "未找到 uv。请先安装 uv（curl -LsSf https://astral.sh/uv/install.sh | sh），然后重新运行。"
         )
-    project_dir = ROOT if (ROOT / "pyproject.toml").is_file() else ROOT.parent
-    env = {**os.environ, "UV_PROJECT_ENVIRONMENT": str(ROOT / ".venv")}
+    project_dir = (
+        SERVER_ROOT
+        if (SERVER_ROOT / "pyproject.toml").is_file()
+        else SERVER_ROOT.parent
+    )
+    env = {**os.environ, "UV_PROJECT_ENVIRONMENT": str(SERVER_ROOT / ".venv")}
     subprocess.run(
         [
             uv,
@@ -440,14 +476,20 @@ def runtime_check():
         "network/protocol/data/lua_proto_messages.json",
         "web/dist/gm_console.html",
     ):
-        if not (ROOT / name).is_file():
+        if not (SERVER_ROOT / name).is_file():
             errors.append(f"缺少包内文件: {name}")
-    project_dir = ROOT if (ROOT / "pyproject.toml").is_file() else ROOT.parent
+    project_dir = (
+        SERVER_ROOT
+        if (SERVER_ROOT / "pyproject.toml").is_file()
+        else SERVER_ROOT.parent
+    )
     for name in ("pyproject.toml", "uv.lock"):
         if not (project_dir / name).is_file():
             errors.append(f"缺少包内文件: {name}")
-    if not os.access(ROOT, os.W_OK):
-        errors.append(f"运行目录不可写: {ROOT}")
+    with contextlib.suppress(OSError):
+        STATE_ROOT.mkdir(parents=True, exist_ok=True)
+    if not os.access(STATE_ROOT, os.W_OK):
+        errors.append(f"运行目录不可写: {STATE_ROOT}")
     print(
         f"Python {sys.version.split()[0]} / SQLite {sqlite3.sqlite_version} / {sys.executable}"
     )
@@ -585,7 +627,7 @@ def ask_ports(config):
 def database_check(config):
     database = Path(config["db"])
     if not database.is_absolute():
-        database = ROOT / database
+        database = STATE_ROOT / database
     if not database.is_file():
         raise ValueError(f"存档不存在: {database}")
     if not os.access(database, os.W_OK) or not os.access(database.parent, os.W_OK):
@@ -884,9 +926,7 @@ def print_configuration_summary(config, proxy_mode):
         if domain_mode == "semi" and config.get("site_conf_path"):
             print(f"  * 注入站点文件          : {config['site_conf_path']}")
     print(f"  * Web 代理架构          : {proxy_desc}")
-    has_auth = (ROOT / "linux_admin_auth.json").is_file() or bool(
-        config.get("admin_auth_configured")
-    )
+    has_auth = ADMIN_AUTH_FILE.is_file() or bool(config.get("admin_auth_configured"))
     print(
         f"  * 控制面板安全保护      : {'已配置密码防护 (不可跳过必选项，PBKDF2-SHA256 60万轮)' if has_auth else '未配置'}"
     )
@@ -896,7 +936,7 @@ def print_completion_guide(config, proxy_mode):
     print("\n" + "=" * 80)
     print("配置已成功保存！(已更新 linux_config.json)")
     print("=" * 80)
-    conf_path = ROOT / "nginx_aethergazer.conf"
+    conf_path = STATE_ROOT / "nginx_aethergazer.conf"
     custom_domain = str(config.get("custom_domain") or "").strip()
     domain_mode = str(config.get("domain_proxy_mode") or "none").strip()
 
@@ -905,7 +945,7 @@ def print_completion_guide(config, proxy_mode):
     elif domain_mode == "manual":
         print("\n[手动配置反向代理指南]:")
         print(
-            f"  1. 为 {custom_domain} 配置 HTTPS 证书及续签，并在该域名的 server 块内 include {ROOT / 'nginx_aethergazer_panel.conf'}。"
+            f"  1. 为 {custom_domain} 配置 HTTPS 证书及续签，并在该域名的 server 块内 include {STATE_ROOT / 'nginx_aethergazer_panel.conf'}。"
         )
         if not config["nginx"]:
             print(f"  2. 将 {conf_path} 放入 Nginx 的 http 配置加载目录。")
@@ -1219,7 +1259,7 @@ def setup():
         "密码采用 PBKDF2-SHA256 (60万轮) 摘要保护与独立会话沙箱，新建至少 12 个字符。"
     )
     print("-" * 80)
-    existing_hash = load_existing_admin_hash(ROOT / "linux_admin_auth.json")
+    existing_hash = load_existing_admin_hash()
     admin_password_hash = ask_admin_password(existing_hash)
     config["admin_auth_configured"] = True
 
@@ -1242,8 +1282,8 @@ def setup():
         render_panel_config,
     )
 
-    game_template = ROOT / "nginx_aethergazer.conf"
-    panel_template = ROOT / "nginx_aethergazer_panel.conf"
+    game_template = STATE_ROOT / "nginx_aethergazer.conf"
+    panel_template = STATE_ROOT / "nginx_aethergazer_panel.conf"
 
     def commit():
         backup_write(CONFIG, json.dumps(config, ensure_ascii=False, indent=2) + "\n")
@@ -1253,28 +1293,19 @@ def setup():
             trusted_proxies = (
                 ["127.0.0.1/32"] if proxy_mode in ("proxy", "managed") else []
             )
-            auth_data = {
-                "schema": 1,
-                "password_hash": admin_password_hash,
-                "origin": origin,
-                "session_seconds": 3600,
-                "trusted_proxies": trusted_proxies,
-            }
-            backup_write(
-                ADMIN_AUTH_FILE,
-                json.dumps(auth_data, ensure_ascii=False, indent=2) + "\n",
-                mode=0o600,
+            write_admin_auth(
+                ADMIN_AUTH_FILE, admin_password_hash, origin, trusted_proxies
             )
             print(
                 f"[公网安全] 控制面板管理密码凭据已安全落盘: {ADMIN_AUTH_FILE.name} (HTTPS 源: {origin})"
             )
-        backup_write(game_template, render_config(ROOT, config), 0o644)
+        backup_write(game_template, render_config(STATE_ROOT, config), 0o644)
         if config["custom_domain"]:
-            backup_write(panel_template, render_panel_config(ROOT, config), 0o644)
+            backup_write(panel_template, render_panel_config(STATE_ROOT, config), 0o644)
 
     if any((*managed_paths(config), *managed_paths(previous))):
         apply_nginx(
-            ROOT,
+            STATE_ROOT,
             config,
             previous,
             CONFIG,
@@ -1298,17 +1329,19 @@ def systemd_quote(value, *, command=False):
 def generate_templates(config):
     import pwd
 
-    if any(c in str(ROOT) for c in "\r\n\x00"):
+    if any(c in str(root) for root in (SERVER_ROOT, STATE_ROOT) for c in "\r\n\x00"):
         raise ValueError("部署路径不能包含换行或NUL")
     user = pwd.getpwuid(os.getuid()).pw_name
-    working_dir = str(ROOT.parent.resolve()).replace("\\", "/").replace("%", "%%")
+    working_dir = (
+        str(SERVER_ROOT.parent.resolve()).replace("\\", "/").replace("%", "%%")
+    )
     sh_str = (
-        str((ROOT.parent / "scripts" / "server.sh").resolve())
+        str((SERVER_ROOT.parent / "scripts" / "server.sh").resolve())
         .replace("\\", "/")
         .replace("%", "%%")
         .replace("$", "$$")
     )
-    venv_py = ROOT / ".venv/bin/python"
+    venv_py = SERVER_ROOT / ".venv/bin/python"
     python = (
         venv_py
         if venv_py.is_file() and os.access(venv_py, os.X_OK)
@@ -1316,7 +1349,12 @@ def generate_templates(config):
     )
     # Invoking the venv symlink is what lets Python discover pyvenv.cfg.
     python_env = systemd_quote(f"PYTHON_BIN={python.absolute().as_posix()}")
-    auth_file = ROOT / "linux_admin_auth.json"
+    state_env = (
+        f"Environment={systemd_quote(f'AG_STATE_DIR={STATE_ROOT.parent}')}\n"
+        if STATE_ROOT != SERVER_ROOT
+        else ""
+    )
+    auth_file = ADMIN_AUTH_FILE
     auth_env = (
         f'Environment="AG_ADMIN_PASSWORD_FILE={str(auth_file.resolve()).replace(chr(92), "/").replace("%", "%%")}"\n'
         if auth_file.is_file()
@@ -1336,7 +1374,7 @@ WorkingDirectory={working_dir}
 ExecStart=/bin/sh "{sh_str}" run
 Environment=PYTHONUNBUFFERED=1
 Environment={python_env}
-{auth_env}Restart=on-failure
+{state_env}{auth_env}Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
 KillSignal=SIGTERM
@@ -1345,18 +1383,19 @@ UMask=0077
 [Install]
 WantedBy=multi-user.target
 '''
-    directory = ROOT / "linux_generated"
+    directory = STATE_ROOT / "linux_generated"
     backup_write(directory / SERVICE, unit)
     if config["nginx"] or config.get("domain_proxy_mode") in ("manual", "semi"):
         from server.admin.linux.nginx import render_config, render_panel_config
 
         backup_write(
-            directory / "nginx.example.conf", render_config(ROOT, config, "preview")
+            directory / "nginx.example.conf",
+            render_config(STATE_ROOT, config, "preview"),
         )
         if config["custom_domain"]:
             backup_write(
                 directory / "nginx.panel.example.conf",
-                render_panel_config(ROOT, config),
+                render_panel_config(STATE_ROOT, config),
             )
 
 
@@ -1367,7 +1406,7 @@ def check(config):
     network_report(config)
     firewall_report()
     check_ports(**{k: config[k] for k in NETWORK_FIELDS})
-    auth_file = ROOT / "linux_admin_auth.json"
+    auth_file = Path(os.environ.get("AG_ADMIN_PASSWORD_FILE") or ADMIN_AUTH_FILE)
     if auth_file.is_file():
         try:
             from server.admin.session_auth import load_password_config
@@ -1402,7 +1441,7 @@ def is_server_process(pid: int, root_dir: Path) -> bool:
                 cmdline = res.stdout.strip().lower()
                 norm_dir = str(root_resolved.parent).lower()
                 if "server.main" in cmdline and (
-                    norm_dir in cmdline or ROOT.name in cmdline
+                    norm_dir in cmdline or SERVER_ROOT.name in cmdline
                 ):
                     return True
         except Exception:
@@ -1437,7 +1476,7 @@ def is_server_process(pid: int, root_dir: Path) -> bool:
                                     return True
                             except Exception:
                                 pass
-                        if norm_root in cmdline_str or ROOT.name in cmdline_str:
+                        if norm_root in cmdline_str or SERVER_ROOT.name in cmdline_str:
                             return True
                 except Exception:
                     pass
@@ -1453,7 +1492,7 @@ def is_server_process(pid: int, root_dir: Path) -> bool:
                 if res.returncode == 0 and res.stdout:
                     out = res.stdout.strip()
                     if "server.main" in out and (
-                        str(root_resolved) in out or ROOT.name in out
+                        str(root_resolved) in out or SERVER_ROOT.name in out
                     ):
                         return True
             except Exception:
@@ -1654,7 +1693,7 @@ def install_service(config):
     if shutil.which("systemctl"):
         res = subprocess.run(["systemctl", "is-active", "--quiet", SERVICE])
         is_active = res.returncode == 0
-    if is_active or get_running_server_pid(ROOT) is not None:
+    if is_active or get_running_server_pid(STATE_ROOT) is not None:
         raise ValueError(
             "服务端正在运行；请先执行 sh scripts/server.sh stop，核对配置后再 install-service"
         )
@@ -1662,7 +1701,7 @@ def install_service(config):
     generate_templates(config)
     backup_write(
         Path("/etc/systemd/system") / SERVICE,
-        (ROOT / "linux_generated" / SERVICE).read_text("utf-8"),
+        (STATE_ROOT / "linux_generated" / SERVICE).read_text("utf-8"),
         0o644,
     )
     subprocess.run(["systemctl", "daemon-reload"], check=True)
@@ -1687,13 +1726,16 @@ def main(argv=None):
             "restart",
             "status",
             "logs",
+            "admin-auth",
         ),
     )
     args, extra = ap.parse_known_args(argv)
-    if args.command != "run" and extra:
+    if args.command not in ("run", "admin-auth") and extra:
         ap.error("仅 run 支持附加服务端参数")
     if args.command == "prepare":
         prepare_environment()
+    elif args.command == "admin-auth":
+        admin_auth(extra)
     elif args.command == "environment":
         runtime_check()
     elif args.command == "setup":
@@ -1709,13 +1751,12 @@ def main(argv=None):
             and Path(os.environ["AG_ADMIN_AUTH_FILE"]).resolve() == CONFIG.resolve()
         ):
             os.environ.pop("AG_ADMIN_AUTH_FILE", None)
-        auth_file = ROOT / "linux_admin_auth.json"
-        if auth_file.is_file() and "AG_ADMIN_PASSWORD_FILE" not in os.environ:
-            os.environ["AG_ADMIN_PASSWORD_FILE"] = str(auth_file.resolve())
-            print(f"[安全] 已自动挂载控制面板管理会话保护 ({auth_file.name})")
+        if ADMIN_AUTH_FILE.is_file() and "AG_ADMIN_PASSWORD_FILE" not in os.environ:
+            os.environ["AG_ADMIN_PASSWORD_FILE"] = str(ADMIN_AUTH_FILE.resolve())
+            print(f"[安全] 已自动挂载控制面板管理会话保护 ({ADMIN_AUTH_FILE.name})")
         if "--no-dns" in extra and "--dns" in extra:
             raise ValueError("--dns 与 --no-dns 不能同时使用")
-        os.chdir(ROOT.parent)
+        os.chdir(SERVER_ROOT.parent)
         base = config_args(saved) if saved else []
         if "--supervised" in extra:
             from server.admin.launch_settings import run_supervised
@@ -1726,16 +1767,16 @@ def main(argv=None):
 
         return run_game_server(base + extra, launcher_arg_count=len(base))
     elif args.command == "stop":
-        stopped, msg = stop_server_process(ROOT)
+        stopped, msg = stop_server_process(STATE_ROOT)
         print(msg)
         return 0
     elif args.command == "status":
-        print_server_status(ROOT)
+        print_server_status(STATE_ROOT)
         return 0
     elif args.command == "restart":
-        return restart_server(ROOT)
+        return restart_server(STATE_ROOT)
     elif args.command == "start":
-        return start_server(ROOT)
+        return start_server(STATE_ROOT)
     elif args.command == "logs":
         if shutil.which("journalctl"):
             subprocess.run(["journalctl", "-u", SERVICE, "-n", "100", "-f"], check=True)

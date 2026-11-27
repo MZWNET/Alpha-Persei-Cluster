@@ -24,7 +24,6 @@ import sys
 import threading
 import time
 from ipaddress import IPv4Address
-from pathlib import Path
 from typing import Any
 
 # 强制 UTF-8 编码支持（标准输入输出与 Windows 控制台代码页 65001）
@@ -50,6 +49,7 @@ import server.engine.generator as _gen
 
 # 网络层与重放模块（--replay 激活才加载）
 import server.network.server as server_net
+from server import STATE_ROOT
 from server.network.protocol.codec import decode as _dec
 from server.network.protocol.codec import encode as _enc
 from server.storage.account_db import get_db
@@ -297,8 +297,6 @@ def main(argv=None, *, launcher_arg_count=None):
 
     _logger.set_level(args.log_level)
 
-    v5_dir = os.path.dirname(os.path.abspath(__file__))
-
     try:
         _check_protocol_assets(_enc)
     except Exception as exc:
@@ -307,7 +305,7 @@ def main(argv=None, *, launcher_arg_count=None):
     # 确定权威数据库挂载路径（默认使用 account.db 生产库）
     target_db = args.db
     if not os.path.isabs(target_db):
-        cand = os.path.join(v5_dir, target_db)
+        cand = os.path.join(STATE_ROOT, target_db)
         if os.path.exists(cand) or not os.path.exists(target_db):
             target_db = cand
     target_db = os.path.abspath(target_db)
@@ -324,7 +322,7 @@ def main(argv=None, *, launcher_arg_count=None):
         from server.storage.save_slot_manager import get_slot_manager
 
         slot_mgr = get_slot_manager(
-            v5_dir, base_port=args.gw_port, game_port=args.game_port
+            str(STATE_ROOT), base_port=args.gw_port, game_port=args.game_port
         )
         slot_mgr.set_active_db(target_db)
     except Exception as _e:
@@ -354,7 +352,7 @@ def main(argv=None, *, launcher_arg_count=None):
     os.environ["SERVER_START_TIME"] = str(server_start_ts)
     gm_reader.SERVER_START_TIME = server_start_ts
 
-    log_dir = os.path.join(v5_dir, "logs")
+    log_dir = os.path.join(STATE_ROOT, "logs")
     os.makedirs(log_dir, exist_ok=True)
     live_log_path = os.path.join(log_dir, "server_live.log")
 
@@ -482,7 +480,7 @@ def main(argv=None, *, launcher_arg_count=None):
         stop_server_process: Any = None
 
     curr_pid = os.getpid()
-    pid_file = os.path.join(v5_dir, ".server.pid")
+    pid_file = os.path.join(STATE_ROOT, ".server.pid")
 
     if os.path.isfile(pid_file):
         try:
@@ -491,12 +489,12 @@ def main(argv=None, *, launcher_arg_count=None):
             if raw_pid.isdigit():
                 old_pid = int(raw_pid)
                 if old_pid > 0 and old_pid != curr_pid:
-                    if is_server_process and is_server_process(old_pid, Path(v5_dir)):
+                    if is_server_process and is_server_process(old_pid, STATE_ROOT):
                         log(
                             f"发现同目录下正在运行的上一实例 (PID: {old_pid})，正在安全停止...",
                             module="MAIN",
                         )
-                        stop_server_process(Path(v5_dir))
+                        stop_server_process(STATE_ROOT)
                         log(f"上一实例 PID {old_pid} 已安全终止。", module="MAIN")
                     else:
                         # PID 已失效或属于非游戏无关进程，仅清理过期文件，绝不误杀
@@ -524,10 +522,8 @@ def main(argv=None, *, launcher_arg_count=None):
     log(f"进程就绪，当前服务单例 PID: {curr_pid}", module="MAIN")
 
     # 自动校验与生成 ATS 合规双层证书与 iPhone 描述文件（若已有对应证书则不主动生成）
-    v5_dir = os.path.dirname(os.path.abspath(__file__))
-    certificate_dir = os.path.join(v5_dir, "network", "data")
     if not gen_cert.generate_dual_layer_certs(
-        output_dir=certificate_dir, extra_ips=[host_ip], log=log, force=False
+        extra_ips=[host_ip], log=log, force=False
     ):
         log("证书准备失败，请在启动壳重新部署证书后再启动。", module="CERT")
         return 1
@@ -601,7 +597,7 @@ def main(argv=None, *, launcher_arg_count=None):
 
         # 1. 立即清除 .server.pid
         try:
-            pid_file = os.path.join(v5_dir, ".server.pid")
+            pid_file = os.path.join(STATE_ROOT, ".server.pid")
             if os.path.isfile(pid_file):
                 os.remove(pid_file)
         except Exception:

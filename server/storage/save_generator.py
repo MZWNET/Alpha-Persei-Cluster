@@ -14,11 +14,10 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from server import SERVER_ROOT
+from server import SERVER_ROOT, STATE_ROOT
 from server.engine.game_clock import ZONE
 
-SERVER = SERVER_ROOT
-SLOTS = SERVER
+SLOTS = STATE_ROOT
 NOOB_END_TS = 2461420799  # Protocol deadline; completion policy closes it earlier.
 UID_MAX_DIGITS = 12
 SAVE_NAME_MAX_CHARS = 32
@@ -116,10 +115,10 @@ def total_exp_for_level(level):
 def used_uids(directory=None):
     """Read markers/users only; never initialize or migrate a scanned save."""
     found = set()
-    root = Path(directory) if directory is not None else SERVER
+    root = Path(directory) if directory is not None else SLOTS
     paths = list(root.rglob("*.db")) if root.exists() else []
-    if directory is None and (SERVER / "account.db").exists():
-        paths.append(SERVER / "account.db")
+    if directory is None and (SLOTS / "account.db").exists():
+        paths.append(SLOTS / "account.db")
     for path in paths:
         with closing(
             sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
@@ -469,7 +468,7 @@ def build_save_workspace(options, uid, *, master=None, now=None):
     ):
         if (
             hashlib.sha256(
-                (SERVER / relative).read_bytes().replace(b"\r\n", b"\n")
+                (SERVER_ROOT / relative).read_bytes().replace(b"\r\n", b"\n")
             ).hexdigest()
             != cfg["source_sha256"]["v5_server/" + filename]
         ):
@@ -477,9 +476,7 @@ def build_save_workspace(options, uid, *, master=None, now=None):
     plan = plan_save(options, uid=uid)
     db = AccountDB.new_save_workspace()
     try:
-        copied, catalogs, templates = _copy_catalogs(
-            db, master or SERVER / "account.db"
-        )
+        copied, catalogs, templates = _copy_catalogs(db, master or SLOTS / "account.db")
         with db.transaction():
             _seed_player(db, uid, plan, options, catalogs, templates, now)
             guides = [

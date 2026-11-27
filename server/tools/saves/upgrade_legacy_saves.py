@@ -12,10 +12,9 @@ from copy import deepcopy
 from pathlib import Path
 
 import server.domains.ai.api_profiles as ai_api_profiles
+from server import STATE_ROOT
 from server.domains.ai.bot_config import get_default_config, is_masked_key
 from server.storage.account_db import AccountDB, savepoint_transaction
-
-SERVER = Path(__file__).resolve().parents[2]
 
 ENV_NAMES = {
     "opencode": "OPENCODE_GO_API_KEY",
@@ -207,8 +206,8 @@ def main():
     args = ap.parse_args()
     paths = []
     for name in args.databases or ["account.db", "account_test.db"]:
-        path = (SERVER / name).resolve(strict=True)
-        if path.parent != SERVER or path.suffix.lower() != ".db":
+        path = (STATE_ROOT / name).resolve(strict=True)
+        if path.parent != STATE_ROOT or path.suffix.lower() != ".db":
             raise ValueError("升级目标必须是服务端根目录中的存档名")
         if path not in paths:
             paths.append(path)

@@ -21,11 +21,9 @@ import time
 
 import server.resource_delivery.cdn.integrity as integrity
 import server.resource_delivery.cdn.proxy as cdn_proxy
-from server import SERVER_ROOT
+from server import STATE_ROOT, state_or_shipped
 
-v5_dir = str(SERVER_ROOT)
-
-DEFAULT_RES_DIR = os.path.join(v5_dir, "resources")
+DEFAULT_RES_DIR = os.path.join(STATE_ROOT, "resources")
 HOST = "download-eo.ys4fun.com"
 
 PLATFORM_MANIFESTS = {
@@ -116,21 +114,25 @@ def prepare_manifests(res_dir=None, force_download=False, log=print):
         for fn in fns:
             total += 1
             target_static = os.path.join(plat_dir, fn)
+            source_static = state_or_shipped(target_static)
             target_data = os.path.join(data_dir, fn)
 
             use_local = not force_download or plat == "android"
             if use_local and integrity.valid_file(
-                target_static, integrity.ObjectSpec(fn)
+                source_static, integrity.ObjectSpec(fn)
             ):
                 ready += 1
                 if not integrity.valid_file(target_data, integrity.ObjectSpec(fn)):
                     with contextlib.suppress(Exception):
-                        _copy_manifest(target_static, target_data)
+                        _copy_manifest(source_static, target_data)
                 continue
 
             if use_local:
                 # 严格只取当前平台，静态目录缺失不代表本地专属盘/缓存也缺失。
-                candidates = (target_data, os.path.join(v5_dir, "cdn_cache", plat, fn))
+                candidates = (
+                    target_data,
+                    os.path.join(STATE_ROOT, "cdn_cache", plat, fn),
+                )
                 cached = next(
                     (
                         path

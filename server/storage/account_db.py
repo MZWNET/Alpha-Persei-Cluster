@@ -30,14 +30,14 @@ import time
 from contextlib import contextmanager, suppress
 from typing import Any
 
-from server import SERVER_ROOT
+from server import SERVER_ROOT, STATE_ROOT
 from server.domains.ai.worldbook import load_reviewed_personas
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_DB = os.environ.get(
     "ACCOUNT_DB_PATH",
-    os.path.join(SERVER_ROOT, "account.db"),
+    os.path.join(STATE_ROOT, "account.db"),
 )
 _CANTEEN_FOOD_CFG = None
 _BACKHOME_HERO_SKILL_CFG = None
@@ -3014,7 +3014,7 @@ class AccountDB:
         from pathlib import Path
 
         source = Path(path).resolve(strict=True)
-        backup_root = SERVER_ROOT.parent / "db_backup"
+        backup_root = STATE_ROOT.parent / "db_backup"
         backup_root.mkdir(parents=True, exist_ok=True)
         backup = (
             backup_root
@@ -3103,7 +3103,7 @@ class AccountDB:
             raise FileExistsError(f"存档已存在，请换一个名称：{path.name}")
         if self.query("PRAGMA integrity_check")[0]["integrity_check"] != "ok":
             raise ValueError("新档完整性检查失败")
-        backup_root = SERVER_ROOT.parent / "db_backup"
+        backup_root = STATE_ROOT.parent / "db_backup"
         backup_root.mkdir(parents=True, exist_ok=True)
         backup = backup_root / (
             "generated_save_" + str(time.time_ns()) + "_" + uuid.uuid4().hex[:8] + ".db"
@@ -3131,7 +3131,7 @@ class AccountDB:
 
         path = Path(path).resolve(strict=True)
         now_ts = int(time.time() if now_ts is None else now_ts)
-        root = SERVER_ROOT.parent / "db_backup"
+        root = STATE_ROOT.parent / "db_backup"
         root.mkdir(parents=True, exist_ok=True)
         backup = root / (
             "new_player_pre_"

@@ -184,7 +184,7 @@ class LinuxSetupTests(unittest.TestCase):
             auth_path.write_text(json.dumps(existing_auth), encoding="utf-8")
         with contextlib.ExitStack() as stack:
             for attribute, value in (
-                ("ROOT", target),
+                ("STATE_ROOT", target),
                 ("CONFIG", path),
                 ("ADMIN_AUTH_FILE", auth_path),
             ):
@@ -324,7 +324,7 @@ class LinuxSetupTests(unittest.TestCase):
             encoding="utf-8",
         )
         with contextlib.ExitStack() as stack:
-            stack.enter_context(patch.object(lm, "ROOT", target))
+            stack.enter_context(patch.object(lm, "ADMIN_AUTH_FILE", auth_file))
             stack.enter_context(patch.object(lm, "runtime_check"))
             stack.enter_context(patch.object(lm, "load_config", return_value=config))
             stack.enter_context(patch.object(Path, "exists", return_value=True))
@@ -347,7 +347,8 @@ class LinuxSetupTests(unittest.TestCase):
         auth_file = target / "linux_admin_auth.json"
         auth_file.write_text("{}", encoding="utf-8")
         with (
-            patch.object(lm, "ROOT", target),
+            patch.object(lm, "STATE_ROOT", target),
+            patch.object(lm, "ADMIN_AUTH_FILE", auth_file),
             patch.dict(
                 sys.modules,
                 {"pwd": Mock(getpwuid=Mock(return_value=Mock(pw_name="fixture")))},
@@ -407,7 +408,9 @@ class LinuxSetupTests(unittest.TestCase):
             return original_resolve(path, *args, **kwargs)
 
         with (
-            patch.object(lm, "ROOT", target),
+            patch.object(lm, "SERVER_ROOT", target),
+            patch.object(lm, "STATE_ROOT", target),
+            patch.object(lm, "ADMIN_AUTH_FILE", target / "linux_admin_auth.json"),
             patch.dict(
                 sys.modules,
                 {"pwd": Mock(getpwuid=Mock(return_value=Mock(pw_name="fixture")))},
@@ -664,7 +667,7 @@ class LinuxSetupTests(unittest.TestCase):
         (target / "account.db").write_bytes(b"opaque-save-fixture")
         with contextlib.ExitStack() as stack:
             for attr, val in (
-                ("ROOT", target),
+                ("STATE_ROOT", target),
                 ("CONFIG", path),
                 ("ADMIN_AUTH_FILE", target / "linux_admin_auth.json"),
             ):
@@ -755,7 +758,7 @@ class LinuxSetupTests(unittest.TestCase):
         ]
         with contextlib.ExitStack() as stack:
             for attr, val in (
-                ("ROOT", target),
+                ("STATE_ROOT", target),
                 ("CONFIG", path),
                 ("ADMIN_AUTH_FILE", target / "linux_admin_auth.json"),
             ):
@@ -832,7 +835,7 @@ class LinuxSetupTests(unittest.TestCase):
         ]
         with contextlib.ExitStack() as stack:
             for attr, val in (
-                ("ROOT", target),
+                ("STATE_ROOT", target),
                 ("CONFIG", path),
                 ("ADMIN_AUTH_FILE", target / "linux_admin_auth.json"),
             ):
@@ -871,7 +874,7 @@ class LinuxSetupTests(unittest.TestCase):
         ]
 
         with contextlib.ExitStack() as stack:
-            for attr, val in (("ROOT", target), ("CONFIG", path)):
+            for attr, val in (("STATE_ROOT", target), ("CONFIG", path)):
                 stack.enter_context(patch.object(lm, attr, val))
             for fn in (
                 "runtime_check",

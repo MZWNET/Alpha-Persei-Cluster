@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from server import SERVER_ROOT
+from server import STATE_ROOT
 
 BASE_GW_PORT = 8102
 DEFAULT_GAME_PORT = 8105
@@ -378,7 +378,7 @@ class SaveSlotManager:
         base_port: int = BASE_GW_PORT,
         game_port: int = DEFAULT_GAME_PORT,
     ):
-        self.server_dir = Path(server_dir or SERVER_ROOT)
+        self.server_dir = Path(server_dir or STATE_ROOT)
         # 存档与主数据库保持同级目录
         self.trash_dir = self.server_dir / "Trash"
         self.registry_file = self.server_dir / "data" / "slot_registry.json"

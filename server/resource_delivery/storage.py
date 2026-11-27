@@ -10,19 +10,18 @@ import uuid
 from pathlib import Path
 
 import server.resource_delivery.cdn.integrity as integrity
-from server import SERVER_ROOT
+from server import STATE_ROOT, state_or_shipped
 
-SERVER = SERVER_ROOT
 CONFIG_PATH = Path(
     os.environ.get("AETHERGAZER_SERVER_CONFIG")
-    or Path(__file__).resolve().parent / "data" / "server_config.json"
+    or STATE_ROOT / "resource_delivery" / "data" / "server_config.json"
 )
 if not CONFIG_PATH.is_absolute():
-    CONFIG_PATH = SERVER / CONFIG_PATH
+    CONFIG_PATH = STATE_ROOT / CONFIG_PATH
 PLATFORMS = ("pc", "android", "ios")
 
 
-def normalize(value, base=SERVER):
+def normalize(value, base=STATE_ROOT):
     if (
         not isinstance(value, str)
         or not value.strip()
@@ -43,7 +42,7 @@ def volumes():
                 Path("/mnt"),
                 Path("/media"),
                 Path("/data"),
-                SERVER.parent,
+                STATE_ROOT.parent,
             )
             if p.is_dir()
         ]
@@ -59,7 +58,7 @@ def volumes():
 
 def recommend():
     if os.name != "nt":
-        return str(SERVER / "cdn_cache")
+        return str(STATE_ROOT / "cdn_cache")
     candidates = []
     system = os.path.normcase(os.environ.get("SYSTEMDRIVE", "C:") + "\\")
     for path in volumes():
@@ -84,7 +83,7 @@ class Storage:
         self.base = (
             self.config.parent
             if config is not None or os.environ.get("AETHERGAZER_SERVER_CONFIG")
-            else SERVER
+            else STATE_ROOT
         )
         self._lock = threading.RLock()
         self.root = ""
@@ -98,9 +97,10 @@ class Storage:
             self.warning = "资源存储配置读取失败：" + str(error)
 
     def _read(self):
+        source = state_or_shipped(self.config)
         data = (
-            json.loads(self.config.read_text(encoding="utf-8-sig"))
-            if self.config.is_file()
+            json.loads(source.read_text(encoding="utf-8-sig"))
+            if source.is_file()
             else {}
         )
         if not isinstance(data, dict) or not isinstance(data.get("storage", {}), dict):
@@ -152,7 +152,7 @@ class Storage:
 
         def signature():
             try:
-                stat = self.config.stat()
+                stat = state_or_shipped(self.config).stat()
                 return stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_size
             except FileNotFoundError:
                 return ()
