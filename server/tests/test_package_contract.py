@@ -23,18 +23,17 @@ from server.tools.release.package_lifecycle import recycle_or_raise
 
 
 def fixture_database():
-    conn: Any = sqlite3.connect(":memory:")
+    backup_dir = Path(__file__).resolve().parents[2] / "db_backup"
+    backup_dir.mkdir(exist_ok=True)
+    path = backup_dir / ("package_fixture_" + uuid.uuid4().hex + ".db")
+    conn = sqlite3.connect(path)
     try:
         conn.execute(
             "CREATE TABLE server_global_config(key TEXT PRIMARY KEY,value TEXT)"
         )
-        blob = conn.serialize()
     finally:
         conn.close()
-    backup_dir = Path(__file__).resolve().parents[2] / "db_backup"
-    backup_dir.mkdir(exist_ok=True)
-    (backup_dir / ("package_fixture_" + uuid.uuid4().hex + ".db")).write_bytes(blob)
-    return blob
+    return path.read_bytes()
 
 
 class PackageContractTests(unittest.TestCase):

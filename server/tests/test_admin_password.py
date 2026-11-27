@@ -553,8 +553,12 @@ class PasswordTests(unittest.TestCase):
         self,
     ):
         import server.admin.api as gm_api
+        import server.network.http.routes as routes
         import server.network.server as server_net
 
+        web_dist = self.folder / "web" / "dist"
+        web_dist.mkdir(parents=True)
+        (web_dist / "gm_console.html").write_text("<html></html>", encoding="utf-8")
         with (
             patch.object(gm_api, "init_gm_api"),
             patch.object(
@@ -562,6 +566,7 @@ class PasswordTests(unittest.TestCase):
                 "_global_get_db",
                 side_effect=AssertionError("real DB forbidden"),
             ),
+            patch.object(routes, "SERVER_ROOT", str(self.folder)),
         ):
             app = server_net.build_https_app(None)
             client = app.test_client()

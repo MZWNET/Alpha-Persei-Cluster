@@ -214,6 +214,9 @@ class LinuxSetupTests(unittest.TestCase):
             ):
                 stack.enter_context(patch.object(lm, function))
             stack.enter_context(patch.object(lm, "is_termux", return_value=termux))
+            stack.enter_context(
+                patch.object(lm, "is_port_occupied", return_value=False)
+            )
             stack.enter_context(patch("builtins.input", side_effect=answers))
             stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             lm.setup()
