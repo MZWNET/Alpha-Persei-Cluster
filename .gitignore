@@ -43,6 +43,13 @@ __pycache__/
 venv/
 .venv/
 
+# Devenv & direnv
+.devenv*
+devenv.local.nix
+devenv.local.yaml
+.direnv
+.pre-commit-config.yaml
+
 # WinUI 3 / .NET Build Artifacts & User State
 **/bin/
 **/obj/
@@ -73,16 +80,16 @@ Thumbs.db
 *.part
 
 # Per-host runtime state
-/v5_server/data/slot_registry.json
-/v5_server/.save-generation.lock
+/server/data/slot_registry.json
+/server/.save-generation.lock
 linux_config.json
 linux_generated/
 
 # Host download state
-/v5_server/runtime/
-/v5_server/cdn_cache/
+/server/runtime/
+/server/cdn_cache/
 *.json.lock
 
 # Host-local admin password hash
 linux_admin_auth.json
-v5_server/data/launch_overrides.json
+server/data/launch_overrides.json

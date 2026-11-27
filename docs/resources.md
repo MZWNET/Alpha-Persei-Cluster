@@ -1,0 +1,53 @@
+# 资源分发与下载
+
+## 选择分发方案
+
+在 Web 控制面板的资源分发页分别设置 PC、Android 和 iOS 的清单与保险方案。每个渠道独立保存选择，应用渠道选择后才生效。
+
+生成兼容副本时，选择同渠道已核验的原生 BASE，填写目标安装包版本、资源版本和名称，先预览再生成。派生副本复用 BASE 的语音内容，不能再次作为 BASE；生成副本不会自动改变渠道选择。副本可移除或恢复。
+
+以下事实直接从代码读取，不在文档中复制版本或文件名清单：
+
+- 当前业务版本与版本配置：[`res_version_manager.get_current_version()` 和 `get_version_config()`](../server/res_version_manager.py)。
+- 官方版本探测、清单下载与差异：[`res_version_manager.probe_official_latest()`、`download_official_manifest()` 和 `calculate_manifest_diff()`](../server/res_version_manager.py)。
+- 渠道选择、有效清单与客户端分发条目：[`resource_manifests.get_status()`、`get_platform_config()` 和 `distribution_entries()`](../server/resource_manifests.py)。
+- 派生文件名与内容摘要：[`resource_manifests.preview_profile()`](../server/resource_manifests.py)。
+
+## 资源存储位置
+
+资源分发页的“资源存储位置”浏览和保存的是**运行服务端的机器**上的路径。保存后使用 `pc/`、`android/`、`ios/` 子目录，旧根目录保留为只读来源，不会自动搬迁整库资源。
+
+切换目录前应暂停并等待传输与索引结束。`CDN_CACHE_DIR` 或各平台目录环境变量具有覆盖作用；存在覆盖时，先在环境中移除覆盖再使用面板配置。路径解析、历史目录与保存规则见 [`resource_storage.Storage`](../server/resource_storage.py)。
+
+## 主动下载
+
+在“主动下载管理”中选择渠道、清单和范围：
+
+- **必须**：主清单中的非延迟资源。
+- **扩展**：清单声明的延迟资源。
+- **全部**：所选资源与附加语音的完整范围。
+
+“分析并加入队列”只准备任务，确认开始后才会下载。队列支持暂停、继续、取消、重试、排序、调整并行任务数和文件并发数。客户端被动回源优先，主动任务让出传输后，会根据已验证缓存恢复。只有通过完整性校验的文件才进入可复用缓存。
+
+被动回源模式由服务启动参数或控制面板显式设置，模式含义见 [Linux 指南](linux.md#启动与检查)。
+
+## 命令行
+
+以下命令在 `server/` 目录执行。默认连接本机运行中的服务端：
+
+```sh
+python tools/download_assets.py --platform pc --scope all
+python tools/download_assets.py --platform ios --profile "方案短ID" --scope extended --analyze
+python tools/download_assets.py --platform pc --profile "方案短ID" --voice zh --voice ja --scope all --analyze
+python tools/download_assets.py --platform ios --manifest "完整清单名.bytes" --manifest-only --voice zh --voice ja
+```
+
+无运行中的服务端时，显式使用独立模式：
+
+```sh
+python tools/download_assets.py --standalone --platform android --manifest "完整清单名.bytes" --scope required
+```
+
+`--voice-only` 必须与至少一个 `--voice` 一起使用；`--server-url` 指定其他服务端，`--workers` 设置文件并发窗口。独立模式与在线服务共用队列目录和跨进程门控。Ctrl+C 暂停任务，保留完整缓存。
+
+完整参数以 `python tools/download_assets.py --help` 和 [`server/tools/download_assets.py` 的参数解析器](../server/tools/download_assets.py) 为准。
