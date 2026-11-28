@@ -33,7 +33,11 @@ class ShopLoginTests(MemoryTests):
                 b"",
                 codec.encode(
                     "sc_20007",
-                    {"shop_item_cfg_list": [{"shop_id": SHOP_ID, "goods_list": cfg_goods}]},
+                    {
+                        "shop_item_cfg_list": [
+                            {"shop_id": SHOP_ID, "goods_list": cfg_goods}
+                        ]
+                    },
                 ),
             ),
         )
@@ -115,7 +119,11 @@ class ShopLoginTests(MemoryTests):
                 ),
                 "shop_item_list",
             ),
-            ("sc_20005", self.shop.get_single_shop_payload(UID, SHOP_ID), "changed_shop_info"),
+            (
+                "sc_20005",
+                self.shop.get_single_shop_payload(UID, SHOP_ID),
+                "changed_shop_info",
+            ),
         )
         for name, packet, key in outputs:
             with self.subTest(cmd=name):

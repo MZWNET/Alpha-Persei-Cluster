@@ -577,7 +577,8 @@ class ShopService:
         return {
             "shop_item_cfg_list": _strip_client_resource_missing_goods(
                 filter_static_shop_config(
-                    merge_ticket_shop_config(out_shop_cfg_list, res_version), res_version
+                    merge_ticket_shop_config(out_shop_cfg_list, res_version),
+                    res_version,
                 )
             )
         }
