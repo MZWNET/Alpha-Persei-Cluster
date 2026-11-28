@@ -689,6 +689,7 @@ def set_core(core):
 import server.domains.achievement.service as achievement_service  # noqa: F401  成就领域服务（53xxx 领奖/物语/事件总线挂载）
 import server.domains.backhome.service as backhome_service  # noqa: F401  游园街领域服务（BackHome / Dorm / Canteen 事件总线挂载）
 import server.domains.minigames.service as minigames_service  # noqa: F401
+import server.domains.new_player.operations as new_player_operations  # noqa: F401
 import server.domains.peripherals.service as peripheral_service  # noqa: F401  外围系统模块（32xxx 个性化/大厅场景/偏好）
 import server.engine.operations as operations  # noqa: F401  代码版操作注册
 

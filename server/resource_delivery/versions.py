@@ -83,7 +83,7 @@ THEME_44_BASELINE: dict[str, Any] = {
     "core_verification_active_activity_ids": [4443301, 4443401, 4443501],
     "polyhedron_activity_id": 4407301,
     "suppressed_cmds": [89013],
-    "deprecated_shops": [16, 18, 24, 25, 34, 35, 36, 37, 42],
+    "deprecated_shops": [16, 18, 24, 25, 34, 35, 36, 42],
     "description": "v5.3+ 演进基线 (Theme 44)，支持 33 赛季战令、核心验证第 4 轮与 sc_89013 协议抑制。",
 }
 

@@ -372,6 +372,13 @@ class BattleCleanupTests(unittest.TestCase):
         )
         self.srv._handle_frame(frame, st)
 
+    def sent_frames(self, start=0):
+        frames = []
+        for pkt in self.sent[start:]:
+            length = struct.unpack_from("<I", pkt, 25)[0]
+            frames.append(battle.xs_parse_frame(pkt[29 : 29 + length]))
+        return frames
+
     def gc(self, now):
         self.srv.running = True
         with (
@@ -436,6 +443,46 @@ class BattleCleanupTests(unittest.TestCase):
         frame = battle.xs_parse_frame(self.sent[-1][29:])
         ct, srv = struct.unpack("<QQ", frame["body"])
         self.assertEqual(srv - ct, battle.PONG_DELTAS[0])
+
+    def test_duplicate_battle_result_reacknowledges_without_reexecution(self):
+        bid, uid, rpc, kcp_sn = 991, 42, 77, 301
+        st = self.session()
+        calls = []
+        self.srv.on_result = lambda bid, result: calls.append((bid, result))
+        wire = battle.xs_encode_frame(
+            battle.OP_BATTLE_RESULT,
+            battle._f_varint2(1, bid)
+            + battle._f_varint2(2, uid)
+            + battle._f_varint2(3, 1),
+            2,
+            rpc,
+        )
+        self.srv._handle_frame(wire, st, kcp_sn, 0)
+        frames = self.sent_frames()
+        self.assertEqual(
+            [f["opcode"] for f in frames],
+            [battle.OP_ACK_BATTLE_RESULT, battle.OP_ACK_BATTLE_GS_RESULT],
+        )
+        self.assertEqual(frames[0]["flag"], 2)
+        self.assertEqual(frames[0]["rpc_id"], rpc)
+        self.assertEqual(frames[0]["body"], b"")
+        self.assertEqual(frames[1]["flag"], 0)
+        self.assertEqual(frames[1]["body"], battle._f_varint2(1, 1))
+        registered = self.srv._results[bid]
+        st["snd_buf"].clear()
+        sent_before = len(self.sent)
+        self.srv._handle_frame(wire, st, kcp_sn, 0)
+        frames = self.sent_frames(sent_before)
+        self.assertEqual(
+            [f["opcode"] for f in frames],
+            [battle.OP_ACK_BATTLE_RESULT, battle.OP_ACK_BATTLE_GS_RESULT],
+        )
+        self.assertEqual(frames[0]["rpc_id"], rpc)
+        self.assertEqual(frames[1]["body"], battle._f_varint2(1, 1))
+        self.assertEqual(list(self.srv._results), [bid])
+        self.assertIs(self.srv._results[bid], registered)
+        self.assertEqual(self.srv.get_result(bid)["result"], 1)
+        self.assertEqual(calls, [(bid, 1)])
 
 
 if __name__ == "__main__":

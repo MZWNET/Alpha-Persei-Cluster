@@ -615,7 +615,14 @@ class GameHandler(socketserver.StreamRequestHandler):
                         self.server.core.log(
                             f"[GAME] 处理 CS_{cmd} 内部异常已隔离: {_de}", "ERROR"
                         )
-                        continue
+                        if cmd != 54032:
+                            continue
+                        import server.engine.middleware as _middleware
+
+                        error_resp = _middleware._error_response(
+                            req, conn.to_handler_ctx()
+                        )
+                        resp = core_mod.CoreResponse.from_cs_response(error_resp)
                     src_tag = str(getattr(resp, "src", "dynamic") or "dynamic").upper()
                     if not resp.reply:
                         self.server.core.log(

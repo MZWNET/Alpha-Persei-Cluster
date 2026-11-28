@@ -166,6 +166,64 @@ class GatewayHandoffTests(base.SlotFixture):
         self.assertFalse(sock.closed.is_set())
         self.assertEqual(len(net._gateway_handoffs), 1)
 
+    def test_dispatch_failure_still_sends_settlement_error_frame(self):
+        bid = 123456789
+        logs = []
+
+        def dispatch(req, conn):
+            raise RuntimeError("isolated settlement failure")
+
+        class GameSocket:
+            def __init__(self):
+                self.chunks = [
+                    base.pack_up(
+                        54032,
+                        codec.encode("cs_54032", dict(battle_id=bid)),
+                        index=8,
+                        server_idx=4,
+                    ),
+                    b"",
+                ]
+                self.sent = []
+
+            def settimeout(self, seconds):
+                pass
+
+            def recv(self, count):
+                return self.chunks.pop(0)
+
+            def sendall(self, frame):
+                self.sent.append(frame)
+
+        sock = GameSocket()
+        handler: Any = net.GameHandler.__new__(net.GameHandler)
+        handler.request = sock
+        handler.client_address = HOST, 12346
+        handler.server = SimpleNamespace(
+            core=SimpleNamespace(
+                dispatch=dispatch,
+                log=lambda *a, **k: logs.append(str(a[0]) if a else ""),
+            ),
+            db=None,
+            generator=None,
+            codec_encode=codec.encode,
+            codec_decode=codec.decode,
+            game_port=8105,
+        )
+        with (
+            patch("server.engine.lazy_timer.lazy_timer.on_disconnect"),
+            patch("server.domains.fatigue.service.unregister_active_conn"),
+        ):
+            handler.handle()
+        self.assertTrue(any("内部异常已隔离" in line for line in logs))
+        self.assertEqual(len(sock.sent), 1)
+        frame = base.unpack_down(sock.sent[0])
+        self.assertEqual(frame["cmd"], 54033)
+        packet = codec.decode(frame["payload"], "sc_54033")
+        self.assertNotEqual(packet["result"], 0)
+        self.assertEqual(packet["battle_result"]["battle_id"], bid)
+        self.assertEqual(packet["battle_result"]["result"], 3)
+
     def test_actual_gateway_stays_open_until_real_game_handshake_then_eof(self):
         sock = FakeGateway()
         directory = tempfile.TemporaryDirectory()

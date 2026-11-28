@@ -120,6 +120,20 @@ def ensure_shop32_v321_goods(db):
 # 常规代币商店（交易区）：依赖客户端本地 ShopCfg，严禁向 sc_20007 下发以防客户端崩溃
 NORMAL_SHOP_IDS = {2, 10, 11, 12, 13, 14, 20, 22, 23, 32, 41, 42, 99}
 
+# 客户端缺少福袋资源，下发这两个商品会导致界面卡死无法退出
+CLIENT_RESOURCE_MISSING_GOODS = frozenset((3009003, 3009004))
+
+
+def _strip_client_resource_missing_goods(shops):
+    for shop in shops:
+        shop["goods_list"] = [
+            g
+            for g in shop["goods_list"]
+            if int(g["goods_id"]) not in CLIENT_RESOURCE_MISSING_GOODS
+        ]
+    return shops
+
+
 # 每日采购主动刷新移转之辉（钻石）阶梯消耗（GameCurrencyBuySetting.lua 权威定义）
 # 前两次 10，3~4 次 20，5~6 次 30，7~8 次 40，9~20 次 50
 REFRESH_DIAMOND_COSTS = [10, 10, 20, 20, 30, 30, 40, 40] + [50] * 12
@@ -561,8 +575,10 @@ class ShopService:
         from server.domains.gacha.skin_draw import merge_ticket_shop_config
 
         return {
-            "shop_item_cfg_list": filter_static_shop_config(
-                merge_ticket_shop_config(out_shop_cfg_list, res_version), res_version
+            "shop_item_cfg_list": _strip_client_resource_missing_goods(
+                filter_static_shop_config(
+                    merge_ticket_shop_config(out_shop_cfg_list, res_version), res_version
+                )
             )
         }
 
@@ -688,8 +704,8 @@ class ShopService:
             out_shops, self.db, uid, res_version, copy_goods=False
         )
         return {
-            "shop_item_list": merge_ticket_shop_states(
-                activity_shops, self.db, uid, res_version
+            "shop_item_list": _strip_client_resource_missing_goods(
+                merge_ticket_shop_states(activity_shops, self.db, uid, res_version)
             )
         }
 
@@ -796,6 +812,7 @@ class ShopService:
             merge_shop_states([shop_state], self.db, uid), self.db, uid
         )
         changed = next(s for s in states if s["shop_id"] == sid)
+        _strip_client_resource_missing_goods([changed])
         if sid in NORMAL_SHOP_IDS and sid != 2 and changed.get("goods_list"):
             # 客户端 ShopData.SingleShopUpdate 会无条件再次插入所有 shop_refresh==2 商品且不去重；
             # 若 sc_20005 再下发这些常驻条目会导致前端列表整批重复（如情报兑换 40902）。
@@ -1447,6 +1464,8 @@ class ShopService:
     def _find_goods_cfg(self, goods_id, shop_id):
         """寻找商品元数据（优先 shop_goods，其次 daily_shop_pool）"""
         gid = int(goods_id)
+        if gid in CLIENT_RESOURCE_MISSING_GOODS:
+            raise OperationError(2, f"商品 {gid} 客户端资源缺失，禁止购买")
         from server.domains.gacha.skin_draw import metadata, ticket_goods
 
         if str(gid) in metadata()["ticket_goods"]:

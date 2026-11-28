@@ -481,6 +481,20 @@ class BattleServer:
         if battle_id is not None:
             groups.append({"label": label, "battle_id": battle_id, "sns": group_sns})
 
+    def _acknowledge_battle_result(self, st, bid, rpc):
+        self._send_confirmed_frames(
+            st,
+            (
+                (OP_ACK_BATTLE_RESULT, b"", 2, rpc),
+                (OP_ACK_BATTLE_GS_RESULT, _f_varint2(1, 1), 0, 0),
+            ),
+            "战报确认帧",
+            bid,
+            RESULT_RESEND,
+            RESULT_RESEND_INTERVAL,
+            time.monotonic(),
+        )
+
     def _ack_confirmed_frames(self, st, seg):
         snd_buf = st.get("snd_buf")
         if not snd_buf:
@@ -827,6 +841,7 @@ class BattleServer:
         elif op == OP_BATTLE_RESULT:
             bid, uuid_v, result, info = parse_battle_result(f["body"])
             if st.get("result_request") == (kcp_sn, bid):
+                self._acknowledge_battle_result(st, bid, rpc)
                 return
             st["result_request"] = (kcp_sn, bid)
             self.log(
@@ -846,18 +861,7 @@ class BattleServer:
                 except Exception as e:
                     self.log(f"[BattleSrv] on_result 回调异常: {e}")
             # 134/135 确认接收战报，战斗胜负保留给 TCP 结算回包。
-            self._send_confirmed_frames(
-                st,
-                (
-                    (OP_ACK_BATTLE_RESULT, b"", 2, rpc),
-                    (OP_ACK_BATTLE_GS_RESULT, _f_varint2(1, 1), 0, 0),
-                ),
-                "战报确认帧",
-                bid,
-                RESULT_RESEND,
-                RESULT_RESEND_INTERVAL,
-                time.monotonic(),
-            )
+            self._acknowledge_battle_result(st, bid, rpc)
         elif op in (0, 123):
             # 客户端战斗帧上传（op=0 握手期 / 123 战斗中，失败抓包 2026-08-09 实测：
             # 132 上报后客户端仍持续发 123 直至 FIN）——传输层 KCP ACK 已确认，无需应用层响应
