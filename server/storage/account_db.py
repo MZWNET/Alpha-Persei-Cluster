@@ -39,6 +39,10 @@ DEFAULT_DB = os.environ.get(
     "ACCOUNT_DB_PATH",
     os.path.join(STATE_ROOT, "account.db"),
 )
+# Dump of the release account.db: the catalogs and login flood (login_push) exist nowhere else
+SEED_SQL = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "data", "account_seed.sql"
+)
 _CANTEEN_FOOD_CFG = None
 _BACKHOME_HERO_SKILL_CFG = None
 
@@ -2654,7 +2658,21 @@ class AccountDB:
         self.path = path
         self._local = threading.local()
         self._ai_chat_lock = threading.Lock()
+        if path != ":memory:" and not os.path.exists(path):
+            self._seed(path)
         self.init_schema()
+
+    @staticmethod
+    def _seed(path):
+        """Build a new database from SEED_SQL, publishing it only once complete."""
+        staging = f"{path}.seeding"
+        conn = sqlite3.connect(staging)
+        try:
+            with open(SEED_SQL, encoding="utf-8") as fh:
+                conn.executescript(fh.read())
+        finally:
+            conn.close()
+        os.replace(staging, path)
 
     def _conn(self):
         c = getattr(self._local, "conn", None)
