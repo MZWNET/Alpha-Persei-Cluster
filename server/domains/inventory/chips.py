@@ -691,19 +691,14 @@ class ChipService:
     # 5. 统一分发门面 (Unified Dispatcher for cs_50002)
     # =========================================================================
 
-    def _unlock_simple_chip(self, ctx, uid, cid, cat):
+    def _unlock_simple_chip(self, ctx, uid, cid, cfg, cat):
         db = self._get_db(ctx)
         rows = db.query(
             "SELECT unlocked FROM chip WHERE uid=? AND cat=? AND id=?", (uid, cat, cid)
         )
-        if not rows:
-            raise OperationError(2, "芯片配置不存在")
-        if int(rows[0].get("unlocked") or 0) == 1:
+        if rows and int(rows[0].get("unlocked") or 0) == 1:
             return {"chip_id": cid, "cat": cat}
-        db.execute(
-            "UPDATE chip SET unlocked=1,update_ts=? WHERE uid=? AND cat=? AND id=?",
-            (int(time.time()), uid, cat, cid),
-        )
+        self._store_unlocked_chip(db, uid, cid, cfg, cat)
         event_bus.bus.emit(
             event_bus.Events.CHIP_UNLOCK, ctx, uid, chip_id=cid, cat=cat, hero_id=0
         )
@@ -715,7 +710,7 @@ class ChipService:
         kind = cfg["type_id"]
         if kind in (1, 2):
             return self._unlock_simple_chip(
-                ctx, uid, cid, "kernel" if kind == 1 else "secondary"
+                ctx, uid, cid, cfg, "kernel" if kind == 1 else "secondary"
             )
         if kind == 3:
             return self.unlock_hero_chip(ctx, uid, cid)
