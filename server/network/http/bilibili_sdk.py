@@ -381,7 +381,7 @@ def dispatch_bilibili_request(host: str, path: str, args, form, req_json):
         )
 
     if norm_path == "/cg/api/client/can.pay":
-        return 200, {**env, "code": 0, "data": {"can_pay": False}}, "application/json"
+        return 200, {**env, "code": 0, "data": {"can_pay": True}}, "application/json"
 
     if norm_path in ("/app/pcg/time/conf", "/app/pcg/time/heartbeat"):
         return 200, _time_conf_response(args, form, req_json), "application/json"

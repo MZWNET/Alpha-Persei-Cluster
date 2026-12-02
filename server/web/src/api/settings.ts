@@ -31,28 +31,6 @@ export async function hotReloadServer(): Promise<ApiResponse<unknown>> {
 }
 
 // ===========================================================================
-// iOS 229 开放 PAY 开关 (/api/gm/system/pay_switch)
-// ===========================================================================
-
-export interface PaySwitchData {
-  ios_pay_enabled: boolean
-  res_version: string
-  client_platform: string
-  is_eligible: boolean
-}
-
-export async function fetchPaySwitch(): Promise<ApiResponse<PaySwitchData>> {
-  return apiRequest<PaySwitchData>('/api/gm/system/pay_switch')
-}
-
-export async function setPaySwitch(enabled: boolean): Promise<ApiResponse<PaySwitchData>> {
-  return apiRequest<PaySwitchData>('/api/gm/system/pay_switch', {
-    method: 'POST',
-    body: JSON.stringify({ enabled }),
-  })
-}
-
-// ===========================================================================
 // 启动参数与运行调谐配置 (/api/gm/system/launch_config)
 // ===========================================================================
 

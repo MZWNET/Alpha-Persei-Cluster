@@ -13,7 +13,6 @@ import { buildLaunchArguments, formatLaunchCommand } from '../../lib/launchComma
 import { useServer } from '../../state/server'
 import { CommandPreview } from './CommandPreview'
 import { LaunchNetworkCard, LaunchOptionsCard, launchOptionKeys, launchPortFields, validPort } from './LaunchForm'
-import { PayControl } from './PayControl'
 
 export default function LaunchSettingsPanel() {
   const server = useServer()
@@ -232,7 +231,6 @@ export default function LaunchSettingsPanel() {
               }
             />
           </div>
-          <PayControl />
         </Section>
         <CommandPreview
           command={command()}

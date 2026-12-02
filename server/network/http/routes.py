@@ -380,59 +380,6 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                 }
             )
 
-        # 6.01 GM 控制台后端 API：开放 PAY 开关管理 (/api/gm/system/pay_switch 与 /api/gm/pay_switch)
-        if path in ("/api/gm/system/pay_switch", "/api/gm/pay_switch"):
-            import server.resource_delivery.manifests as resource_manifests
-
-            curr_ver = resource_manifests.get_platform_config("ios")["version"]
-            db = getattr(core, "db", None)
-            if db is None:
-                try:
-                    from server.storage.account_db import get_db
-
-                    db = get_db()
-                except Exception:
-                    pass
-            plat = "ios"
-            is_eligible = curr_ver == "229" and plat == "ios"
-            if request.method == "POST":
-                data = request.get_json(silent=True) or {}
-                enabled = bool(data.get("enabled", False))
-                if db:
-                    db.set_system_config("ios_pay_enabled", "1" if enabled else "0")
-                is_enabled = enabled
-                msg = f"已{'开启' if enabled else '关闭'} iOS 229 PAY 功能"
-                return jsonify(
-                    {
-                        "code": 0,
-                        "msg": msg,
-                        "data": {
-                            "ios_pay_enabled": is_enabled,
-                            "res_version": curr_ver,
-                            "client_platform": plat,
-                            "is_eligible": is_eligible,
-                        },
-                    }
-                ), 200
-            else:
-                is_enabled = (
-                    (db.get_system_config("ios_pay_enabled", "0") == "1")
-                    if db
-                    else False
-                )
-                return jsonify(
-                    {
-                        "code": 0,
-                        "msg": "success",
-                        "data": {
-                            "ios_pay_enabled": is_enabled,
-                            "res_version": curr_ver,
-                            "client_platform": plat,
-                            "is_eligible": is_eligible,
-                        },
-                    }
-                ), 200
-
         # 6.0 GM 控制台后端 API：客户端资源版本管理与热切换 (/api/gm/system/res_version 与 /api/gm/res_version)
         if path in ("/api/gm/system/res_version", "/api/gm/res_version"):
             import server.resource_delivery.versions as res_version_manager
@@ -1226,26 +1173,6 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
         if path.endswith("/pass/user/resetPassword"):
             return jsonify({"errorCode": "0", "data": {}})
 
-        def _check_is_pay_allowed():
-            import server.resource_delivery.manifests as resource_manifests
-            from server.network.client_version import http_platform
-
-            plat = http_platform(request)
-            record_client_platform(plat)
-            curr_ver = resource_manifests.get_platform_config(plat)["version"]
-            db = getattr(core, "db", None)
-            if db is None:
-                try:
-                    from server.storage.account_db import get_db
-
-                    db = get_db()
-                except Exception:
-                    pass
-            pay_on = (
-                (db.get_system_config("ios_pay_enabled", "0") == "1") if db else False
-            )
-            return bool(curr_ver == "229" and plat == "ios" and pay_on)
-
         if "mix-sdk-api" in path and path.endswith("/pass/user/logout"):
             return jsonify({"errorCode": "0"})
 
@@ -1267,7 +1194,6 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
             # across save switches, including saves with small role UIDs.
             mix_uid = _gen.LEGACY_UID
             token = f"{uuid.uuid4().hex[:32]}.{mix_uid}"
-            is_pay_allowed = _check_is_pay_allowed()
             return jsonify(
                 {
                     "errorCode": "0",
@@ -1281,7 +1207,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                         "token": token,
                         "expireDate": int((time.time() + 86400 * 365) * 1000),
                         "enableLogin": True,
-                        "enablePay": is_pay_allowed,
+                        "enablePay": True,
                         "enableNewRole": False,
                         "totalRecharge": 0,
                         "registerFlag": False,
@@ -1468,14 +1394,13 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
 
         # 12.2 移动端全局系统配置
         if path.endswith("/pass/syscfg/getGlobalCfgInfo"):
-            is_pay_allowed = _check_is_pay_allowed()
             return jsonify(
                 {
                     "errorCode": "0",
                     "data": {
                         "openRegister": True,
                         "openLogin": True,
-                        "openPay": is_pay_allowed,
+                        "openPay": True,
                         "guestLogin": False,
                         "phoneLogin": True,
                         "quickLogin": True,

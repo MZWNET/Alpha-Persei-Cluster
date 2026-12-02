@@ -124,7 +124,7 @@ class VersionChecks(unittest.TestCase):
                 json={"platformType": platform, "channelId": channel},
             ).get_json()
             self.assertEqual(response["data"]["channelId"], channel)
-            self.assertEqual(response["data"]["enablePay"], platform == "ios")
+            self.assertTrue(response["data"]["enablePay"])
             config = client.post(
                 "/config", json={"platformType": platform, "channelId": channel}
             ).get_json()

@@ -19,6 +19,7 @@
 7. **依赖更新**：cryptography 升级至 50.0.2，Werkzeug 升级至 3.1.9；CI 改用 `actions/checkout@v7`、`actions/setup-node@v7`、`actions/setup-dotnet@v6`、`pnpm/action-setup@v6` 与 `astral-sh/setup-uv@v10.4.0`。
 8. **Build 334 清单**：内置 PC、Android 与 iOS 三端官方 Build 334（v5.3.6）清单并设为自动默认方案，334 客户端不再被下发 321 方案，官服与私服来回切换后也不会反复下载资源（[#25](https://github.com/Mint-ARK/Alpha-Persei-Cluster/issues/25)）。
 9. **Nix Flake、NixOS 与 nix-darwin 模块**：新增 `AG_STATE_DIR` 环境变量（`server/__init__.py`），设置后将存档、证书、日志、配置和备份等全部可变状态集中存放于该目录（未设置时保持原有布局），新增从标准输入读取密码非交互生成面板认证文件的 `admin-auth` 管理子命令（`server/admin/linux/manager.py`），并使控制面板重启适配任意配置了 `Restart=on-failure` 或 `Restart=always` 的 systemd 单元（`server/admin/launch_settings.py`）。新增 Nix Flake，提供 `packages.<system>.default`、`packages.<system>.web`、`overlays.default`、`nixosModules.default` 与 `darwinModules.default`（`services.alpha-persei-cluster`，模块位于 `modules/`）。CI 在 `.github/workflows/build.yml` 中构建 Nix 包，`.github/workflows/update.yml` 自动更新 `devenv.lock` 与 `flake.lock`，将 nixpkgs 固定到 `mzwing/nur-packages` 锁定的版本，并刷新 `web.nix` 中的 pnpm 依赖哈希。
+10. **全平台游戏内直购常开**：游戏内充值现对 PC、Android、iOS 与 Bilibili PC 全平台保持开启（此前仅在开启面板开关且为 229 资源版本时对 iOS 生效，默认 334 资源下实际始终关闭），`server/network/http/routes.py` 的 Mix SDK `/pass/user/login` 与 `/pass/syscfg/getGlobalCfgInfo` 分别返回 `enablePay: true` 与 `openPay: true`，`server/network/http/bilibili_sdk.py` 的 `/cg/api/client/can.pay` 返回 `can_pay: true`，并移除已无意义的 `/api/gm/system/pay_switch` 接口及面板「开放游戏内直购」开关（原仅限 iOS 229）。下单不产生真实扣款，由现有 `cs_34010` 处理器直接发货（移转之花与首充双倍、恒定观测小月卡 +30 天、战令档位与累充积分）。
 
 ---
 
