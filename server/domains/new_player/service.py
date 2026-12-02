@@ -567,6 +567,11 @@ def payload(db, uid, cmd, *, res_version=None):
         ) or 1
         return data
     if cmd == 55001:
+        from server.domains.challenges.abyss import service
+
+        service.ensure_tables(db)
+        if db.query("SELECT 1 FROM abyss_stage_state WHERE uid=? LIMIT 1", (uid,)):
+            return service.build_55001_payload(db, uid)
         defaults = config()["abyss_initial"]
         row = db.get("abyss", uid) or {}
         snapshots = db.query("SELECT raw_json FROM abyss_progress WHERE uid=?", (uid,))

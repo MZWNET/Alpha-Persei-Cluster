@@ -11,6 +11,9 @@ reserve_codec.py — 预备编队与出战队伍持久化编解码器（sc_63005
 import json
 import time
 
+from server.engine.core import Operation, OperationError, operation
+from server.engine.middleware import DownFrame
+from server.network.protocol.codec import encode
 from server.network.protocol.formation_codec import build_formation_fields
 
 
@@ -195,6 +198,51 @@ def build_sc_63005(db, uid):
         body = bytearray()
         # sc_63005.f1 is a message field; wrap the team_type in that message.
         body += _pb_msg(1, _pb_varint(1, 0))
+
+    ensure_solo_challenge_table(db)
+    extra_rows = db.query(
+        "SELECT * FROM solo_challenge_team_extra WHERE uid=? ORDER BY team_type,cont_id,team_index",
+        (uid,),
+    )
+    solo = {}
+    for row in extra_rows:
+        tt, cid = row["team_type"], row["cont_id"]
+        group = solo.setdefault(tt, {"team_type": tt, "cont_teams": {}, "data": []})
+        group["cont_teams"].setdefault(cid, {"cont_id": cid, "teams": []})
+        artifact = json.loads(row["artifact_json"])
+        if artifact is not None:
+            group["data"].append(
+                dict(cont_id=cid, team_index=row["team_index"], artifact=artifact)
+            )
+    for row in db.query(
+        "SELECT * FROM reserve_team WHERE uid=? ORDER BY team_type,cont_id,team_index",
+        (uid,),
+    ):
+        group = solo.get(row["team_type"])
+        if group is None or row["cont_id"] not in group["cont_teams"]:
+            continue
+        heroes = db.query(
+            "SELECT hero_id,owner_id,hero_type FROM reserve_team_hero WHERE uid=? AND team_type=? AND cont_id=? AND team_index=? ORDER BY slot",
+            (uid, row["team_type"], row["cont_id"], row["team_index"]),
+        )
+        group["cont_teams"][row["cont_id"]]["teams"].append(
+            dict(
+                team_index=row["team_index"],
+                hero_list=heroes,
+                cooperate_unique_skill_id=row["cooperate_skill"],
+                mimir_info=dict(
+                    mimir_id=row["mimir_id"],
+                    chip_list=[int(x) for x in row["chip_ids"].split(",") if x],
+                    hero_chip_list=[
+                        int(x) for x in row["hero_chip_ids"].split(",") if x
+                    ],
+                    hero_id=0,
+                ),
+            )
+        )
+    for group in solo.values():
+        group["cont_teams"] = list(group["cont_teams"].values())
+        body += _pb_msg(3, encode("solo_challenge_teams_net_rec", group))
 
     # Saved formations use sc_63005.f4 and are independent of stage_team.
     body.extend(build_formation_fields(db, uid))
@@ -409,6 +457,117 @@ def save_team_from_cs_63000(db, uid, req_data):
 
     raw_conn.commit()
     return True
+
+
+def ensure_solo_challenge_table(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS solo_challenge_team_extra (
+        uid INTEGER NOT NULL, team_type INTEGER NOT NULL, cont_id INTEGER NOT NULL,
+        team_index INTEGER NOT NULL, artifact_json TEXT NOT NULL DEFAULT '[]',
+        update_ts INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (uid, team_type, cont_id, team_index))""")
+
+
+def reset_cont_team(db, uid, team_type, cont_id):
+    ensure_solo_challenge_table(db)
+    for table in ("reserve_team", "reserve_team_hero", "solo_challenge_team_extra"):
+        db.execute(
+            f"DELETE FROM {table} WHERE uid=? AND team_type=? AND cont_id=?",
+            (uid, team_type, cont_id),
+        )
+
+
+def save_solo_challenge_team(db, uid, data):
+    team_type = int(data["team_type"])
+    cont = data["cont_team"]
+    cont_id = int(cont["cont_id"])
+    reset_cont_team(db, uid, team_type, cont_id)
+    now = int(time.time())
+    for team in cont.get("teams", []):
+        index = int(team["team_index"])
+        mimir = team.get("mimir_info") or {}
+        db.execute(
+            "INSERT INTO reserve_team (uid,team_type,cont_id,team_index,cooperate_skill,mimir_id,chip_ids,hero_chip_ids,update_ts) VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                uid,
+                team_type,
+                cont_id,
+                index,
+                team.get("cooperate_unique_skill_id", 0),
+                mimir.get("mimir_id", 0),
+                ",".join(map(str, mimir.get("chip_list", []))),
+                ",".join(map(str, mimir.get("hero_chip_list", []))),
+                now,
+            ),
+        )
+        for slot, hero in enumerate(team.get("hero_list", []), 1):
+            db.execute(
+                "INSERT INTO reserve_team_hero (uid,team_type,cont_id,team_index,slot,hero_id,owner_id,hero_type,update_ts) VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    uid,
+                    team_type,
+                    cont_id,
+                    index,
+                    slot,
+                    hero["hero_id"],
+                    hero.get("owner_id", 0),
+                    hero.get("hero_type", 1),
+                    now,
+                ),
+            )
+        db.execute(
+            "INSERT INTO solo_challenge_team_extra (uid,team_type,cont_id,team_index,artifact_json,update_ts) VALUES (?,?,?,?,'null',?)",
+            (uid, team_type, cont_id, index, now),
+        )
+    for extra in data.get("data", []):
+        db.execute(
+            "INSERT OR REPLACE INTO solo_challenge_team_extra (uid,team_type,cont_id,team_index,artifact_json,update_ts) VALUES (?,?,?,?,?,?)",
+            (
+                uid,
+                team_type,
+                extra["cont_id"],
+                extra["team_index"],
+                json.dumps(extra.get("artifact", [])),
+                now,
+            ),
+        )
+
+
+@operation
+class ReserveResetContDataOp(Operation):
+    cmd, sc = 63002, 63003
+    prepare_response_in_transaction = True
+
+    def apply(self, data, ctx):
+        if any(
+            type(data.get(key)) is not int or data[key] < 0
+            for key in ("team_type", "cont_id")
+        ):
+            raise OperationError(2, "invalid reserve team")
+        reset_cont_team(ctx.db, self.uid, data["team_type"], data["cont_id"])
+
+    def respond(self, result, data, ctx):
+        return [DownFrame(self.sc, encode("sc_63003", {"result": 0}))]
+
+
+@operation
+class ReserveSaveSoloChallengeOp(Operation):
+    cmd, sc = 63008, 63009
+    prepare_response_in_transaction = True
+
+    def apply(self, data, ctx):
+        cont = data.get("cont_team")
+        if (
+            type(data.get("team_type")) is not int
+            or data["team_type"] < 0
+            or not isinstance(cont, dict)
+            or type(cont.get("cont_id")) is not int
+            or cont["cont_id"] < 0
+        ):
+            raise OperationError(2, "invalid reserve team")
+        save_solo_challenge_team(ctx.db, self.uid, data)
+
+    def respond(self, result, data, ctx):
+        return [DownFrame(self.sc, encode("sc_63009", {"result": 0}))]
 
 
 def sync_stage_battle_team(

@@ -15,3 +15,7 @@
 ## 交流与建议 / Discussion and Suggestions
 
 - [@Arborsm](https://github.com/Arborsm)：参与补丁提交方式（PR）的讨论。 / Discussed submitting patches through pull requests. [Issue #8](https://github.com/Mint-ARK/Alpha-Persei-Cluster/issues/8#issuecomment-6634460711)
+
+## 致谢与参考 / Acknowledgments
+
+- [@Enigfrank](https://github.com/Enigfrank)：其项目 [Hoshimi](https://github.com/Enigfrank/Hoshimi) 与 [Hoshimi-Public](https://github.com/Enigfrank/Hoshimi-Public) 为单机失序深阱、刻印险境、古远虚影（多心魔）、单机本地排行、游园街单人练舞选角、自走棋单机卡牌收集及本地誓约合影与宿舍封面持久化提供了功能对照与协议实现参考。 / Referenced [Hoshimi](https://github.com/Enigfrank/Hoshimi) and [Hoshimi-Public](https://github.com/Enigfrank/Hoshimi-Public) by [@Enigfrank](https://github.com/Enigfrank) as feature-comparison and protocol-implementation references for single-player Disordered Abyss, Sigil Crossroads Exploration, Ancient Phantom (Multi-Heart Demon), solo local leaderboards, BackHome solo idol selection, AutoChess solo card collection, and local wedding/dorm photo persistence.

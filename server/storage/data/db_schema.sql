@@ -6,6 +6,54 @@
 
 PRAGMA foreign_keys = OFF;
 
+CREATE TABLE IF NOT EXISTS abyss_stage_state (
+    uid INTEGER NOT NULL, layer_id INTEGER NOT NULL, stage_id INTEGER NOT NULL,
+    stage_kind INTEGER NOT NULL DEFAULT 1, is_completed INTEGER NOT NULL DEFAULT 0,
+    score INTEGER NOT NULL DEFAULT 0, phase INTEGER NOT NULL DEFAULT 1,
+    boss_hp_rate INTEGER NOT NULL DEFAULT 1000, hero_list_json TEXT NOT NULL DEFAULT '[]',
+    update_ts INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, layer_id, stage_id)
+);
+
+CREATE TABLE IF NOT EXISTS equip_breakthrough_state (
+    uid INTEGER PRIMARY KEY,
+    difficulty INTEGER NOT NULL DEFAULT 0,
+    map_id INTEGER NOT NULL DEFAULT 1,
+    progress_json TEXT NOT NULL DEFAULT '[]',
+    choice_buff_json TEXT NOT NULL DEFAULT '[]',
+    choice_stage_json TEXT NOT NULL DEFAULT '[]',
+    total_points INTEGER NOT NULL DEFAULT 0,
+    buff_list_json TEXT NOT NULL DEFAULT '[]',
+    receive_list_json TEXT NOT NULL DEFAULT '[]',
+    ai_chip_list_json TEXT NOT NULL DEFAULT '[]',
+    hero_status_json TEXT NOT NULL DEFAULT '[]',
+    cooperate_unique_skill INTEGER NOT NULL DEFAULT 0,
+    refresh_ts INTEGER NOT NULL DEFAULT 0,
+    update_ts INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS mult_heart_demon_state (
+    uid INTEGER NOT NULL, activity_id INTEGER NOT NULL, difficulty INTEGER NOT NULL,
+    enter_flag INTEGER NOT NULL DEFAULT 0, hero_id_list_json TEXT NOT NULL DEFAULT '[]',
+    hero_max_hp_json TEXT NOT NULL DEFAULT '{}', max_score INTEGER NOT NULL DEFAULT 0,
+    update_ts INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, activity_id, difficulty)
+);
+
+CREATE TABLE IF NOT EXISTS mult_heart_demon_stage (
+    uid INTEGER NOT NULL, activity_id INTEGER NOT NULL, difficulty INTEGER NOT NULL,
+    stage_id INTEGER NOT NULL, challenge_state INTEGER NOT NULL DEFAULT 0,
+    max_score INTEGER NOT NULL DEFAULT 0, least_injure_num INTEGER NOT NULL DEFAULT 0,
+    least_hit_num INTEGER NOT NULL DEFAULT 0, hero_hp INTEGER NOT NULL DEFAULT 0,
+    boss_hp INTEGER NOT NULL DEFAULT 1000, hero_id INTEGER NOT NULL DEFAULT 0,
+    update_ts INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, activity_id, difficulty, stage_id)
+);
+
+CREATE TABLE IF NOT EXISTS solo_challenge_team_extra (
+    uid INTEGER NOT NULL, team_type INTEGER NOT NULL, cont_id INTEGER NOT NULL,
+    team_index INTEGER NOT NULL, artifact_json TEXT NOT NULL DEFAULT '[]',
+    update_ts INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (uid, team_type, cont_id, team_index)
+);
+
 -- -----------------------------------------------------------------------------
 -- 1. 业务数据表 (共 287 张)
 -- -----------------------------------------------------------------------------

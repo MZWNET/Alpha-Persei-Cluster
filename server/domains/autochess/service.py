@@ -29,7 +29,10 @@ import os
 import random
 import threading
 import time
+from collections import Counter
 from copy import deepcopy
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Optional
 
 from server.engine.core import Operation, OperationError, operation
@@ -2289,7 +2292,53 @@ class AutoChessReconnectCheckOp(Operation):
         return [DownFrame(90009, encode("sc_90009", {"result": 0}))]
 
 
-# 二期实物卡牌与心愿静默桩
+@lru_cache(maxsize=1)
+def _card_config():
+    with (Path(__file__).resolve().parent / "data" / "autochess_card_cfg.json").open(
+        encoding="utf-8"
+    ) as f:
+        return json.load(f)["cards"]
+
+
+def _cards(db, uid):
+    rows = db.query(
+        "SELECT card_id, num FROM autochess_card WHERE uid=? AND num>0 ORDER BY seq, card_id",
+        (uid,),
+    )
+    return [{"id": row["card_id"], "num": row["num"]} for row in rows]
+
+
+def _add_card(db, uid, card_id, num):
+    db.execute(
+        "INSERT INTO autochess_card (uid, card_id, num, update_ts) VALUES (?, ?, ?, ?) ON CONFLICT(uid, card_id) DO UPDATE SET num=num+excluded.num, update_ts=excluded.update_ts",
+        (uid, card_id, num, int(time.time())),
+    )
+
+
+def _card_frame(db, uid):
+    return DownFrame(90053, encode("sc_90053", {"card_list": _cards(db, uid)}))
+
+
+def _card_history(db, uid):
+    rows = db.query(
+        "SELECT value_json FROM ops_common WHERE uid=? AND kind='autochess_card_his' AND item_id='history'",
+        (uid,),
+    )
+    return json.loads(rows[0]["value_json"]) if rows else []
+
+
+@operation
+class AutoChessClaimDesireOp(Operation):
+    cmd = 90056
+    sc = 90057
+
+    def apply(self, data, ctx):
+        return data
+
+    def respond(self, result, data, ctx):
+        return [DownFrame(90057, encode("sc_90057", {"result": 0, "reward_list": []}))]
+
+
 @operation
 class AutoChessGetCardDesireListOp(Operation):
     cmd = 90058
@@ -2327,31 +2376,114 @@ class AutoChessConfirmDesireOp(Operation):
 
 
 @operation
-class AutoChessGiveDesireCardOp(Operation):
+class AutoChessOpenCardOp(Operation):
     cmd = 90064
     sc = 90065
+    prepare_response_in_transaction = True
 
     def apply(self, data, ctx):
-        return data
+        times = int(data.get("times") or 0)
+        if not 1 <= times <= 10:
+            raise OperationError(2, "无效的卡包数量")
+        rows = ctx.db.query(
+            "SELECT num FROM material WHERE uid=? AND id=82", (self.uid,)
+        )
+        if not rows or rows[0]["num"] < times:
+            raise OperationError(2, "卡包数量不足")
+        ctx.db.execute(
+            "UPDATE material SET num=num-? WHERE uid=? AND id=82", (times, self.uid)
+        )
+        if isinstance(getattr(ctx, "touched_items", None), set):
+            ctx.touched_items.add(82)
+        pool = [
+            int(cid)
+            for cid, card in _card_config().items()
+            if card["is_card_pool"] == 1
+        ]
+        drawn = random.choices(pool, k=times)
+        for cid, count in Counter(drawn).items():
+            _add_card(ctx.db, self.uid, cid, count)
+        history = (
+            _card_history(ctx.db, self.uid) + [{"id": cid, "num": 1} for cid in drawn]
+        )[-100:]
+        ctx.db.execute(
+            "INSERT INTO ops_common (uid, kind, item_id, value_json) VALUES (?, 'autochess_card_his', 'history', ?) ON CONFLICT(uid, kind, item_id) DO UPDATE SET value_json=excluded.value_json",
+            (self.uid, json.dumps(history)),
+        )
+        return drawn
 
     def respond(self, result, data, ctx):
-        return [DownFrame(90065, encode("sc_90065", {"result": 0}))]
+        frames = [
+            DownFrame(90065, encode("sc_90065", {"result": 0, "card_ids": result})),
+            _card_frame(ctx.db, self.uid),
+        ]
+        if ctx.generator is not None:
+            payload = ctx.generator.gen_payload(
+                17023, uid=self.uid, db=ctx.db, touched_items={82}
+            )
+            if payload:
+                frames.append(DownFrame(17023, payload))
+        return frames
 
 
 @operation
-class AutoChessDrawCardOp(Operation):
+class AutoChessCardHistoryOp(Operation):
+    cmd = 90066
+    sc = 90067
+
+    def apply(self, data, ctx):
+        return _card_history(ctx.db, self.uid)
+
+    def respond(self, result, data, ctx):
+        return [DownFrame(90067, encode("sc_90067", {"result": 0, "card_his": result}))]
+
+
+@operation
+class AutoChessMixCardOp(Operation):
     cmd = 90068
     sc = 90069
+    prepare_response_in_transaction = True
 
     def apply(self, data, ctx):
-        return data
+        target_id = int(data.get("target_id") or 0)
+        costs = data.get("cost_cards") or []
+        if (
+            str(target_id) not in _card_config()
+            or not isinstance(costs, list)
+            or not costs
+        ):
+            raise OperationError(2, "无效的卡牌合成")
+        required = Counter()
+        for card in costs:
+            cid = int(card.get("id") or 0)
+            count = int(card.get("num") or 0)
+            if cid <= 0 or count <= 0:
+                raise OperationError(2, "无效的卡牌合成")
+            required[cid] += count
+        for cid, count in required.items():
+            rows = ctx.db.query(
+                "SELECT num FROM autochess_card WHERE uid=? AND card_id=?",
+                (self.uid, cid),
+            )
+            if not rows or rows[0]["num"] < count:
+                raise OperationError(2, "卡牌数量不足")
+        for cid, count in required.items():
+            ctx.db.execute(
+                "UPDATE autochess_card SET num=num-?, update_ts=? WHERE uid=? AND card_id=?",
+                (count, int(time.time()), self.uid, cid),
+            )
+        ctx.db.execute("DELETE FROM autochess_card WHERE uid=? AND num=0", (self.uid,))
+        _add_card(ctx.db, self.uid, target_id, 1)
 
     def respond(self, result, data, ctx):
-        return [DownFrame(90069, encode("sc_90069", {"result": 0, "card_list": []}))]
+        return [
+            DownFrame(90069, encode("sc_90069", {"result": 0})),
+            _card_frame(ctx.db, self.uid),
+        ]
 
 
 @operation
-class AutoChessCardExchangeOp(Operation):
+class AutoChessRequestSunglassesOp(Operation):
     cmd = 90070
     sc = 90071
 
@@ -2372,3 +2504,27 @@ class AutoChessSetWishCardOp(Operation):
 
     def respond(self, result, data, ctx):
         return [DownFrame(90073, encode("sc_90073", {"result": 0}))]
+
+
+@operation
+class AutoChessWishListOp(Operation):
+    cmd = 90074
+    sc = 90075
+
+    def apply(self, data, ctx):
+        return data
+
+    def respond(self, result, data, ctx):
+        return [DownFrame(90075, encode("sc_90075", {"result": 0, "wish_list": []}))]
+
+
+@operation
+class AutoChessWishActionOp(Operation):
+    cmd = 90076
+    sc = 90077
+
+    def apply(self, data, ctx):
+        return data
+
+    def respond(self, result, data, ctx):
+        return [DownFrame(90077, encode("sc_90077", {"result": 0}))]

@@ -542,6 +542,7 @@ def send_login_flood(sock, db, uid, generator, frame_delay=0.0, log=None):
                         28801,
                         28837,
                         86035,
+                        55001,
                     )
                     or (cmd == 32009 and dynamic_profile)
                 )
@@ -612,6 +613,7 @@ def send_login_flood(sock, db, uid, generator, frame_delay=0.0, log=None):
                             28801,
                             28837,
                             86035,
+                            55001,
                         )
                         or (cmd == 32009 and dynamic_profile)
                     ):
@@ -640,6 +642,7 @@ def send_login_flood(sock, db, uid, generator, frame_delay=0.0, log=None):
                     28801,
                     28837,
                     86035,
+                    55001,
                 )
                 and gen is None
             ):
@@ -770,6 +773,22 @@ def send_login_flood(sock, db, uid, generator, frame_delay=0.0, log=None):
                 frame = rebuild(header, blob)
 
             send_frame(cmd, frame)
+
+            if cmd == 35011 and generator is not None:
+                from server.domains.challenges.equip_explore import (
+                    service as equip_explore_service,
+                )
+
+                if not fresh_save or equip_explore_service.has_progress(db, uid):
+                    for extra_cmd in (35001, 35003):
+                        if login_policy.allows(extra_cmd):
+                            ext_gen = generator.gen_payload(
+                                extra_cmd, uid=uid, db=db, res_version=login_res_version
+                            )
+                            send_frame(
+                                extra_cmd, generator.build_frame(extra_cmd, ext_gen)
+                            )
+                            dyn_hit += 1
 
             if cmd == 11001 and gen:
                 from server.domains.activities.pt_scroll import (

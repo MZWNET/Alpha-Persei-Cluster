@@ -1712,6 +1712,35 @@ def _settle_frames(
             star_ids=(),
             use_seconds=max(0, int(battle_info.get("battle_time") or 0)) // 1000,
         ), frames
+    from server.domains.challenges.abyss import service as abyss_service
+    from server.domains.challenges.equip_explore import service as equip_explore_service
+    from server.domains.challenges.heart_demon import service as heart_demon_service
+
+    for service, message in (
+        (abyss_service, "失序深阱不支持扫荡"),
+        (equip_explore_service, "刻印险境不支持扫荡"),
+        (heart_demon_service, "古远虚影不支持扫荡"),
+    ):
+        if service.reserved(stage_type, dest_int):
+            if sweep:
+                raise ValueError(message)
+            frames = service.settle(
+                ctx,
+                uid,
+                battle_context
+                if battle_context is not None
+                else get_battle_session(bid) or {},
+                result,
+                battle_info,
+            )
+            return build_battle_result(
+                bid,
+                result,
+                dest_int,
+                heroes=heroes,
+                star_ids=(),
+                use_seconds=max(0, int(battle_info.get("battle_time") or 0)) // 1000,
+            ), frames
     from server.domains.rogueteam.battle import reserved as rogue_reserved
     from server.domains.rogueteam.battle import settle as settle_rogue
 
@@ -3714,11 +3743,26 @@ def _settle_battle_session(req, ctx, bid, session):
         except Exception as exc:
             ctx.log(f"[warchess] 拒绝旧战斗{bid}: {exc}", "WARN")
             return CSResponse([DownFrame(54033, _settlement_error_payload(bid, dest))])
+    from server.domains.challenges.abyss import service as abyss_service
+    from server.domains.challenges.equip_explore import service as equip_explore_service
+    from server.domains.challenges.heart_demon import service as heart_demon_service
+    from server.engine.core import OperationError
+
+    solo_services = tuple(
+        service
+        for service in (abyss_service, equip_explore_service, heart_demon_service)
+        if service.reserved(stage_type, int(dest))
+    )
+    try:
+        for service in solo_services:
+            service.validate(ctx.db, req.uid, session, after=("br" in session))
+    except (ValueError, OperationError):
+        return CSResponse([DownFrame(54033, _settlement_error_payload(bid, dest))])
     pinball_ack = None
     from server.domains.rogueteam.flow import RogueBattleExpired
     from server.domains.rogueteam.flow import check_battle as check_rogue_battle
 
-    rogue_battle = (
+    rogue_battle = not solo_services and (
         stage_type == 78
         or 4100000 <= int(dest) <= 4199999
         or bool(session.get("node_id"))
@@ -3849,6 +3893,7 @@ def _settle_battle_session(req, ctx, bid, session):
             or polyhedron_battle
             or warchess_battle
             or mythic_normal
+            or solo_services
         ):
             from server.engine.operation_notifications import (
                 checkpoint_notifications,
@@ -3872,6 +3917,8 @@ def _settle_battle_session(req, ctx, bid, session):
                         validate_poly(ctx.db, req.uid, session)
                     if warchess_battle:
                         validate_chess(ctx.db, req.uid, session)
+                    for service in solo_services:
+                        service.validate(ctx.db, req.uid, session)
                     br, extra = _settle_frames(
                         ctx,
                         req.uid,
@@ -3883,6 +3930,7 @@ def _settle_battle_session(req, ctx, bid, session):
                         battle_info=b_info,
                         stage_type=stage_type,
                         activity_id=activity_id,
+                        battle_context=session,
                     )
                     if (
                         pt_scroll_battle
@@ -3899,6 +3947,7 @@ def _settle_battle_session(req, ctx, bid, session):
                         or polyhedron_battle
                         or warchess_battle
                         or mythic_normal
+                        or solo_services
                     ):
                         pinball_ack = ctx.codec_encode(
                             "sc_54033", dict(result=0, battle_result=br)
@@ -3927,10 +3976,14 @@ def _settle_battle_session(req, ctx, bid, session):
                         validate_poly(ctx.db, req.uid, session, after=True)
                     if warchess_battle:
                         validate_chess(ctx.db, req.uid, session, after=True)
+                    for service in solo_services:
+                        service.validate(ctx.db, req.uid, session, after=True)
             except BaseException as exc:
                 restore_notifications(ctx, checkpoint)
-                from server.engine.core import OperationError
-
+                if solo_services and isinstance(exc, (ValueError, OperationError)):
+                    return CSResponse(
+                        [DownFrame(54033, _settlement_error_payload(bid, dest))]
+                    )
                 if pt_scroll_battle and isinstance(exc, OperationError):
                     return CSResponse(
                         [DownFrame(54033, _settlement_error_payload(bid, dest))]

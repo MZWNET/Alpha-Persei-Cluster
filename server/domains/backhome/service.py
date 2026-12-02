@@ -11,7 +11,7 @@ backhome_service.py — 游园街/后宅/食堂独立领域模块（BackHome / D
    - Events.DORM_GIFT（hero_id, furniture_id）
 5. 导出 SILENT_STUB_CMDS 供 operations.py 集中注册多人与未实现协议静默桩。
 
-本模块不包含任何 @operation 声明，所有网络协议控制器入口统一收归至 operations.py 做轻量托管转发。
+协议入口由 operations.py 和 idol_ops.py 注册
 """
 
 import contextlib
@@ -21,6 +21,8 @@ import math
 import os
 import random as _random
 import time
+from functools import lru_cache
+from pathlib import Path
 
 from server import SERVER_ROOT
 from server.engine.core import OperationError
@@ -28,6 +30,14 @@ from server.engine.event_bus import Events, bus
 from server.network.protocol.codec import encode
 
 _BACKHOME_HERO_CFG = None
+
+
+@lru_cache(maxsize=1)
+def _idol_pve_battles():
+    with (Path(__file__).resolve().parent / "data" / "idol_pve_cfg.json").open(
+        encoding="utf-8"
+    ) as f:
+        return json.load(f)["pve_battles"]
 
 
 def _get_backhome_hero_cfg():
@@ -1577,6 +1587,35 @@ class BackHomeService:
         get_id_list = [int(r["rank_id"]) for r in (got_rows or [])]
         return encode("sc_58191", {"get_id_list": get_id_list, "point": weekly_pt})
 
+    def set_idol_battle_hero(self, ctx, uid, hero_ids, *, column: str):
+        if (
+            column not in ("attack_hero_id", "defend_hero_id")
+            or not isinstance(hero_ids, list)
+            or not hero_ids
+            or any(type(hid) is not int or hid <= 0 for hid in hero_ids)
+        ):
+            raise OperationError(2, "无效的修正者")
+        hero_id = int(hero_ids[0])
+        owned = ctx.db.query(
+            "SELECT 1 FROM hero WHERE uid=? AND id=? UNION SELECT 1 FROM idol_trainee_hero WHERE uid=? AND hero_id=? UNION SELECT 1 FROM backhome_hero WHERE uid=? AND hero_id=?",
+            (uid, hero_id, uid, hero_id, uid, hero_id),
+        )
+        if not owned:
+            raise OperationError(2, "未拥有该修正者")
+        now = int(time.time())
+        ctx.db.execute(
+            "INSERT OR IGNORE INTO idol_trainee (uid, update_ts) VALUES (?, ?)",
+            (uid, now),
+        )
+        ctx.db.execute(
+            f"UPDATE idol_trainee SET {column}=?, update_ts=? WHERE uid=?",
+            (hero_id, now, uid),
+        )
+        ctx.db.execute(
+            "INSERT OR IGNORE INTO idol_trainee_hero (uid, hero_id, attr1, attr2, attr3, attr4, attr5, update_ts) VALUES (?, ?, 200, 200, 200, 200, 200, ?)",
+            (uid, hero_id, now),
+        )
+
     def start_cricket_pve_battle(self, ctx, uid, data=None):
         """58186 开始舞蹈培训生 PVE 关卡挑战（cs_58186 -> sc_58187）：
         彻底修复加载卡 90% 的 Bug。下发合规的出战角色模型、对手 NPC 模型以及 5 回合对战数据。
@@ -1585,22 +1624,26 @@ class BackHomeService:
             data = {}
         ctx.uid = uid
         stage_id = int(data.get("stage_id") or 101)
+        stage_cfg = _idol_pve_battles().get(str(stage_id))
+        if stage_cfg is None:
+            raise OperationError(2, "无效的练舞PVE关卡")
 
         # 1. 出战角色与皮肤 ID
         attacker_skin_id = 1084
-        if ctx.db:
-            try:
-                rows = ctx.db.query(
-                    "SELECT attack_hero_id FROM idol_trainee WHERE uid=?", (uid,)
-                )
-                if rows and rows[0]["attack_hero_id"]:
-                    attacker_skin_id = int(rows[0]["attack_hero_id"])
-            except Exception:
-                pass
+        rows = ctx.db.query(
+            "SELECT attack_hero_id FROM idol_trainee WHERE uid=?", (uid,)
+        )
+        if rows and rows[0]["attack_hero_id"]:
+            attacker_skin_id = int(rows[0]["attack_hero_id"])
 
         # 2. 关卡对手 NPC (IdolTraineePveBattleCfg[stage_id].npc_id)
-        stage_npc_map = {101: 903901, 102: 908401, 103: 914801}
-        defender_skin_id = stage_npc_map.get(stage_id, 914801)
+        defender_skin_id = int(stage_cfg["npc_id"])
+        rates = stage_cfg.get("peculiarity_rate") or [100, 100, 100, 100, 100]
+        rows = ctx.db.query(
+            "SELECT attr1, attr2, attr3, attr4, attr5 FROM idol_trainee_hero WHERE uid=? AND hero_id=?",
+            (uid, attacker_skin_id),
+        )
+        attrs = [int(rows[0][f"attr{i}"]) for i in range(1, 6)] if rows else [200] * 5
 
         # 3. 准备信息
         prepare_info = {
@@ -1608,16 +1651,17 @@ class BackHomeService:
             "defender_active_buff_list": [],
         }
 
-        # 4. 生成 5 回合完整舞步与得分（玩家数值碾压获胜）
         round_list = []
         atk_total = 0
         def_total = 0
         for i in range(1, 6):
-            a_pec = 600 + i * 50
-            a_skill = 200 + i * 20
+            attr_val = attrs[i - 1]
+            rate = rates[(i - 1) % len(rates)]
+            a_pec = max(100, attr_val * rate * 20 // 1000)
+            a_skill = 150 + attr_val // 2
             a_sum = a_pec + a_skill
-            d_pec = 400 + i * 30
-            d_skill = 100 + i * 10
+            d_pec = 320 + (stage_id - 101) * 80 + i * 25
+            d_skill = 100 + (stage_id - 101) * 30 + i * 10
             d_sum = d_pec + d_skill
             atk_total += a_sum
             def_total += d_sum
@@ -1652,6 +1696,7 @@ class BackHomeService:
             "stage_id": stage_id,
             "atk_sum": atk_total,
             "def_sum": def_total,
+            "battle_result": 1 if atk_total >= def_total else 2,
             "attacker_skin_id": attacker_skin_id,
             "defender_skin_id": defender_skin_id,
         }
@@ -1666,19 +1711,22 @@ class BackHomeService:
 
     def settle_cricket_battle(self, ctx, uid, data=None):
         """58164 舞蹈培训生对战演出完成与结算上报（cs_58164 -> sc_58165）：
-        返回获胜结算数据，更新 idol_trainee_pve 关卡进度，并附带推送 sc_58189。
+        根据战斗结果更新 idol_trainee_pve 关卡进度，并附带推送 sc_58189
         """
         if data is None:
             data = {}
         ctx.uid = uid
-        battle_info = self._pending_cricket_battles.pop(uid, None) or {}
-        stage_id = int(battle_info.get("stage_id") or 103)
-        atk_sum = int(battle_info.get("atk_sum") or 4850)
-        def_sum = int(battle_info.get("def_sum") or 3200)
+        battle_info = self._pending_cricket_battles.pop(uid, None)
+        if battle_info is None:
+            raise OperationError(2, "没有待结算的练舞战斗")
+        stage_id = battle_info["stage_id"]
+        atk_sum = battle_info["atk_sum"]
+        def_sum = battle_info["def_sum"]
+        battle_result = battle_info["battle_result"]
 
         # 1. 关卡记录落库通过
         changed_tasks = []
-        if ctx.db:
+        if ctx.db and battle_result == 1:
             now_ts = int(time.time())
             ctx.db.execute(
                 """
@@ -1747,7 +1795,7 @@ class BackHomeService:
 
         return {
             "result": 0,
-            "battle_result": 1,  # 1 为胜利 (success)
+            "battle_result": battle_result,
             "attacker_data": attacker_data,
             "defender_data": defender_data,
             "stage_id": stage_id,
@@ -1888,8 +1936,6 @@ SILENT_STUB_CMDS = {
     # ---- 多人/联机社交（永久静默） ----
     58050: (58051, "查看他人房间布局"),
     58160: (58161, "虫斗PVP对战请求"),
-    58176: (58177, "虫斗进攻方阵容设置"),
-    58178: (58179, "虫斗防守方阵容设置"),
     58180: (58181, "虫斗对手列表"),
     58182: (58183, "虫斗对战历史"),
     58184: (58185, "虫斗对战回放"),
@@ -1905,3 +1951,5 @@ SILENT_STUB_CMDS = {
 
 # 模块激活：实例化领域服务（登录帧生成走 generator 委托，时间推演走总线订阅）
 BackHomeService.get_instance()
+
+import server.domains.backhome.idol_ops  # noqa: E402, F401

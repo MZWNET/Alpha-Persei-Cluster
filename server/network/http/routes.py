@@ -26,6 +26,7 @@ from server.network.http.bilibili_sdk import (
     dispatch_bilibili_request,
     extract_mix_channel_login,
 )
+from server.network.http.photo_storage import ALLOWED_PREFIXES, load_photo, store_photo
 
 _LATEST_CLIENT_PLATFORM = ["pc"]
 _PC_INSTALL_URLS = {
@@ -798,20 +799,36 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
         if "packaging" in host:
             return jsonify({"errorCode": "0", "data": {}})
 
-        # 11. OSS 上传拦截（PUT / dorm_cover / mock_oss / skzy-dorm）
-        if (
-            request.method == "PUT"
-            or "dorm_cover" in path
-            or "mock_oss" in path
-            or "skzy-dorm" in path
-        ):
-            target_host = host if host else f"{lan_ip}:443"
+        # 11. OSS 照片上传与读取
+        if request.method in ("GET", "HEAD") and path.startswith(ALLOWED_PREFIXES):
+            photo = load_photo(path)
+            if photo is None:
+                return Response(
+                    "", status=404, headers={"Access-Control-Allow-Origin": "*"}
+                )
+            data, mime, md5_hex = photo
             resp = Response(
-                f'{{"code":1,"uploadUrl":"https://{target_host}/dorm_cover/snap.png","url":"https://{target_host}/dorm_cover/snap.png"}}',
-                status=200,
-                mimetype="application/json",
+                b"" if request.method == "HEAD" else data, status=200, mimetype=mime
             )
-            resp.headers["ETag"] = '"d41d8cd98f00b204e9800998ecf8427e"'
+            resp.set_etag(md5_hex)
+            resp.make_conditional(request)
+            resp.headers["Access-Control-Allow-Origin"] = "*"
+            return resp
+
+        if request.method == "PUT" or (
+            request.method == "POST" and path.startswith(ALLOWED_PREFIXES)
+        ):
+            try:
+                stored_url_path, md5_hex = store_photo(path, raw_body)
+            except ValueError as exc:
+                resp = jsonify({"code": 0, "error": str(exc)})
+                resp.status_code = 400
+                resp.headers["Access-Control-Allow-Origin"] = "*"
+                return resp
+            target_host = host if host else f"{lan_ip}:443"
+            url = f"https://{target_host}{stored_url_path}"
+            resp = jsonify({"code": 1, "uploadUrl": url, "url": url})
+            resp.headers["ETag"] = f'"{md5_hex}"'
             resp.headers["x-oss-request-id"] = "60B9E2B20000000000000001"
             resp.headers["Access-Control-Allow-Origin"] = "*"
             return resp
@@ -825,7 +842,9 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                         "bucket": "skzy",
                         "bucketName": "skzy",
                         "endpoint": "ys4fun.com",
-                        "domain": "https://skzy.ys4fun.com",
+                        "domain": f"https://{host}"
+                        if host
+                        else "https://skzy.ys4fun.com",
                         "path": "dorm_cover/",
                         "prefix": "dorm_cover/",
                         "isCname": False,
@@ -846,7 +865,9 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                         "bucket": "skzy",
                         "bucketName": "skzy",
                         "endpoint": "ys4fun.com",
-                        "domain": "https://skzy.ys4fun.com",
+                        "domain": f"https://{host}"
+                        if host
+                        else "https://skzy.ys4fun.com",
                         "path": "dorm_cover/",
                         "prefix": "dorm_cover/",
                         "isCname": False,

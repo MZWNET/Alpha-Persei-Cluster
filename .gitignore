@@ -96,6 +96,7 @@ linux_generated/
 # Host download state
 /server/runtime/
 /server/cdn_cache/
+/server/uploads/
 *.json.lock
 *.bytes.lock
 

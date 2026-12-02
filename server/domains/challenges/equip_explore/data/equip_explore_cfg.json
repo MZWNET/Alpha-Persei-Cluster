@@ -1,0 +1,5813 @@
+{
+  "difficulty": {
+    "1": {
+      "name": "歧路Ⅰ",
+      "id": 1,
+      "unlock_condition": "",
+      "bg": "bg_EquipSelectDifficul01",
+      "difficult_multipliter": [
+        950,
+        1000,
+        1000
+      ],
+      "reward_list": [
+        [
+          [
+            40504,
+            2
+          ],
+          [
+            2,
+            1000
+          ]
+        ],
+        [
+          [
+            40504,
+            2
+          ],
+          [
+            2,
+            1500
+          ]
+        ],
+        [
+          [
+            40504,
+            2
+          ],
+          [
+            2,
+            2000
+          ]
+        ],
+        [
+          [
+            40504,
+            2
+          ],
+          [
+            2,
+            1000
+          ]
+        ],
+        [
+          [
+            40504,
+            2
+          ],
+          [
+            2,
+            1500
+          ]
+        ],
+        [
+          [
+            40504,
+            2
+          ],
+          [
+            2,
+            2000
+          ]
+        ]
+      ]
+    },
+    "2": {
+      "name": "歧路Ⅱ",
+      "id": 2,
+      "bg": "bg_EquipSelectDifficul02",
+      "difficult_multipliter": [
+        1300,
+        1000,
+        1500
+      ],
+      "unlock_condition": [
+        40,
+        1
+      ],
+      "reward_list": [
+        [
+          [
+            40504,
+            4
+          ],
+          [
+            2,
+            1000
+          ]
+        ],
+        [
+          [
+            40504,
+            4
+          ],
+          [
+            2,
+            1500
+          ]
+        ],
+        [
+          [
+            40504,
+            4
+          ],
+          [
+            2,
+            2000
+          ]
+        ],
+        [
+          [
+            40504,
+            4
+          ],
+          [
+            2,
+            1000
+          ]
+        ],
+        [
+          [
+            40504,
+            4
+          ],
+          [
+            2,
+            1500
+          ]
+        ],
+        [
+          [
+            40504,
+            4
+          ],
+          [
+            2,
+            2000
+          ]
+        ]
+      ]
+    }
+  },
+  "maps": {
+    "10104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 1,
+      "id": 10104,
+      "stage_type": 1,
+      "next_id_list": [
+        10202,
+        10205
+      ]
+    },
+    "10202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 1,
+      "id": 10202,
+      "stage_type": 1,
+      "next_id_list": [
+        10301
+      ]
+    },
+    "10205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 1,
+      "id": 10205,
+      "stage_type": 2,
+      "next_id_list": [
+        10303,
+        10305
+      ]
+    },
+    "10301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 1,
+      "id": 10301,
+      "stage_type": 4,
+      "next_id_list": [
+        10402
+      ]
+    },
+    "10303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 1,
+      "id": 10303,
+      "stage_type": 5,
+      "next_id_list": [
+        10402
+      ]
+    },
+    "10305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 1,
+      "id": 10305,
+      "stage_type": 4,
+      "next_id_list": [
+        10404,
+        10407
+      ]
+    },
+    "10402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 1,
+      "id": 10402,
+      "stage_type": 1,
+      "next_id_list": [
+        10502,
+        10504
+      ]
+    },
+    "10404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 1,
+      "id": 10404,
+      "stage_type": 2,
+      "next_id_list": [
+        10504
+      ]
+    },
+    "10407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 1,
+      "id": 10407,
+      "stage_type": 1,
+      "next_id_list": [
+        10506
+      ]
+    },
+    "10502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 1,
+      "id": 10502,
+      "stage_type": 2,
+      "next_id_list": [
+        10603
+      ]
+    },
+    "10504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 1,
+      "id": 10504,
+      "stage_type": 1,
+      "next_id_list": [
+        10603
+      ]
+    },
+    "10506": {
+      "row": 6,
+      "col": 5,
+      "map_id": 1,
+      "id": 10506,
+      "stage_type": 2,
+      "next_id_list": [
+        10605,
+        10607
+      ]
+    },
+    "10603": {
+      "row": 3,
+      "col": 6,
+      "map_id": 1,
+      "id": 10603,
+      "stage_type": 4,
+      "next_id_list": [
+        10704
+      ]
+    },
+    "10605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 1,
+      "id": 10605,
+      "stage_type": 5,
+      "next_id_list": [
+        10704
+      ]
+    },
+    "10607": {
+      "row": 7,
+      "col": 6,
+      "map_id": 1,
+      "id": 10607,
+      "stage_type": 4,
+      "next_id_list": [
+        10706
+      ]
+    },
+    "10704": {
+      "row": 4,
+      "col": 7,
+      "map_id": 1,
+      "id": 10704,
+      "stage_type": 1,
+      "next_id_list": [
+        10804
+      ]
+    },
+    "10706": {
+      "row": 6,
+      "col": 7,
+      "map_id": 1,
+      "id": 10706,
+      "stage_type": 2,
+      "next_id_list": [
+        10804
+      ]
+    },
+    "10804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 1,
+      "id": 10804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "20104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 2,
+      "id": 20104,
+      "stage_type": 1,
+      "next_id_list": [
+        20203,
+        20205
+      ]
+    },
+    "20203": {
+      "row": 3,
+      "col": 2,
+      "map_id": 2,
+      "id": 20203,
+      "stage_type": 1,
+      "next_id_list": [
+        20302
+      ]
+    },
+    "20205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 2,
+      "id": 20205,
+      "stage_type": 2,
+      "next_id_list": [
+        20304,
+        20306
+      ]
+    },
+    "20302": {
+      "row": 2,
+      "col": 3,
+      "map_id": 2,
+      "id": 20302,
+      "stage_type": 4,
+      "next_id_list": [
+        20402
+      ]
+    },
+    "20304": {
+      "row": 4,
+      "col": 3,
+      "map_id": 2,
+      "id": 20304,
+      "stage_type": 5,
+      "next_id_list": [
+        20402,
+        20405
+      ]
+    },
+    "20306": {
+      "row": 6,
+      "col": 3,
+      "map_id": 2,
+      "id": 20306,
+      "stage_type": 4,
+      "next_id_list": [
+        20407
+      ]
+    },
+    "20402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 2,
+      "id": 20402,
+      "stage_type": 2,
+      "next_id_list": [
+        20503
+      ]
+    },
+    "20405": {
+      "row": 5,
+      "col": 4,
+      "map_id": 2,
+      "id": 20405,
+      "stage_type": 2,
+      "next_id_list": [
+        20505
+      ]
+    },
+    "20407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 2,
+      "id": 20407,
+      "stage_type": 1,
+      "next_id_list": [
+        20505
+      ]
+    },
+    "20503": {
+      "row": 3,
+      "col": 5,
+      "map_id": 2,
+      "id": 20503,
+      "stage_type": 2,
+      "next_id_list": [
+        20601,
+        20604
+      ]
+    },
+    "20505": {
+      "row": 5,
+      "col": 5,
+      "map_id": 2,
+      "id": 20505,
+      "stage_type": 1,
+      "next_id_list": [
+        20604,
+        20606
+      ]
+    },
+    "20601": {
+      "row": 1,
+      "col": 6,
+      "map_id": 2,
+      "id": 20601,
+      "stage_type": 4,
+      "next_id_list": [
+        20702
+      ]
+    },
+    "20604": {
+      "row": 4,
+      "col": 6,
+      "map_id": 2,
+      "id": 20604,
+      "stage_type": 5,
+      "next_id_list": [
+        20702
+      ]
+    },
+    "20606": {
+      "row": 6,
+      "col": 6,
+      "map_id": 2,
+      "id": 20606,
+      "stage_type": 4,
+      "next_id_list": [
+        20705
+      ]
+    },
+    "20702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 2,
+      "id": 20702,
+      "stage_type": 1,
+      "next_id_list": [
+        20804
+      ]
+    },
+    "20705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 2,
+      "id": 20705,
+      "stage_type": 2,
+      "next_id_list": [
+        20804
+      ]
+    },
+    "20804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 2,
+      "id": 20804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "30104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 3,
+      "id": 30104,
+      "stage_type": 1,
+      "next_id_list": [
+        30202,
+        30204,
+        30206
+      ]
+    },
+    "30202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 3,
+      "id": 30202,
+      "stage_type": 2,
+      "next_id_list": [
+        30303
+      ]
+    },
+    "30204": {
+      "row": 4,
+      "col": 2,
+      "map_id": 3,
+      "id": 30204,
+      "stage_type": 1,
+      "next_id_list": [
+        30305
+      ]
+    },
+    "30206": {
+      "row": 6,
+      "col": 2,
+      "map_id": 3,
+      "id": 30206,
+      "stage_type": 2,
+      "next_id_list": [
+        30305
+      ]
+    },
+    "30303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 3,
+      "id": 30303,
+      "stage_type": 5,
+      "next_id_list": [
+        30401,
+        30403
+      ]
+    },
+    "30305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 3,
+      "id": 30305,
+      "stage_type": 4,
+      "next_id_list": [
+        30406
+      ]
+    },
+    "30401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 3,
+      "id": 30401,
+      "stage_type": 1,
+      "next_id_list": [
+        30502
+      ]
+    },
+    "30403": {
+      "row": 3,
+      "col": 4,
+      "map_id": 3,
+      "id": 30403,
+      "stage_type": 2,
+      "next_id_list": [
+        30504
+      ]
+    },
+    "30406": {
+      "row": 6,
+      "col": 4,
+      "map_id": 3,
+      "id": 30406,
+      "stage_type": 1,
+      "next_id_list": [
+        30504,
+        30507
+      ]
+    },
+    "30502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 3,
+      "id": 30502,
+      "stage_type": 2,
+      "next_id_list": [
+        30601
+      ]
+    },
+    "30504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 3,
+      "id": 30504,
+      "stage_type": 1,
+      "next_id_list": [
+        30605
+      ]
+    },
+    "30507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 3,
+      "id": 30507,
+      "stage_type": 2,
+      "next_id_list": [
+        30605
+      ]
+    },
+    "30601": {
+      "row": 1,
+      "col": 6,
+      "map_id": 3,
+      "id": 30601,
+      "stage_type": 5,
+      "next_id_list": [
+        30703
+      ]
+    },
+    "30605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 3,
+      "id": 30605,
+      "stage_type": 4,
+      "next_id_list": [
+        30703,
+        30705
+      ]
+    },
+    "30703": {
+      "row": 3,
+      "col": 7,
+      "map_id": 3,
+      "id": 30703,
+      "stage_type": 2,
+      "next_id_list": [
+        30804
+      ]
+    },
+    "30705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 3,
+      "id": 30705,
+      "stage_type": 1,
+      "next_id_list": [
+        30804
+      ]
+    },
+    "30804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 3,
+      "id": 30804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "40104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 4,
+      "id": 40104,
+      "stage_type": 1,
+      "next_id_list": [
+        40202,
+        40205
+      ]
+    },
+    "40202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 4,
+      "id": 40202,
+      "stage_type": 2,
+      "next_id_list": [
+        40303
+      ]
+    },
+    "40205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 4,
+      "id": 40205,
+      "stage_type": 1,
+      "next_id_list": [
+        40305
+      ]
+    },
+    "40303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 4,
+      "id": 40303,
+      "stage_type": 4,
+      "next_id_list": [
+        40402
+      ]
+    },
+    "40305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 4,
+      "id": 40305,
+      "stage_type": 5,
+      "next_id_list": [
+        40404,
+        40406
+      ]
+    },
+    "40402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 4,
+      "id": 40402,
+      "stage_type": 1,
+      "next_id_list": [
+        40501,
+        40503
+      ]
+    },
+    "40404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 4,
+      "id": 40404,
+      "stage_type": 2,
+      "next_id_list": [
+        40503
+      ]
+    },
+    "40406": {
+      "row": 6,
+      "col": 4,
+      "map_id": 4,
+      "id": 40406,
+      "stage_type": 1,
+      "next_id_list": [
+        40505,
+        40507
+      ]
+    },
+    "40501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 4,
+      "id": 40501,
+      "stage_type": 2,
+      "next_id_list": [
+        40602
+      ]
+    },
+    "40503": {
+      "row": 3,
+      "col": 5,
+      "map_id": 4,
+      "id": 40503,
+      "stage_type": 1,
+      "next_id_list": [
+        40602
+      ]
+    },
+    "40505": {
+      "row": 5,
+      "col": 5,
+      "map_id": 4,
+      "id": 40505,
+      "stage_type": 1,
+      "next_id_list": [
+        40605
+      ]
+    },
+    "40507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 4,
+      "id": 40507,
+      "stage_type": 2,
+      "next_id_list": [
+        40605
+      ]
+    },
+    "40602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 4,
+      "id": 40602,
+      "stage_type": 5,
+      "next_id_list": [
+        40702
+      ]
+    },
+    "40605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 4,
+      "id": 40605,
+      "stage_type": 4,
+      "next_id_list": [
+        40704,
+        40706
+      ]
+    },
+    "40702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 4,
+      "id": 40702,
+      "stage_type": 2,
+      "next_id_list": [
+        40804
+      ]
+    },
+    "40704": {
+      "row": 4,
+      "col": 7,
+      "map_id": 4,
+      "id": 40704,
+      "stage_type": 1,
+      "next_id_list": [
+        40804
+      ]
+    },
+    "40706": {
+      "row": 6,
+      "col": 7,
+      "map_id": 4,
+      "id": 40706,
+      "stage_type": 2,
+      "next_id_list": [
+        40804
+      ]
+    },
+    "40804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 4,
+      "id": 40804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "50104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 5,
+      "id": 50104,
+      "stage_type": 1,
+      "next_id_list": [
+        50202,
+        50205
+      ]
+    },
+    "50202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 5,
+      "id": 50202,
+      "stage_type": 2,
+      "next_id_list": [
+        50301,
+        50303
+      ]
+    },
+    "50205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 5,
+      "id": 50205,
+      "stage_type": 1,
+      "next_id_list": [
+        50305
+      ]
+    },
+    "50301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 5,
+      "id": 50301,
+      "stage_type": 4,
+      "next_id_list": [
+        50401
+      ]
+    },
+    "50303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 5,
+      "id": 50303,
+      "stage_type": 5,
+      "next_id_list": [
+        50404
+      ]
+    },
+    "50305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 5,
+      "id": 50305,
+      "stage_type": 4,
+      "next_id_list": [
+        50404,
+        50406
+      ]
+    },
+    "50401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 5,
+      "id": 50401,
+      "stage_type": 2,
+      "next_id_list": [
+        50502
+      ]
+    },
+    "50404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 5,
+      "id": 50404,
+      "stage_type": 2,
+      "next_id_list": [
+        50502,
+        50504
+      ]
+    },
+    "50406": {
+      "row": 6,
+      "col": 4,
+      "map_id": 5,
+      "id": 50406,
+      "stage_type": 1,
+      "next_id_list": [
+        50507
+      ]
+    },
+    "50502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 5,
+      "id": 50502,
+      "stage_type": 1,
+      "next_id_list": [
+        50601,
+        50603
+      ]
+    },
+    "50504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 5,
+      "id": 50504,
+      "stage_type": 2,
+      "next_id_list": [
+        50605
+      ]
+    },
+    "50507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 5,
+      "id": 50507,
+      "stage_type": 2,
+      "next_id_list": [
+        50605
+      ]
+    },
+    "50601": {
+      "row": 1,
+      "col": 6,
+      "map_id": 5,
+      "id": 50601,
+      "stage_type": 4,
+      "next_id_list": [
+        50702
+      ]
+    },
+    "50603": {
+      "row": 3,
+      "col": 6,
+      "map_id": 5,
+      "id": 50603,
+      "stage_type": 5,
+      "next_id_list": [
+        50702,
+        50705
+      ]
+    },
+    "50605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 5,
+      "id": 50605,
+      "stage_type": 4,
+      "next_id_list": [
+        50705
+      ]
+    },
+    "50702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 5,
+      "id": 50702,
+      "stage_type": 2,
+      "next_id_list": [
+        50804
+      ]
+    },
+    "50705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 5,
+      "id": 50705,
+      "stage_type": 1,
+      "next_id_list": [
+        50804
+      ]
+    },
+    "50804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 5,
+      "id": 50804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "60104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 6,
+      "id": 60104,
+      "stage_type": 1,
+      "next_id_list": [
+        60202,
+        60205
+      ]
+    },
+    "60202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 6,
+      "id": 60202,
+      "stage_type": 2,
+      "next_id_list": [
+        60301,
+        60303
+      ]
+    },
+    "60205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 6,
+      "id": 60205,
+      "stage_type": 1,
+      "next_id_list": [
+        60305
+      ]
+    },
+    "60301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 6,
+      "id": 60301,
+      "stage_type": 4,
+      "next_id_list": [
+        60401
+      ]
+    },
+    "60303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 6,
+      "id": 60303,
+      "stage_type": 5,
+      "next_id_list": [
+        60404
+      ]
+    },
+    "60305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 6,
+      "id": 60305,
+      "stage_type": 4,
+      "next_id_list": [
+        60404,
+        60406
+      ]
+    },
+    "60401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 6,
+      "id": 60401,
+      "stage_type": 2,
+      "next_id_list": [
+        60502
+      ]
+    },
+    "60404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 6,
+      "id": 60404,
+      "stage_type": 1,
+      "next_id_list": [
+        60502,
+        60504
+      ]
+    },
+    "60406": {
+      "row": 6,
+      "col": 4,
+      "map_id": 6,
+      "id": 60406,
+      "stage_type": 2,
+      "next_id_list": [
+        60507
+      ]
+    },
+    "60502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 6,
+      "id": 60502,
+      "stage_type": 2,
+      "next_id_list": [
+        60601,
+        60603
+      ]
+    },
+    "60504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 6,
+      "id": 60504,
+      "stage_type": 1,
+      "next_id_list": [
+        60605
+      ]
+    },
+    "60507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 6,
+      "id": 60507,
+      "stage_type": 1,
+      "next_id_list": [
+        60605
+      ]
+    },
+    "60601": {
+      "row": 1,
+      "col": 6,
+      "map_id": 6,
+      "id": 60601,
+      "stage_type": 4,
+      "next_id_list": [
+        60702
+      ]
+    },
+    "60603": {
+      "row": 3,
+      "col": 6,
+      "map_id": 6,
+      "id": 60603,
+      "stage_type": 5,
+      "next_id_list": [
+        60702,
+        60705
+      ]
+    },
+    "60605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 6,
+      "id": 60605,
+      "stage_type": 4,
+      "next_id_list": [
+        60705
+      ]
+    },
+    "60702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 6,
+      "id": 60702,
+      "stage_type": 2,
+      "next_id_list": [
+        60803
+      ]
+    },
+    "60705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 6,
+      "id": 60705,
+      "stage_type": 2,
+      "next_id_list": [
+        60803
+      ]
+    },
+    "60803": {
+      "row": 3,
+      "col": 8,
+      "map_id": 6,
+      "id": 60803,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "70104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 7,
+      "id": 70104,
+      "stage_type": 1,
+      "next_id_list": [
+        70202,
+        70204,
+        70206
+      ]
+    },
+    "70202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 7,
+      "id": 70202,
+      "stage_type": 2,
+      "next_id_list": [
+        70303
+      ]
+    },
+    "70204": {
+      "row": 4,
+      "col": 2,
+      "map_id": 7,
+      "id": 70204,
+      "stage_type": 1,
+      "next_id_list": [
+        70303
+      ]
+    },
+    "70206": {
+      "row": 6,
+      "col": 2,
+      "map_id": 7,
+      "id": 70206,
+      "stage_type": 1,
+      "next_id_list": [
+        70305
+      ]
+    },
+    "70303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 7,
+      "id": 70303,
+      "stage_type": 5,
+      "next_id_list": [
+        70401,
+        70403
+      ]
+    },
+    "70305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 7,
+      "id": 70305,
+      "stage_type": 4,
+      "next_id_list": [
+        70405,
+        70407
+      ]
+    },
+    "70401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 7,
+      "id": 70401,
+      "stage_type": 2,
+      "next_id_list": [
+        70501
+      ]
+    },
+    "70403": {
+      "row": 3,
+      "col": 4,
+      "map_id": 7,
+      "id": 70403,
+      "stage_type": 1,
+      "next_id_list": [
+        70504
+      ]
+    },
+    "70405": {
+      "row": 5,
+      "col": 4,
+      "map_id": 7,
+      "id": 70405,
+      "stage_type": 2,
+      "next_id_list": [
+        70504
+      ]
+    },
+    "70407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 7,
+      "id": 70407,
+      "stage_type": 1,
+      "next_id_list": [
+        70507
+      ]
+    },
+    "70501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 7,
+      "id": 70501,
+      "stage_type": 1,
+      "next_id_list": [
+        70602
+      ]
+    },
+    "70504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 7,
+      "id": 70504,
+      "stage_type": 2,
+      "next_id_list": [
+        70602,
+        70604
+      ]
+    },
+    "70507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 7,
+      "id": 70507,
+      "stage_type": 2,
+      "next_id_list": [
+        70606
+      ]
+    },
+    "70602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 7,
+      "id": 70602,
+      "stage_type": 4,
+      "next_id_list": [
+        70702
+      ]
+    },
+    "70604": {
+      "row": 4,
+      "col": 6,
+      "map_id": 7,
+      "id": 70604,
+      "stage_type": 5,
+      "next_id_list": [
+        70705
+      ]
+    },
+    "70606": {
+      "row": 6,
+      "col": 6,
+      "map_id": 7,
+      "id": 70606,
+      "stage_type": 4,
+      "next_id_list": [
+        70705
+      ]
+    },
+    "70702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 7,
+      "id": 70702,
+      "stage_type": 2,
+      "next_id_list": [
+        70804
+      ]
+    },
+    "70705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 7,
+      "id": 70705,
+      "stage_type": 1,
+      "next_id_list": [
+        70804
+      ]
+    },
+    "70804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 7,
+      "id": 70804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "80104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 8,
+      "id": 80104,
+      "stage_type": 1,
+      "next_id_list": [
+        80202,
+        80204,
+        80206
+      ]
+    },
+    "80202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 8,
+      "id": 80202,
+      "stage_type": 1,
+      "next_id_list": [
+        80301
+      ]
+    },
+    "80204": {
+      "row": 4,
+      "col": 2,
+      "map_id": 8,
+      "id": 80204,
+      "stage_type": 1,
+      "next_id_list": [
+        80303
+      ]
+    },
+    "80206": {
+      "row": 6,
+      "col": 2,
+      "map_id": 8,
+      "id": 80206,
+      "stage_type": 2,
+      "next_id_list": [
+        80306
+      ]
+    },
+    "80301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 8,
+      "id": 80301,
+      "stage_type": 4,
+      "next_id_list": [
+        80402
+      ]
+    },
+    "80303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 8,
+      "id": 80303,
+      "stage_type": 5,
+      "next_id_list": [
+        80402
+      ]
+    },
+    "80306": {
+      "row": 6,
+      "col": 3,
+      "map_id": 8,
+      "id": 80306,
+      "stage_type": 4,
+      "next_id_list": [
+        80405,
+        80407
+      ]
+    },
+    "80402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 8,
+      "id": 80402,
+      "stage_type": 2,
+      "next_id_list": [
+        80501,
+        80503
+      ]
+    },
+    "80405": {
+      "row": 5,
+      "col": 4,
+      "map_id": 8,
+      "id": 80405,
+      "stage_type": 1,
+      "next_id_list": [
+        80505
+      ]
+    },
+    "80407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 8,
+      "id": 80407,
+      "stage_type": 2,
+      "next_id_list": [
+        80507
+      ]
+    },
+    "80501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 8,
+      "id": 80501,
+      "stage_type": 2,
+      "next_id_list": [
+        80603
+      ]
+    },
+    "80503": {
+      "row": 3,
+      "col": 5,
+      "map_id": 8,
+      "id": 80503,
+      "stage_type": 1,
+      "next_id_list": [
+        80603
+      ]
+    },
+    "80505": {
+      "row": 5,
+      "col": 5,
+      "map_id": 8,
+      "id": 80505,
+      "stage_type": 2,
+      "next_id_list": [
+        80606
+      ]
+    },
+    "80507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 8,
+      "id": 80507,
+      "stage_type": 2,
+      "next_id_list": [
+        80606
+      ]
+    },
+    "80603": {
+      "row": 3,
+      "col": 6,
+      "map_id": 8,
+      "id": 80603,
+      "stage_type": 5,
+      "next_id_list": [
+        80702,
+        80705
+      ]
+    },
+    "80606": {
+      "row": 6,
+      "col": 6,
+      "map_id": 8,
+      "id": 80606,
+      "stage_type": 4,
+      "next_id_list": [
+        80705
+      ]
+    },
+    "80702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 8,
+      "id": 80702,
+      "stage_type": 2,
+      "next_id_list": [
+        80804
+      ]
+    },
+    "80705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 8,
+      "id": 80705,
+      "stage_type": 1,
+      "next_id_list": [
+        80804
+      ]
+    },
+    "80804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 8,
+      "id": 80804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "90104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 9,
+      "id": 90104,
+      "stage_type": 1,
+      "next_id_list": [
+        90202,
+        90204,
+        90206
+      ]
+    },
+    "90202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 9,
+      "id": 90202,
+      "stage_type": 1,
+      "next_id_list": [
+        90303
+      ]
+    },
+    "90204": {
+      "row": 4,
+      "col": 2,
+      "map_id": 9,
+      "id": 90204,
+      "stage_type": 2,
+      "next_id_list": [
+        90303
+      ]
+    },
+    "90206": {
+      "row": 6,
+      "col": 2,
+      "map_id": 9,
+      "id": 90206,
+      "stage_type": 1,
+      "next_id_list": [
+        90305,
+        90307
+      ]
+    },
+    "90303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 9,
+      "id": 90303,
+      "stage_type": 4,
+      "next_id_list": [
+        90401,
+        90403
+      ]
+    },
+    "90305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 9,
+      "id": 90305,
+      "stage_type": 5,
+      "next_id_list": [
+        90405
+      ]
+    },
+    "90307": {
+      "row": 7,
+      "col": 3,
+      "map_id": 9,
+      "id": 90307,
+      "stage_type": 4,
+      "next_id_list": [
+        90405
+      ]
+    },
+    "90401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 9,
+      "id": 90401,
+      "stage_type": 2,
+      "next_id_list": [
+        90501
+      ]
+    },
+    "90403": {
+      "row": 3,
+      "col": 4,
+      "map_id": 9,
+      "id": 90403,
+      "stage_type": 1,
+      "next_id_list": [
+        90501,
+        90504
+      ]
+    },
+    "90405": {
+      "row": 5,
+      "col": 4,
+      "map_id": 9,
+      "id": 90405,
+      "stage_type": 2,
+      "next_id_list": [
+        90506
+      ]
+    },
+    "90501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 9,
+      "id": 90501,
+      "stage_type": 1,
+      "next_id_list": [
+        90602
+      ]
+    },
+    "90504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 9,
+      "id": 90504,
+      "stage_type": 2,
+      "next_id_list": [
+        90604
+      ]
+    },
+    "90506": {
+      "row": 6,
+      "col": 5,
+      "map_id": 9,
+      "id": 90506,
+      "stage_type": 1,
+      "next_id_list": [
+        90604,
+        90606
+      ]
+    },
+    "90602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 9,
+      "id": 90602,
+      "stage_type": 4,
+      "next_id_list": [
+        90701,
+        90703
+      ]
+    },
+    "90604": {
+      "row": 4,
+      "col": 6,
+      "map_id": 9,
+      "id": 90604,
+      "stage_type": 5,
+      "next_id_list": [
+        90703
+      ]
+    },
+    "90606": {
+      "row": 6,
+      "col": 6,
+      "map_id": 9,
+      "id": 90606,
+      "stage_type": 4,
+      "next_id_list": [
+        90705
+      ]
+    },
+    "90701": {
+      "row": 1,
+      "col": 7,
+      "map_id": 9,
+      "id": 90701,
+      "stage_type": 1,
+      "next_id_list": [
+        90803
+      ]
+    },
+    "90703": {
+      "row": 3,
+      "col": 7,
+      "map_id": 9,
+      "id": 90703,
+      "stage_type": 2,
+      "next_id_list": [
+        90803
+      ]
+    },
+    "90705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 9,
+      "id": 90705,
+      "stage_type": 2,
+      "next_id_list": [
+        90803
+      ]
+    },
+    "90803": {
+      "row": 3,
+      "col": 8,
+      "map_id": 9,
+      "id": 90803,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "100104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 10,
+      "id": 100104,
+      "stage_type": 1,
+      "next_id_list": [
+        100202,
+        100204,
+        100206
+      ]
+    },
+    "100202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 10,
+      "id": 100202,
+      "stage_type": 2,
+      "next_id_list": [
+        100302
+      ]
+    },
+    "100204": {
+      "row": 4,
+      "col": 2,
+      "map_id": 10,
+      "id": 100204,
+      "stage_type": 1,
+      "next_id_list": [
+        100305
+      ]
+    },
+    "100206": {
+      "row": 6,
+      "col": 2,
+      "map_id": 10,
+      "id": 100206,
+      "stage_type": 2,
+      "next_id_list": [
+        100305
+      ]
+    },
+    "100302": {
+      "row": 2,
+      "col": 3,
+      "map_id": 10,
+      "id": 100302,
+      "stage_type": 4,
+      "next_id_list": [
+        100401,
+        100403
+      ]
+    },
+    "100305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 10,
+      "id": 100305,
+      "stage_type": 5,
+      "next_id_list": [
+        100405,
+        100407
+      ]
+    },
+    "100401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 10,
+      "id": 100401,
+      "stage_type": 1,
+      "next_id_list": [
+        100502
+      ]
+    },
+    "100403": {
+      "row": 3,
+      "col": 4,
+      "map_id": 10,
+      "id": 100403,
+      "stage_type": 2,
+      "next_id_list": [
+        100502
+      ]
+    },
+    "100405": {
+      "row": 5,
+      "col": 4,
+      "map_id": 10,
+      "id": 100405,
+      "stage_type": 2,
+      "next_id_list": [
+        100505
+      ]
+    },
+    "100407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 10,
+      "id": 100407,
+      "stage_type": 1,
+      "next_id_list": [
+        100505
+      ]
+    },
+    "100502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 10,
+      "id": 100502,
+      "stage_type": 2,
+      "next_id_list": [
+        100602,
+        100604
+      ]
+    },
+    "100505": {
+      "row": 5,
+      "col": 5,
+      "map_id": 10,
+      "id": 100505,
+      "stage_type": 2,
+      "next_id_list": [
+        100607
+      ]
+    },
+    "100602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 10,
+      "id": 100602,
+      "stage_type": 4,
+      "next_id_list": [
+        100703
+      ]
+    },
+    "100604": {
+      "row": 4,
+      "col": 6,
+      "map_id": 10,
+      "id": 100604,
+      "stage_type": 5,
+      "next_id_list": [
+        100705
+      ]
+    },
+    "100607": {
+      "row": 7,
+      "col": 6,
+      "map_id": 10,
+      "id": 100607,
+      "stage_type": 5,
+      "next_id_list": [
+        100705
+      ]
+    },
+    "100703": {
+      "row": 3,
+      "col": 7,
+      "map_id": 10,
+      "id": 100703,
+      "stage_type": 1,
+      "next_id_list": [
+        100804
+      ]
+    },
+    "100705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 10,
+      "id": 100705,
+      "stage_type": 2,
+      "next_id_list": [
+        100804
+      ]
+    },
+    "100804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 10,
+      "id": 100804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "110104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 11,
+      "id": 110104,
+      "stage_type": 1,
+      "next_id_list": [
+        110202,
+        110205
+      ]
+    },
+    "110202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 11,
+      "id": 110202,
+      "stage_type": 1,
+      "next_id_list": [
+        110301
+      ]
+    },
+    "110205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 11,
+      "id": 110205,
+      "stage_type": 2,
+      "next_id_list": [
+        110303,
+        110305
+      ]
+    },
+    "110301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 11,
+      "id": 110301,
+      "stage_type": 4,
+      "next_id_list": [
+        110402
+      ]
+    },
+    "110303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 11,
+      "id": 110303,
+      "stage_type": 5,
+      "next_id_list": [
+        110402
+      ]
+    },
+    "110305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 11,
+      "id": 110305,
+      "stage_type": 4,
+      "next_id_list": [
+        110404,
+        110407
+      ]
+    },
+    "110402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 11,
+      "id": 110402,
+      "stage_type": 2,
+      "next_id_list": [
+        110502,
+        110504
+      ]
+    },
+    "110404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 11,
+      "id": 110404,
+      "stage_type": 1,
+      "next_id_list": [
+        110504
+      ]
+    },
+    "110407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 11,
+      "id": 110407,
+      "stage_type": 2,
+      "next_id_list": [
+        110506
+      ]
+    },
+    "110502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 11,
+      "id": 110502,
+      "stage_type": 2,
+      "next_id_list": [
+        110603
+      ]
+    },
+    "110504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 11,
+      "id": 110504,
+      "stage_type": 1,
+      "next_id_list": [
+        110603
+      ]
+    },
+    "110506": {
+      "row": 6,
+      "col": 5,
+      "map_id": 11,
+      "id": 110506,
+      "stage_type": 1,
+      "next_id_list": [
+        110605,
+        110607
+      ]
+    },
+    "110603": {
+      "row": 3,
+      "col": 6,
+      "map_id": 11,
+      "id": 110603,
+      "stage_type": 5,
+      "next_id_list": [
+        110704
+      ]
+    },
+    "110605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 11,
+      "id": 110605,
+      "stage_type": 4,
+      "next_id_list": [
+        110704
+      ]
+    },
+    "110607": {
+      "row": 7,
+      "col": 6,
+      "map_id": 11,
+      "id": 110607,
+      "stage_type": 5,
+      "next_id_list": [
+        110706
+      ]
+    },
+    "110704": {
+      "row": 4,
+      "col": 7,
+      "map_id": 11,
+      "id": 110704,
+      "stage_type": 2,
+      "next_id_list": [
+        110804
+      ]
+    },
+    "110706": {
+      "row": 6,
+      "col": 7,
+      "map_id": 11,
+      "id": 110706,
+      "stage_type": 1,
+      "next_id_list": [
+        110804
+      ]
+    },
+    "110804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 11,
+      "id": 110804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "120104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 12,
+      "id": 120104,
+      "stage_type": 1,
+      "next_id_list": [
+        120203,
+        120205
+      ]
+    },
+    "120203": {
+      "row": 3,
+      "col": 2,
+      "map_id": 12,
+      "id": 120203,
+      "stage_type": 2,
+      "next_id_list": [
+        120301,
+        120303
+      ]
+    },
+    "120205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 12,
+      "id": 120205,
+      "stage_type": 1,
+      "next_id_list": [
+        120306
+      ]
+    },
+    "120301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 12,
+      "id": 120301,
+      "stage_type": 4,
+      "next_id_list": [
+        120402
+      ]
+    },
+    "120303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 12,
+      "id": 120303,
+      "stage_type": 5,
+      "next_id_list": [
+        120402
+      ]
+    },
+    "120306": {
+      "row": 6,
+      "col": 3,
+      "map_id": 12,
+      "id": 120306,
+      "stage_type": 4,
+      "next_id_list": [
+        120404,
+        120407
+      ]
+    },
+    "120402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 12,
+      "id": 120402,
+      "stage_type": 2,
+      "next_id_list": [
+        120501,
+        120503
+      ]
+    },
+    "120404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 12,
+      "id": 120404,
+      "stage_type": 1,
+      "next_id_list": [
+        120505
+      ]
+    },
+    "120407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 12,
+      "id": 120407,
+      "stage_type": 2,
+      "next_id_list": [
+        120507
+      ]
+    },
+    "120501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 12,
+      "id": 120501,
+      "stage_type": 1,
+      "next_id_list": [
+        120602
+      ]
+    },
+    "120503": {
+      "row": 3,
+      "col": 5,
+      "map_id": 12,
+      "id": 120503,
+      "stage_type": 2,
+      "next_id_list": [
+        120602
+      ]
+    },
+    "120505": {
+      "row": 5,
+      "col": 5,
+      "map_id": 12,
+      "id": 120505,
+      "stage_type": 1,
+      "next_id_list": [
+        120605
+      ]
+    },
+    "120507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 12,
+      "id": 120507,
+      "stage_type": 1,
+      "next_id_list": [
+        120605,
+        120607
+      ]
+    },
+    "120602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 12,
+      "id": 120602,
+      "stage_type": 4,
+      "next_id_list": [
+        120702,
+        120704
+      ]
+    },
+    "120605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 12,
+      "id": 120605,
+      "stage_type": 5,
+      "next_id_list": [
+        120706
+      ]
+    },
+    "120607": {
+      "row": 7,
+      "col": 6,
+      "map_id": 12,
+      "id": 120607,
+      "stage_type": 4,
+      "next_id_list": [
+        120706
+      ]
+    },
+    "120702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 12,
+      "id": 120702,
+      "stage_type": 1,
+      "next_id_list": [
+        120804
+      ]
+    },
+    "120704": {
+      "row": 4,
+      "col": 7,
+      "map_id": 12,
+      "id": 120704,
+      "stage_type": 2,
+      "next_id_list": [
+        120804
+      ]
+    },
+    "120706": {
+      "row": 6,
+      "col": 7,
+      "map_id": 12,
+      "id": 120706,
+      "stage_type": 2,
+      "next_id_list": [
+        120804
+      ]
+    },
+    "120804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 12,
+      "id": 120804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "130104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 13,
+      "id": 130104,
+      "stage_type": 1,
+      "next_id_list": [
+        130203,
+        130206
+      ]
+    },
+    "130203": {
+      "row": 3,
+      "col": 2,
+      "map_id": 13,
+      "id": 130203,
+      "stage_type": 2,
+      "next_id_list": [
+        130301,
+        130304
+      ]
+    },
+    "130206": {
+      "row": 6,
+      "col": 2,
+      "map_id": 13,
+      "id": 130206,
+      "stage_type": 1,
+      "next_id_list": [
+        130307
+      ]
+    },
+    "130301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 13,
+      "id": 130301,
+      "stage_type": 5,
+      "next_id_list": [
+        130402
+      ]
+    },
+    "130304": {
+      "row": 4,
+      "col": 3,
+      "map_id": 13,
+      "id": 130304,
+      "stage_type": 4,
+      "next_id_list": [
+        130405
+      ]
+    },
+    "130307": {
+      "row": 7,
+      "col": 3,
+      "map_id": 13,
+      "id": 130307,
+      "stage_type": 4,
+      "next_id_list": [
+        130405,
+        130407
+      ]
+    },
+    "130402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 13,
+      "id": 130402,
+      "stage_type": 2,
+      "next_id_list": [
+        130501,
+        130503
+      ]
+    },
+    "130405": {
+      "row": 5,
+      "col": 4,
+      "map_id": 13,
+      "id": 130405,
+      "stage_type": 1,
+      "next_id_list": [
+        130505
+      ]
+    },
+    "130407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 13,
+      "id": 130407,
+      "stage_type": 2,
+      "next_id_list": [
+        130505,
+        130507
+      ]
+    },
+    "130501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 13,
+      "id": 130501,
+      "stage_type": 1,
+      "next_id_list": [
+        130602
+      ]
+    },
+    "130503": {
+      "row": 3,
+      "col": 5,
+      "map_id": 13,
+      "id": 130503,
+      "stage_type": 2,
+      "next_id_list": [
+        130605
+      ]
+    },
+    "130505": {
+      "row": 5,
+      "col": 5,
+      "map_id": 13,
+      "id": 130505,
+      "stage_type": 2,
+      "next_id_list": [
+        130605
+      ]
+    },
+    "130507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 13,
+      "id": 130507,
+      "stage_type": 1,
+      "next_id_list": [
+        130605
+      ]
+    },
+    "130602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 13,
+      "id": 130602,
+      "stage_type": 4,
+      "next_id_list": [
+        130702,
+        130704
+      ]
+    },
+    "130605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 13,
+      "id": 130605,
+      "stage_type": 5,
+      "next_id_list": [
+        130704,
+        130706
+      ]
+    },
+    "130702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 13,
+      "id": 130702,
+      "stage_type": 2,
+      "next_id_list": [
+        130804
+      ]
+    },
+    "130704": {
+      "row": 4,
+      "col": 7,
+      "map_id": 13,
+      "id": 130704,
+      "stage_type": 1,
+      "next_id_list": [
+        130804
+      ]
+    },
+    "130706": {
+      "row": 6,
+      "col": 7,
+      "map_id": 13,
+      "id": 130706,
+      "stage_type": 2,
+      "next_id_list": [
+        130804
+      ]
+    },
+    "130804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 13,
+      "id": 130804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "140104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 14,
+      "id": 140104,
+      "stage_type": 1,
+      "next_id_list": [
+        140202,
+        140204,
+        140206
+      ]
+    },
+    "140202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 14,
+      "id": 140202,
+      "stage_type": 2,
+      "next_id_list": [
+        140303
+      ]
+    },
+    "140204": {
+      "row": 4,
+      "col": 2,
+      "map_id": 14,
+      "id": 140204,
+      "stage_type": 1,
+      "next_id_list": [
+        140303
+      ]
+    },
+    "140206": {
+      "row": 6,
+      "col": 2,
+      "map_id": 14,
+      "id": 140206,
+      "stage_type": 2,
+      "next_id_list": [
+        140305,
+        140307
+      ]
+    },
+    "140303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 14,
+      "id": 140303,
+      "stage_type": 4,
+      "next_id_list": [
+        140401,
+        140403
+      ]
+    },
+    "140305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 14,
+      "id": 140305,
+      "stage_type": 5,
+      "next_id_list": [
+        140405
+      ]
+    },
+    "140307": {
+      "row": 7,
+      "col": 3,
+      "map_id": 14,
+      "id": 140307,
+      "stage_type": 4,
+      "next_id_list": [
+        140405
+      ]
+    },
+    "140401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 14,
+      "id": 140401,
+      "stage_type": 1,
+      "next_id_list": [
+        140501
+      ]
+    },
+    "140403": {
+      "row": 3,
+      "col": 4,
+      "map_id": 14,
+      "id": 140403,
+      "stage_type": 2,
+      "next_id_list": [
+        140501,
+        140504
+      ]
+    },
+    "140405": {
+      "row": 5,
+      "col": 4,
+      "map_id": 14,
+      "id": 140405,
+      "stage_type": 2,
+      "next_id_list": [
+        140506
+      ]
+    },
+    "140501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 14,
+      "id": 140501,
+      "stage_type": 2,
+      "next_id_list": [
+        140602
+      ]
+    },
+    "140504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 14,
+      "id": 140504,
+      "stage_type": 1,
+      "next_id_list": [
+        140604
+      ]
+    },
+    "140506": {
+      "row": 6,
+      "col": 5,
+      "map_id": 14,
+      "id": 140506,
+      "stage_type": 1,
+      "next_id_list": [
+        140604,
+        140606
+      ]
+    },
+    "140602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 14,
+      "id": 140602,
+      "stage_type": 5,
+      "next_id_list": [
+        140701,
+        140703
+      ]
+    },
+    "140604": {
+      "row": 4,
+      "col": 6,
+      "map_id": 14,
+      "id": 140604,
+      "stage_type": 5,
+      "next_id_list": [
+        140703
+      ]
+    },
+    "140606": {
+      "row": 6,
+      "col": 6,
+      "map_id": 14,
+      "id": 140606,
+      "stage_type": 4,
+      "next_id_list": [
+        140705
+      ]
+    },
+    "140701": {
+      "row": 1,
+      "col": 7,
+      "map_id": 14,
+      "id": 140701,
+      "stage_type": 1,
+      "next_id_list": [
+        140803
+      ]
+    },
+    "140703": {
+      "row": 3,
+      "col": 7,
+      "map_id": 14,
+      "id": 140703,
+      "stage_type": 2,
+      "next_id_list": [
+        140803
+      ]
+    },
+    "140705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 14,
+      "id": 140705,
+      "stage_type": 2,
+      "next_id_list": [
+        140803
+      ]
+    },
+    "140803": {
+      "row": 3,
+      "col": 8,
+      "map_id": 14,
+      "id": 140803,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "150104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 15,
+      "id": 150104,
+      "stage_type": 1,
+      "next_id_list": [
+        150202,
+        150204,
+        150206
+      ]
+    },
+    "150202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 15,
+      "id": 150202,
+      "stage_type": 1,
+      "next_id_list": [
+        150302
+      ]
+    },
+    "150204": {
+      "row": 4,
+      "col": 2,
+      "map_id": 15,
+      "id": 150204,
+      "stage_type": 2,
+      "next_id_list": [
+        150305
+      ]
+    },
+    "150206": {
+      "row": 6,
+      "col": 2,
+      "map_id": 15,
+      "id": 150206,
+      "stage_type": 1,
+      "next_id_list": [
+        150305
+      ]
+    },
+    "150302": {
+      "row": 2,
+      "col": 3,
+      "map_id": 15,
+      "id": 150302,
+      "stage_type": 4,
+      "next_id_list": [
+        150401,
+        150403
+      ]
+    },
+    "150305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 15,
+      "id": 150305,
+      "stage_type": 4,
+      "next_id_list": [
+        150405,
+        150407
+      ]
+    },
+    "150401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 15,
+      "id": 150401,
+      "stage_type": 2,
+      "next_id_list": [
+        150502
+      ]
+    },
+    "150403": {
+      "row": 3,
+      "col": 4,
+      "map_id": 15,
+      "id": 150403,
+      "stage_type": 1,
+      "next_id_list": [
+        150502
+      ]
+    },
+    "150405": {
+      "row": 5,
+      "col": 4,
+      "map_id": 15,
+      "id": 150405,
+      "stage_type": 1,
+      "next_id_list": [
+        150505
+      ]
+    },
+    "150407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 15,
+      "id": 150407,
+      "stage_type": 2,
+      "next_id_list": [
+        150505
+      ]
+    },
+    "150502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 15,
+      "id": 150502,
+      "stage_type": 2,
+      "next_id_list": [
+        150602,
+        150604
+      ]
+    },
+    "150505": {
+      "row": 5,
+      "col": 5,
+      "map_id": 15,
+      "id": 150505,
+      "stage_type": 1,
+      "next_id_list": [
+        150607
+      ]
+    },
+    "150602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 15,
+      "id": 150602,
+      "stage_type": 4,
+      "next_id_list": [
+        150703
+      ]
+    },
+    "150604": {
+      "row": 4,
+      "col": 6,
+      "map_id": 15,
+      "id": 150604,
+      "stage_type": 5,
+      "next_id_list": [
+        150705
+      ]
+    },
+    "150607": {
+      "row": 7,
+      "col": 6,
+      "map_id": 15,
+      "id": 150607,
+      "stage_type": 4,
+      "next_id_list": [
+        150705
+      ]
+    },
+    "150703": {
+      "row": 3,
+      "col": 7,
+      "map_id": 15,
+      "id": 150703,
+      "stage_type": 2,
+      "next_id_list": [
+        150804
+      ]
+    },
+    "150705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 15,
+      "id": 150705,
+      "stage_type": 2,
+      "next_id_list": [
+        150804
+      ]
+    },
+    "150804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 15,
+      "id": 150804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "160104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 16,
+      "id": 160104,
+      "stage_type": 1,
+      "next_id_list": [
+        160202,
+        160205
+      ]
+    },
+    "160202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 16,
+      "id": 160202,
+      "stage_type": 2,
+      "next_id_list": [
+        160301
+      ]
+    },
+    "160205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 16,
+      "id": 160205,
+      "stage_type": 1,
+      "next_id_list": [
+        160303,
+        160305
+      ]
+    },
+    "160301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 16,
+      "id": 160301,
+      "stage_type": 5,
+      "next_id_list": [
+        160402
+      ]
+    },
+    "160303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 16,
+      "id": 160303,
+      "stage_type": 4,
+      "next_id_list": [
+        160402
+      ]
+    },
+    "160305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 16,
+      "id": 160305,
+      "stage_type": 4,
+      "next_id_list": [
+        160404,
+        160407
+      ]
+    },
+    "160402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 16,
+      "id": 160402,
+      "stage_type": 2,
+      "next_id_list": [
+        160502,
+        160504
+      ]
+    },
+    "160404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 16,
+      "id": 160404,
+      "stage_type": 2,
+      "next_id_list": [
+        160504
+      ]
+    },
+    "160407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 16,
+      "id": 160407,
+      "stage_type": 1,
+      "next_id_list": [
+        160506
+      ]
+    },
+    "160502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 16,
+      "id": 160502,
+      "stage_type": 1,
+      "next_id_list": [
+        160603
+      ]
+    },
+    "160504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 16,
+      "id": 160504,
+      "stage_type": 2,
+      "next_id_list": [
+        160603
+      ]
+    },
+    "160506": {
+      "row": 6,
+      "col": 5,
+      "map_id": 16,
+      "id": 160506,
+      "stage_type": 2,
+      "next_id_list": [
+        160605,
+        160607
+      ]
+    },
+    "160603": {
+      "row": 3,
+      "col": 6,
+      "map_id": 16,
+      "id": 160603,
+      "stage_type": 4,
+      "next_id_list": [
+        160704
+      ]
+    },
+    "160605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 16,
+      "id": 160605,
+      "stage_type": 5,
+      "next_id_list": [
+        160704
+      ]
+    },
+    "160607": {
+      "row": 7,
+      "col": 6,
+      "map_id": 16,
+      "id": 160607,
+      "stage_type": 4,
+      "next_id_list": [
+        160706
+      ]
+    },
+    "160704": {
+      "row": 4,
+      "col": 7,
+      "map_id": 16,
+      "id": 160704,
+      "stage_type": 2,
+      "next_id_list": [
+        160804
+      ]
+    },
+    "160706": {
+      "row": 6,
+      "col": 7,
+      "map_id": 16,
+      "id": 160706,
+      "stage_type": 1,
+      "next_id_list": [
+        160804
+      ]
+    },
+    "160804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 16,
+      "id": 160804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "170104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 17,
+      "id": 170104,
+      "stage_type": 1,
+      "next_id_list": [
+        170203,
+        170205
+      ]
+    },
+    "170203": {
+      "row": 3,
+      "col": 2,
+      "map_id": 17,
+      "id": 170203,
+      "stage_type": 2,
+      "next_id_list": [
+        170301,
+        170303
+      ]
+    },
+    "170205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 17,
+      "id": 170205,
+      "stage_type": 1,
+      "next_id_list": [
+        170306
+      ]
+    },
+    "170301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 17,
+      "id": 170301,
+      "stage_type": 5,
+      "next_id_list": [
+        170402
+      ]
+    },
+    "170303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 17,
+      "id": 170303,
+      "stage_type": 4,
+      "next_id_list": [
+        170402
+      ]
+    },
+    "170306": {
+      "row": 6,
+      "col": 3,
+      "map_id": 17,
+      "id": 170306,
+      "stage_type": 4,
+      "next_id_list": [
+        170404,
+        170407
+      ]
+    },
+    "170402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 17,
+      "id": 170402,
+      "stage_type": 2,
+      "next_id_list": [
+        170501,
+        170503
+      ]
+    },
+    "170404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 17,
+      "id": 170404,
+      "stage_type": 2,
+      "next_id_list": [
+        170505
+      ]
+    },
+    "170407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 17,
+      "id": 170407,
+      "stage_type": 1,
+      "next_id_list": [
+        170507
+      ]
+    },
+    "170501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 17,
+      "id": 170501,
+      "stage_type": 1,
+      "next_id_list": [
+        170602
+      ]
+    },
+    "170503": {
+      "row": 3,
+      "col": 5,
+      "map_id": 17,
+      "id": 170503,
+      "stage_type": 2,
+      "next_id_list": [
+        170602
+      ]
+    },
+    "170505": {
+      "row": 5,
+      "col": 5,
+      "map_id": 17,
+      "id": 170505,
+      "stage_type": 1,
+      "next_id_list": [
+        170605
+      ]
+    },
+    "170507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 17,
+      "id": 170507,
+      "stage_type": 2,
+      "next_id_list": [
+        170605,
+        170607
+      ]
+    },
+    "170602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 17,
+      "id": 170602,
+      "stage_type": 4,
+      "next_id_list": [
+        170702,
+        170704
+      ]
+    },
+    "170605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 17,
+      "id": 170605,
+      "stage_type": 4,
+      "next_id_list": [
+        170706
+      ]
+    },
+    "170607": {
+      "row": 7,
+      "col": 6,
+      "map_id": 17,
+      "id": 170607,
+      "stage_type": 5,
+      "next_id_list": [
+        170706
+      ]
+    },
+    "170702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 17,
+      "id": 170702,
+      "stage_type": 2,
+      "next_id_list": [
+        170804
+      ]
+    },
+    "170704": {
+      "row": 4,
+      "col": 7,
+      "map_id": 17,
+      "id": 170704,
+      "stage_type": 1,
+      "next_id_list": [
+        170804
+      ]
+    },
+    "170706": {
+      "row": 6,
+      "col": 7,
+      "map_id": 17,
+      "id": 170706,
+      "stage_type": 2,
+      "next_id_list": [
+        170804
+      ]
+    },
+    "170804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 17,
+      "id": 170804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "180104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 18,
+      "id": 180104,
+      "stage_type": 1,
+      "next_id_list": [
+        180202,
+        180205
+      ]
+    },
+    "180202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 18,
+      "id": 180202,
+      "stage_type": 1,
+      "next_id_list": [
+        180303
+      ]
+    },
+    "180205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 18,
+      "id": 180205,
+      "stage_type": 2,
+      "next_id_list": [
+        180305
+      ]
+    },
+    "180303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 18,
+      "id": 180303,
+      "stage_type": 4,
+      "next_id_list": [
+        180402
+      ]
+    },
+    "180305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 18,
+      "id": 180305,
+      "stage_type": 5,
+      "next_id_list": [
+        180404,
+        180406
+      ]
+    },
+    "180402": {
+      "row": 2,
+      "col": 4,
+      "map_id": 18,
+      "id": 180402,
+      "stage_type": 2,
+      "next_id_list": [
+        180501,
+        180503
+      ]
+    },
+    "180404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 18,
+      "id": 180404,
+      "stage_type": 2,
+      "next_id_list": [
+        180503
+      ]
+    },
+    "180406": {
+      "row": 6,
+      "col": 4,
+      "map_id": 18,
+      "id": 180406,
+      "stage_type": 1,
+      "next_id_list": [
+        180505,
+        180507
+      ]
+    },
+    "180501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 18,
+      "id": 180501,
+      "stage_type": 1,
+      "next_id_list": [
+        180602
+      ]
+    },
+    "180503": {
+      "row": 3,
+      "col": 5,
+      "map_id": 18,
+      "id": 180503,
+      "stage_type": 2,
+      "next_id_list": [
+        180602
+      ]
+    },
+    "180505": {
+      "row": 5,
+      "col": 5,
+      "map_id": 18,
+      "id": 180505,
+      "stage_type": 1,
+      "next_id_list": [
+        180605
+      ]
+    },
+    "180507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 18,
+      "id": 180507,
+      "stage_type": 2,
+      "next_id_list": [
+        180605
+      ]
+    },
+    "180602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 18,
+      "id": 180602,
+      "stage_type": 5,
+      "next_id_list": [
+        180702
+      ]
+    },
+    "180605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 18,
+      "id": 180605,
+      "stage_type": 4,
+      "next_id_list": [
+        180704,
+        180706
+      ]
+    },
+    "180702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 18,
+      "id": 180702,
+      "stage_type": 1,
+      "next_id_list": [
+        180804
+      ]
+    },
+    "180704": {
+      "row": 4,
+      "col": 7,
+      "map_id": 18,
+      "id": 180704,
+      "stage_type": 1,
+      "next_id_list": [
+        180804
+      ]
+    },
+    "180706": {
+      "row": 6,
+      "col": 7,
+      "map_id": 18,
+      "id": 180706,
+      "stage_type": 2,
+      "next_id_list": [
+        180804
+      ]
+    },
+    "180804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 18,
+      "id": 180804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "190104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 19,
+      "id": 190104,
+      "stage_type": 1,
+      "next_id_list": [
+        190202,
+        190205
+      ]
+    },
+    "190202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 19,
+      "id": 190202,
+      "stage_type": 2,
+      "next_id_list": [
+        190301,
+        190303
+      ]
+    },
+    "190205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 19,
+      "id": 190205,
+      "stage_type": 1,
+      "next_id_list": [
+        190305
+      ]
+    },
+    "190301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 19,
+      "id": 190301,
+      "stage_type": 4,
+      "next_id_list": [
+        190401
+      ]
+    },
+    "190303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 19,
+      "id": 190303,
+      "stage_type": 5,
+      "next_id_list": [
+        190404
+      ]
+    },
+    "190305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 19,
+      "id": 190305,
+      "stage_type": 4,
+      "next_id_list": [
+        190404,
+        190406
+      ]
+    },
+    "190401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 19,
+      "id": 190401,
+      "stage_type": 2,
+      "next_id_list": [
+        190502
+      ]
+    },
+    "190404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 19,
+      "id": 190404,
+      "stage_type": 2,
+      "next_id_list": [
+        190502,
+        190504
+      ]
+    },
+    "190406": {
+      "row": 6,
+      "col": 4,
+      "map_id": 19,
+      "id": 190406,
+      "stage_type": 1,
+      "next_id_list": [
+        190507
+      ]
+    },
+    "190502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 19,
+      "id": 190502,
+      "stage_type": 1,
+      "next_id_list": [
+        190601,
+        190603
+      ]
+    },
+    "190504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 19,
+      "id": 190504,
+      "stage_type": 2,
+      "next_id_list": [
+        190605
+      ]
+    },
+    "190507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 19,
+      "id": 190507,
+      "stage_type": 2,
+      "next_id_list": [
+        190605
+      ]
+    },
+    "190601": {
+      "row": 1,
+      "col": 6,
+      "map_id": 19,
+      "id": 190601,
+      "stage_type": 4,
+      "next_id_list": [
+        190702
+      ]
+    },
+    "190603": {
+      "row": 3,
+      "col": 6,
+      "map_id": 19,
+      "id": 190603,
+      "stage_type": 5,
+      "next_id_list": [
+        190702,
+        190705
+      ]
+    },
+    "190605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 19,
+      "id": 190605,
+      "stage_type": 4,
+      "next_id_list": [
+        190705
+      ]
+    },
+    "190702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 19,
+      "id": 190702,
+      "stage_type": 2,
+      "next_id_list": [
+        190804
+      ]
+    },
+    "190705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 19,
+      "id": 190705,
+      "stage_type": 1,
+      "next_id_list": [
+        190804
+      ]
+    },
+    "190804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 19,
+      "id": 190804,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "200104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 20,
+      "id": 200104,
+      "stage_type": 1,
+      "next_id_list": [
+        200202,
+        200205
+      ]
+    },
+    "200202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 20,
+      "id": 200202,
+      "stage_type": 2,
+      "next_id_list": [
+        200301,
+        200303
+      ]
+    },
+    "200205": {
+      "row": 5,
+      "col": 2,
+      "map_id": 20,
+      "id": 200205,
+      "stage_type": 1,
+      "next_id_list": [
+        200305
+      ]
+    },
+    "200301": {
+      "row": 1,
+      "col": 3,
+      "map_id": 20,
+      "id": 200301,
+      "stage_type": 5,
+      "next_id_list": [
+        200401
+      ]
+    },
+    "200303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 20,
+      "id": 200303,
+      "stage_type": 4,
+      "next_id_list": [
+        200404
+      ]
+    },
+    "200305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 20,
+      "id": 200305,
+      "stage_type": 4,
+      "next_id_list": [
+        200404,
+        200406
+      ]
+    },
+    "200401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 20,
+      "id": 200401,
+      "stage_type": 1,
+      "next_id_list": [
+        200502
+      ]
+    },
+    "200404": {
+      "row": 4,
+      "col": 4,
+      "map_id": 20,
+      "id": 200404,
+      "stage_type": 2,
+      "next_id_list": [
+        200502,
+        200504
+      ]
+    },
+    "200406": {
+      "row": 6,
+      "col": 4,
+      "map_id": 20,
+      "id": 200406,
+      "stage_type": 1,
+      "next_id_list": [
+        200507
+      ]
+    },
+    "200502": {
+      "row": 2,
+      "col": 5,
+      "map_id": 20,
+      "id": 200502,
+      "stage_type": 2,
+      "next_id_list": [
+        200601,
+        200603
+      ]
+    },
+    "200504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 20,
+      "id": 200504,
+      "stage_type": 1,
+      "next_id_list": [
+        200605
+      ]
+    },
+    "200507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 20,
+      "id": 200507,
+      "stage_type": 2,
+      "next_id_list": [
+        200605
+      ]
+    },
+    "200601": {
+      "row": 1,
+      "col": 6,
+      "map_id": 20,
+      "id": 200601,
+      "stage_type": 4,
+      "next_id_list": [
+        200702
+      ]
+    },
+    "200603": {
+      "row": 3,
+      "col": 6,
+      "map_id": 20,
+      "id": 200603,
+      "stage_type": 5,
+      "next_id_list": [
+        200702,
+        200705
+      ]
+    },
+    "200605": {
+      "row": 5,
+      "col": 6,
+      "map_id": 20,
+      "id": 200605,
+      "stage_type": 4,
+      "next_id_list": [
+        200705
+      ]
+    },
+    "200702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 20,
+      "id": 200702,
+      "stage_type": 2,
+      "next_id_list": [
+        200803
+      ]
+    },
+    "200705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 20,
+      "id": 200705,
+      "stage_type": 1,
+      "next_id_list": [
+        200803
+      ]
+    },
+    "200803": {
+      "row": 3,
+      "col": 8,
+      "map_id": 20,
+      "id": 200803,
+      "stage_type": 3,
+      "next_id_list": {}
+    },
+    "210104": {
+      "row": 4,
+      "col": 1,
+      "map_id": 21,
+      "id": 210104,
+      "stage_type": 1,
+      "next_id_list": [
+        210202,
+        210204,
+        210206
+      ]
+    },
+    "210202": {
+      "row": 2,
+      "col": 2,
+      "map_id": 21,
+      "id": 210202,
+      "stage_type": 2,
+      "next_id_list": [
+        210303
+      ]
+    },
+    "210204": {
+      "row": 4,
+      "col": 2,
+      "map_id": 21,
+      "id": 210204,
+      "stage_type": 1,
+      "next_id_list": [
+        210303
+      ]
+    },
+    "210206": {
+      "row": 6,
+      "col": 2,
+      "map_id": 21,
+      "id": 210206,
+      "stage_type": 2,
+      "next_id_list": [
+        210305
+      ]
+    },
+    "210303": {
+      "row": 3,
+      "col": 3,
+      "map_id": 21,
+      "id": 210303,
+      "stage_type": 4,
+      "next_id_list": [
+        210401,
+        210403
+      ]
+    },
+    "210305": {
+      "row": 5,
+      "col": 3,
+      "map_id": 21,
+      "id": 210305,
+      "stage_type": 5,
+      "next_id_list": [
+        210405,
+        210407
+      ]
+    },
+    "210401": {
+      "row": 1,
+      "col": 4,
+      "map_id": 21,
+      "id": 210401,
+      "stage_type": 2,
+      "next_id_list": [
+        210501
+      ]
+    },
+    "210403": {
+      "row": 3,
+      "col": 4,
+      "map_id": 21,
+      "id": 210403,
+      "stage_type": 1,
+      "next_id_list": [
+        210504
+      ]
+    },
+    "210405": {
+      "row": 5,
+      "col": 4,
+      "map_id": 21,
+      "id": 210405,
+      "stage_type": 1,
+      "next_id_list": [
+        210504
+      ]
+    },
+    "210407": {
+      "row": 7,
+      "col": 4,
+      "map_id": 21,
+      "id": 210407,
+      "stage_type": 2,
+      "next_id_list": [
+        210507
+      ]
+    },
+    "210501": {
+      "row": 1,
+      "col": 5,
+      "map_id": 21,
+      "id": 210501,
+      "stage_type": 2,
+      "next_id_list": [
+        210602
+      ]
+    },
+    "210504": {
+      "row": 4,
+      "col": 5,
+      "map_id": 21,
+      "id": 210504,
+      "stage_type": 1,
+      "next_id_list": [
+        210602,
+        210604
+      ]
+    },
+    "210507": {
+      "row": 7,
+      "col": 5,
+      "map_id": 21,
+      "id": 210507,
+      "stage_type": 2,
+      "next_id_list": [
+        210606
+      ]
+    },
+    "210602": {
+      "row": 2,
+      "col": 6,
+      "map_id": 21,
+      "id": 210602,
+      "stage_type": 5,
+      "next_id_list": [
+        210702
+      ]
+    },
+    "210604": {
+      "row": 4,
+      "col": 6,
+      "map_id": 21,
+      "id": 210604,
+      "stage_type": 4,
+      "next_id_list": [
+        210705
+      ]
+    },
+    "210606": {
+      "row": 6,
+      "col": 6,
+      "map_id": 21,
+      "id": 210606,
+      "stage_type": 5,
+      "next_id_list": [
+        210705
+      ]
+    },
+    "210702": {
+      "row": 2,
+      "col": 7,
+      "map_id": 21,
+      "id": 210702,
+      "stage_type": 2,
+      "next_id_list": [
+        210804
+      ]
+    },
+    "210705": {
+      "row": 5,
+      "col": 7,
+      "map_id": 21,
+      "id": 210705,
+      "stage_type": 2,
+      "next_id_list": [
+        210804
+      ]
+    },
+    "210804": {
+      "row": 4,
+      "col": 8,
+      "map_id": 21,
+      "id": 210804,
+      "stage_type": 3,
+      "next_id_list": {}
+    }
+  },
+  "points": {
+    "1": {
+      "stage_type": 1,
+      "icon": "bg_white",
+      "stage_point": [
+        10,
+        10,
+        10,
+        15,
+        15,
+        15,
+        20,
+        20
+      ]
+    },
+    "2": {
+      "stage_type": 2,
+      "icon": "bg_purple",
+      "stage_point": [
+        20,
+        20,
+        20,
+        30,
+        30,
+        30,
+        40,
+        40
+      ]
+    },
+    "3": {
+      "stage_type": 3,
+      "icon": "bg_bossRed",
+      "stage_point": [
+        40,
+        40,
+        40,
+        60,
+        60,
+        60,
+        80,
+        80
+      ]
+    },
+    "4": {
+      "stage_type": 4,
+      "icon": "bg_yellow",
+      "stage_point": {}
+    },
+    "5": {
+      "stage_type": 5,
+      "icon": "bg_green",
+      "stage_point": {}
+    }
+  },
+  "items": {
+    "101": {
+      "id": 101,
+      "name": "攻击力增加",
+      "item_type": 1,
+      "icon": "33",
+      "desc": "攻击力提高%s%%",
+      "params": [
+        357,
+        1,
+        3
+      ]
+    },
+    "102": {
+      "id": 102,
+      "name": "防御力增加",
+      "item_type": 1,
+      "icon": "34",
+      "desc": "防御力提高%s%%",
+      "params": [
+        358,
+        1,
+        3
+      ]
+    },
+    "103": {
+      "id": 103,
+      "name": "暴击率增加",
+      "item_type": 1,
+      "icon": "31",
+      "desc": "会心率提高%s%%",
+      "params": [
+        359,
+        1,
+        3
+      ]
+    },
+    "104": {
+      "id": 104,
+      "name": "暴击伤害增加",
+      "item_type": 1,
+      "icon": "32",
+      "desc": "会心伤害提高%s%%",
+      "params": [
+        360,
+        1,
+        3
+      ]
+    },
+    "1001": {
+      "id": 1001,
+      "name": "虚时回溯·还原",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "进入修正模式时，修正者的机制值（怒气、能量、印记、神能、协律）变为满值。",
+      "params": [
+        517,
+        1,
+        3
+      ]
+    },
+    "1002": {
+      "id": 1002,
+      "name": "虚时回溯·读取",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "退出修正模式后，修正者的机制值（怒气、能量、印记、神能、协律）变为满值。",
+      "params": [
+        518,
+        1,
+        3
+      ]
+    },
+    "1003": {
+      "id": 1003,
+      "name": "动量重置·全域",
+      "item_type": 2,
+      "icon": "6",
+      "desc": "战斗开始时，修正者根据机制类型获得不同机制值，神能、能量、怒气、协律获得30点，印记获得1点。",
+      "params": [
+        501,
+        1,
+        3
+      ]
+    },
+    "1004": {
+      "id": 1004,
+      "name": "动量重置·奥义",
+      "item_type": 2,
+      "icon": "6",
+      "desc": "战斗开始时，修正者在10秒内奥义值获得率提高100%。",
+      "params": [
+        502,
+        1,
+        3
+      ]
+    },
+    "1005": {
+      "id": 1005,
+      "name": "动量重置·神格",
+      "item_type": 2,
+      "icon": "6",
+      "desc": "战斗开始第一次获得评分后，修正等级立即到达S级。",
+      "params": [
+        503,
+        1,
+        3
+      ]
+    },
+    "1006": {
+      "id": 1006,
+      "name": "动量重置·绝缘",
+      "item_type": 2,
+      "icon": "6",
+      "desc": "战斗开始时，修正者获得15秒的霸体。",
+      "params": [
+        504,
+        1,
+        3
+      ]
+    },
+    "1007": {
+      "id": 1007,
+      "name": "动量重置·虹吸",
+      "item_type": 2,
+      "icon": "6",
+      "desc": "修正者施放奥义时，该修正者恢复最大生命值的5%。",
+      "params": [
+        529,
+        1,
+        3
+      ]
+    },
+    "2001": {
+      "id": 2001,
+      "name": "多维共鸣·奥山",
+      "item_type": 2,
+      "icon": "17",
+      "desc": "奥山系修正者造成的伤害提高25%。",
+      "params": [
+        198,
+        1,
+        3
+      ]
+    },
+    "2002": {
+      "id": 2002,
+      "name": "多维共鸣·尼罗",
+      "item_type": 2,
+      "icon": "17",
+      "desc": "尼罗系修正者造成的伤害提高25%。",
+      "params": [
+        199,
+        1,
+        3
+      ]
+    },
+    "2003": {
+      "id": 2003,
+      "name": "多维共鸣·真樱",
+      "item_type": 2,
+      "icon": "17",
+      "desc": "真樱系修正者造成的伤害提高25%。",
+      "params": [
+        200,
+        1,
+        3
+      ]
+    },
+    "2004": {
+      "id": 2004,
+      "name": "多维共鸣·圣树",
+      "item_type": 2,
+      "icon": "17",
+      "desc": "圣树系修正者造成的伤害提高25%。",
+      "params": [
+        201,
+        1,
+        3
+      ]
+    },
+    "2005": {
+      "id": 2005,
+      "name": "多维共鸣·众星",
+      "item_type": 2,
+      "icon": "17",
+      "desc": "众星系修正者造成的伤害提高25%。",
+      "params": [
+        202,
+        1,
+        3
+      ]
+    },
+    "2006": {
+      "id": 2006,
+      "name": "完美流体·怒流",
+      "item_type": 2,
+      "icon": "20",
+      "desc": "队内怒气类型修正者触发闪避效果后，该修正者在10秒内怒气获得率提高100%。",
+      "params": [
+        506,
+        1,
+        3
+      ]
+    },
+    "2007": {
+      "id": 2007,
+      "name": "完美流体·充能",
+      "item_type": 2,
+      "icon": "20",
+      "desc": "队内能量类型修正者触发闪避效果后，该修正者获得50点能量。",
+      "params": [
+        507,
+        1,
+        3
+      ]
+    },
+    "2008": {
+      "id": 2008,
+      "name": "完美流体·回返",
+      "item_type": 2,
+      "icon": "20",
+      "desc": "队内印记类型修正者触发闪避效果后，该修正者在下次施放相应技能后，返还该技能消耗的所有印记。",
+      "params": [
+        508,
+        1,
+        3
+      ]
+    },
+    "2009": {
+      "id": 2009,
+      "name": "完美流体·补全",
+      "item_type": 2,
+      "icon": "20",
+      "desc": "队内神能类型修正者触发闪避效果后，该修正者获得50点神能。",
+      "params": [
+        509,
+        1,
+        3
+      ]
+    },
+    "2010": {
+      "id": 2010,
+      "name": "完美流体·裂变",
+      "item_type": 2,
+      "icon": "20",
+      "desc": "修正者触发闪避效果后，重置该修正者技能三的冷却时间。",
+      "params": [
+        510,
+        1,
+        3
+      ]
+    },
+    "3004": {
+      "id": 3004,
+      "name": "聚变反应",
+      "item_type": 2,
+      "icon": "9",
+      "desc": "修正者奥义值获得率提高30%。",
+      "params": [
+        239,
+        1,
+        3
+      ]
+    },
+    "3005": {
+      "id": 3005,
+      "name": "广域熵增",
+      "item_type": 2,
+      "icon": "10",
+      "desc": "修正者怒气获得率提高50%。",
+      "params": [
+        179,
+        1,
+        3
+      ]
+    },
+    "3006": {
+      "id": 3006,
+      "name": "质能转换",
+      "item_type": 2,
+      "icon": "11",
+      "desc": "修正者能量获得率提高50%。",
+      "params": [
+        180,
+        1,
+        3
+      ]
+    },
+    "3007": {
+      "id": 3007,
+      "name": "以太浪潮",
+      "item_type": 2,
+      "icon": "13",
+      "desc": "修正者神能获得率提高50%。",
+      "params": [
+        181,
+        1,
+        3
+      ]
+    },
+    "3008": {
+      "id": 3008,
+      "name": "超量演算",
+      "item_type": 2,
+      "icon": "12",
+      "desc": "修正者获取印记时有50%概率多获取1个。",
+      "params": [
+        182,
+        1,
+        3
+      ]
+    },
+    "3009": {
+      "id": 3009,
+      "name": "散射光谱",
+      "item_type": 2,
+      "icon": "16",
+      "desc": "修正者受到的治疗效果提高25%。",
+      "params": [
+        235,
+        2,
+        3
+      ]
+    },
+    "3010": {
+      "id": 3010,
+      "name": "静止电场",
+      "item_type": 2,
+      "icon": "18",
+      "desc": "修正者闪避消耗的能量减少25%。",
+      "params": [
+        177,
+        1,
+        3
+      ]
+    },
+    "3011": {
+      "id": 3011,
+      "name": "超导磁共振",
+      "item_type": 2,
+      "icon": "19",
+      "desc": "修正者闪避能量恢复速度提高50%。",
+      "params": [
+        547,
+        1,
+        3
+      ]
+    },
+    "3012": {
+      "id": 3012,
+      "name": "急速超算",
+      "item_type": 2,
+      "icon": "20",
+      "desc": "修正者触发闪避效果后，全队回复3%的最大生命值。",
+      "params": [
+        512,
+        1,
+        3
+      ]
+    },
+    "3013": {
+      "id": 3013,
+      "name": "即时模拟",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "修正者施放奥义后，重置该修正者随机一个处于冷却中的技能。",
+      "params": [
+        530,
+        1,
+        3
+      ]
+    },
+    "4001": {
+      "id": 4001,
+      "name": "螺旋滤网",
+      "item_type": 2,
+      "icon": "8",
+      "desc": "修正等级的积累速度提高30%。",
+      "params": [
+        230,
+        1,
+        3
+      ]
+    },
+    "4002": {
+      "id": 4002,
+      "name": "波函数坍缩",
+      "item_type": 2,
+      "icon": "4",
+      "desc": "修正者造成的最终伤害提高25%。",
+      "params": [
+        237,
+        2,
+        3
+      ]
+    },
+    "4003": {
+      "id": 4003,
+      "name": "虚时回溯·更新",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "进入修正模式时，修正者的奥义值变为满值。",
+      "params": [
+        519,
+        1,
+        3
+      ]
+    },
+    "4004": {
+      "id": 4004,
+      "name": "虚时回溯·重置",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "进入修正模式时，重置修正者所有技能和奥义的冷却时间。",
+      "params": [
+        520,
+        1,
+        3
+      ]
+    },
+    "4005": {
+      "id": 4005,
+      "name": "虚时回溯·同调",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "退出修正模式后，重置修正者所有技能和奥义的冷却时间。",
+      "params": [
+        521,
+        1,
+        3
+      ]
+    },
+    "4006": {
+      "id": 4006,
+      "name": "虚时回溯·储能",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "进入修正模式时，修正者恢复自身最大生命值的10%。",
+      "params": [
+        522,
+        1,
+        3
+      ]
+    },
+    "4007": {
+      "id": 4007,
+      "name": "虚时回溯·解放",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "退出修正模式后，根据敌人在修正模式中受到的伤害总量，恢复修正者对应百分比的生命值。",
+      "params": [
+        523,
+        1,
+        3
+      ]
+    },
+    "4008": {
+      "id": 4008,
+      "name": "虚时回溯·再驱动",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "修正模式的持续时间延长6秒。",
+      "params": [
+        524,
+        1,
+        3
+      ]
+    },
+    "4009": {
+      "id": 4009,
+      "name": "虚时回溯·归档",
+      "item_type": 2,
+      "icon": "21",
+      "desc": "退出修正模式后，再对敌人造成一次相当于敌人在该次修正模式中受到伤害总量20%的追加伤害。",
+      "params": [
+        525,
+        1,
+        3
+      ]
+    },
+    "4010": {
+      "id": 4010,
+      "name": "完美流体·跃升",
+      "item_type": 2,
+      "icon": "20",
+      "desc": "修正者触发闪避效果后，局内修正等级立即提升至Ω级。",
+      "params": [
+        515,
+        1,
+        3
+      ]
+    },
+    "4011": {
+      "id": 4011,
+      "name": "完美流体·微波",
+      "item_type": 2,
+      "icon": "20",
+      "desc": "修正者触发闪避效果后，该修正者持续蓄力类技能的蓄力速度提升40%，保持到战斗结束，最多叠加3次。",
+      "params": [
+        516,
+        1,
+        3
+      ]
+    },
+    "4012": {
+      "id": 4012,
+      "name": "光子跃迁·功率",
+      "item_type": 2,
+      "icon": "1",
+      "desc": "怒气类型修正者所有技能的怒气消耗降低30%。",
+      "params": [
+        535,
+        1,
+        3
+      ]
+    },
+    "4013": {
+      "id": 4013,
+      "name": "光子跃迁·极速",
+      "item_type": 2,
+      "icon": "1",
+      "desc": "怒气类型修正者每秒获得3点怒气。",
+      "params": [
+        536,
+        1,
+        3
+      ]
+    },
+    "4014": {
+      "id": 4014,
+      "name": "光子跃迁·磁暴",
+      "item_type": 2,
+      "icon": "1",
+      "desc": "能量类型修正者能量获得率提高30%。",
+      "params": [
+        537,
+        1,
+        3
+      ]
+    },
+    "4015": {
+      "id": 4015,
+      "name": "光子跃迁·熔蚀",
+      "item_type": 2,
+      "icon": "1",
+      "desc": "能量类型修正者所有技能的能量消耗降低30%。",
+      "params": [
+        538,
+        1,
+        3
+      ]
+    },
+    "4016": {
+      "id": 4016,
+      "name": "光子跃迁·阈值",
+      "item_type": 2,
+      "icon": "1",
+      "desc": "印记类型修正者触发打断补偿将额外获取1个印记，且7秒内无法再次触发该效果。",
+      "params": [
+        539,
+        1,
+        3
+      ]
+    },
+    "4017": {
+      "id": 4017,
+      "name": "光子跃迁·赋印",
+      "item_type": 2,
+      "icon": "1",
+      "desc": "印记类型修正者使用消耗印记的技能后，立即恢复1个印记，该效果每7秒触发一次。",
+      "params": [
+        540,
+        1,
+        3
+      ]
+    },
+    "4018": {
+      "id": 4018,
+      "name": "光子跃迁·骤雷",
+      "item_type": 2,
+      "icon": "1",
+      "desc": "神能类型修正者神能获得率提高30%。",
+      "params": [
+        541,
+        1,
+        3
+      ]
+    },
+    "4019": {
+      "id": 4019,
+      "name": "光子跃迁·神铭",
+      "item_type": 2,
+      "icon": "1",
+      "desc": "神能充满时恢复该修正者攻击力30%的生命值，该效果每6秒触发一次。",
+      "params": [
+        542,
+        1,
+        3
+      ]
+    }
+  },
+  "tasks": {
+    "1": {
+      "id": 1,
+      "need": 2,
+      "condition": 1,
+      "des": "通关第2层的关卡"
+    },
+    "2": {
+      "id": 2,
+      "need": 5,
+      "condition": 1,
+      "des": "通关第5层的关卡"
+    },
+    "3": {
+      "id": 3,
+      "need": 8,
+      "condition": 1,
+      "des": "通关第8层的关卡"
+    },
+    "4": {
+      "id": 4,
+      "need": 40,
+      "condition": 2,
+      "des": "探索度达到40"
+    },
+    "5": {
+      "id": 5,
+      "need": 100,
+      "condition": 2,
+      "des": "探索度达到100"
+    },
+    "6": {
+      "id": 6,
+      "need": 180,
+      "condition": 2,
+      "des": "探索度达到180"
+    }
+  },
+  "stages": {
+    "2040001": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040001,
+      "map": "2040001",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040002": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040002,
+      "map": "2040002",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040003": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040003,
+      "map": "2040003",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040004": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040004,
+      "map": "2040004",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040005": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040005,
+      "map": "2040005",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040006": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040006,
+      "map": "2040006",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040007": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040007,
+      "map": "2040007",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040008": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040008,
+      "map": "2040008",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040009": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040009,
+      "map": "2040009",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040010": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 55,
+      "ai_level": 2,
+      "id": 2040010,
+      "map": "2040010",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040101": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040101,
+      "map": "2040101",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040102": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040102,
+      "map": "2040102",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040103": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040103,
+      "map": "2040103",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040104": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040104,
+      "map": "2040104",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040105": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040105,
+      "map": "2040105",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040106": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040106,
+      "map": "2040106",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040107": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040107,
+      "map": "2040107",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040108": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040108,
+      "map": "2040108",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040109": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040109,
+      "map": "2040109",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040110": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 60,
+      "ai_level": 3,
+      "id": 2040110,
+      "map": "2040110",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040201": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 70,
+      "ai_level": 4,
+      "id": 2040201,
+      "map": "2040201",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040202": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 70,
+      "ai_level": 4,
+      "id": 2040202,
+      "map": "2040202",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040203": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 70,
+      "ai_level": 4,
+      "id": 2040203,
+      "map": "2040203",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040204": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 70,
+      "ai_level": 4,
+      "id": 2040204,
+      "map": "2040204",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040205": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 70,
+      "ai_level": 4,
+      "id": 2040205,
+      "map": "2040205",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040206": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 70,
+      "ai_level": 4,
+      "id": 2040206,
+      "map": "2040206",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2040207": {
+      "tips": "探索前方普通的未知区域，战胜敌人后可以获得此区域的探索度。",
+      "name": "普通区域",
+      "monster_level": 70,
+      "ai_level": 4,
+      "id": 2040207,
+      "map": "2040207",
+      "need_default_team": 1,
+      "background_1": "CR01",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041001": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 65,
+      "ai_level": 3,
+      "id": 2041001,
+      "map": "2041001",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041002": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 65,
+      "ai_level": 3,
+      "id": 2041002,
+      "map": "2041002",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041003": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 65,
+      "ai_level": 3,
+      "id": 2041003,
+      "map": "2041003",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041004": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 65,
+      "ai_level": 3,
+      "id": 2041004,
+      "map": "2041004",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041005": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 65,
+      "ai_level": 3,
+      "id": 2041005,
+      "map": "2041005",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041006": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 65,
+      "ai_level": 3,
+      "id": 2041006,
+      "map": "2041006",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041007": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 65,
+      "ai_level": 3,
+      "id": 2041007,
+      "map": "2041007",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041008": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 65,
+      "ai_level": 3,
+      "id": 2041008,
+      "map": "2041008",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041009": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 65,
+      "ai_level": 3,
+      "id": 2041009,
+      "map": "2041009",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041101": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 75,
+      "ai_level": 4,
+      "id": 2041101,
+      "map": "2041101",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041102": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 75,
+      "ai_level": 4,
+      "id": 2041102,
+      "map": "2041102",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041103": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 75,
+      "ai_level": 4,
+      "id": 2041103,
+      "map": "2041103",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041104": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 75,
+      "ai_level": 4,
+      "id": 2041104,
+      "map": "2041104",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041105": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 75,
+      "ai_level": 4,
+      "id": 2041105,
+      "map": "2041105",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041106": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 75,
+      "ai_level": 4,
+      "id": 2041106,
+      "map": "2041106",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2041107": {
+      "tips": "探索前方异常的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "异常区域",
+      "monster_level": 75,
+      "ai_level": 4,
+      "id": 2041107,
+      "map": "2041107",
+      "need_default_team": 1,
+      "background_1": "CR02",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2042001": {
+      "tips": "探索前方高危的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "高危区域",
+      "monster_level": 80,
+      "ai_level": 4,
+      "id": 2042001,
+      "map": "2042001",
+      "need_default_team": 1,
+      "background_1": "CR03",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2042002": {
+      "tips": "探索前方高危的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "高危区域",
+      "monster_level": 80,
+      "ai_level": 4,
+      "id": 2042002,
+      "map": "2042002",
+      "need_default_team": 1,
+      "background_1": "CR03",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2042003": {
+      "tips": "探索前方高危的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "高危区域",
+      "monster_level": 80,
+      "ai_level": 4,
+      "id": 2042003,
+      "map": "2042003",
+      "need_default_team": 1,
+      "background_1": "CR03",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2042004": {
+      "tips": "探索前方高危的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "高危区域",
+      "monster_level": 80,
+      "ai_level": 4,
+      "id": 2042004,
+      "map": "2042004",
+      "need_default_team": 1,
+      "background_1": "CR03",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2042005": {
+      "tips": "探索前方高危的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "高危区域",
+      "monster_level": 80,
+      "ai_level": 4,
+      "id": 2042005,
+      "map": "2042005",
+      "need_default_team": 1,
+      "background_1": "CR03",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2042006": {
+      "tips": "探索前方高危的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "高危区域",
+      "monster_level": 80,
+      "ai_level": 4,
+      "id": 2042006,
+      "map": "2042006",
+      "need_default_team": 1,
+      "background_1": "CR03",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2042007": {
+      "tips": "探索前方高危的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "高危区域",
+      "monster_level": 80,
+      "ai_level": 4,
+      "id": 2042007,
+      "map": "2042007",
+      "need_default_team": 1,
+      "background_1": "CR03",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2042008": {
+      "tips": "探索前方高危的未知区域，战胜敌人后可以获得更多的探索度。",
+      "name": "高危区域",
+      "monster_level": 80,
+      "ai_level": 4,
+      "id": 2042008,
+      "map": "2042008",
+      "need_default_team": 1,
+      "background_1": "CR03",
+      "attribute_factor": [
+        1000,
+        1000,
+        1000
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2051001": {
+      "tips": "此区域可以使队伍获得随机的增益加成——亲爱的朋友，看起来你需要一点小小的帮助。",
+      "name": "勘探助益",
+      "monster_level": 60,
+      "ai_level": 1,
+      "id": 2051001,
+      "map": "30007",
+      "need_default_team": 1,
+      "background_1": "CR04",
+      "attribute_factor": [
+        300,
+        1000,
+        500
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    },
+    "2051002": {
+      "tips": "此区域可以使队伍恢复30%的生命值——这里是绝对安全的，可以放心修整。",
+      "name": "战时修整",
+      "monster_level": 60,
+      "ai_level": 1,
+      "id": 2051002,
+      "map": "30007",
+      "need_default_team": 1,
+      "background_1": "CR05",
+      "attribute_factor": [
+        300,
+        1000,
+        500
+      ],
+      "team_type": [
+        10,
+        0
+      ]
+    }
+  }
+}

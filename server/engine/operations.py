@@ -7007,6 +7007,7 @@ class IdolTraineeBattleCompleteOp(Operation):
 
     cmd = 58164
     sc = 58165
+    prepare_response_in_transaction = True
 
     def apply(self, data, ctx):
         ctx.uid = self.uid
@@ -10554,3 +10555,9 @@ from server.domains.rogueteam.flow import (
 )
 
 _install_rogue_operations(globals())
+
+import server.domains.challenges.abyss.service  # noqa: F401, E402
+import server.domains.challenges.equip_explore.service  # noqa: F401, E402
+import server.domains.challenges.heart_demon.service  # noqa: F401, E402
+import server.domains.challenges.rank  # noqa: F401, E402
+import server.network.protocol.reserve_codec  # noqa: F401, E402

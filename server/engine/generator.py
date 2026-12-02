@@ -2105,6 +2105,19 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         if os.path.exists(_cg_path):
             with open(_cg_path, encoding="utf-8") as _f97:
                 return encode("sc_12097", _j97.load(_f97))
+    if cmd in (35001, 35003):
+        from server.domains.challenges.equip_explore import service
+
+        payload = (
+            service.build_35001_payload(db, uid)
+            if cmd == 35001
+            else service.build_35003_payload(db, uid)
+        )
+        return encode(f"sc_{cmd}", payload)
+    if cmd == 55001:
+        from server.domains.challenges.abyss import service
+
+        return encode("sc_55001", service.build_55001_payload(db, uid))
     if cmd == 35011:
         # 介质攫取主进度与增益词缀（weekly_challenge_service 驱动 → sc_35011）
         import server.domains.challenges.weekly as _wcs
@@ -3001,18 +3014,11 @@ def gen_payload(cmd, uid=None, db=None, **kw):
             p = _wcs.get_core_verification_data(uid, db)
             return encode("sc_75009", p)
         if cmd == 75017:
-            import server.resource_delivery.versions as res_version_manager
+            from server.domains.challenges.heart_demon import service
 
-            version_cfg = res_version_manager.get_version_config(kw.get("res_version"))
-            open_ed = int(version_cfg["heart_demon_activity_id"])
             return encode(
                 "sc_75017",
-                {
-                    "open_edition": open_ed,
-                    "challenge_stage": 1,
-                    "info_list": [],
-                    "max_score_list": [],
-                },
+                service.build_75017_payload(db, uid, res_version=kw.get("res_version")),
             )
         if cmd in (89013, 89025, 89431, 89801):
             from server.domains.challenges.core.special import COMMANDS, active_groups
