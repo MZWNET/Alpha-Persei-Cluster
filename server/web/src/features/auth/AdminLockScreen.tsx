@@ -66,7 +66,7 @@ export default function AdminLockScreen() {
   }
 
   return (
-    <div class="relative flex min-h-screen w-full flex-col items-center justify-center bg-background px-4 py-8 text-foreground select-none">
+    <div class="relative flex min-h-screen w-full flex-col items-center justify-center px-4 py-8 text-foreground select-none">
       <div class="absolute top-5 right-5">
         <IconButton
           label={resolved() === 'dark' ? '切换到浅色模式' : '切换到深色模式'}

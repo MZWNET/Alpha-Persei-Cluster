@@ -17,17 +17,16 @@ export default function OverviewPanel() {
 
   const sdkLink = () => {
     if (!isOnline()) return 'unstarted'
-    return status()?.sdk_link?.state || 'ready'
+    return status()?.sdk_link?.state || 'unknown'
   }
 
   const gameLink = () => {
     if (!isOnline()) return 'unstarted'
-    return status()?.game_link?.state || 'ready'
+    return status()?.game_link?.state || 'unknown'
   }
 
   const sdkDisplay = () => getLinkDisplay(isOnline(), sdkLink())
   const gameDisplay = () => getLinkDisplay(isOnline(), gameLink())
-  const uptimeText = () => getUptimeText(status(), isOnline())
 
   return (
     <div class="space-y-6">
@@ -36,7 +35,8 @@ export default function OverviewPanel() {
         description="深空之眼 V5 离线单机中枢驾驶舱 · 主数据库原子事务持久化中。"
         actions={
           <div class="flex items-center gap-2">
-            <Badge tone="success">主数据库: account.db</Badge>
+            <Badge tone="success">{status()?.db_name ?? '存档未上报'}</Badge>
+            <Badge>{status()?.version ?? '版本未上报'}</Badge>
             <Button
               size="sm"
               variant="secondary"
@@ -57,9 +57,9 @@ export default function OverviewPanel() {
           value={sdkDisplay().text}
           icon={Wifi}
           tone={sdkDisplay().tone}
-          delta={!isOnline() ? '未启动' : '端口 8102 / 443'}
+          delta={!isOnline() ? '未启动' : (status()?.sdk_link?.desc ?? '端口未上报')}
           deltaTone={sdkDisplay().tone}
-          deltaNote={!isOnline() ? 'server未启动' : '协议鉴权与分流就绪'}
+          deltaNote={!isOnline() ? 'server未启动' : 'HTTPS 监听状态'}
         />
 
         <StatCard
@@ -67,19 +67,19 @@ export default function OverviewPanel() {
           value={gameDisplay().text}
           icon={Server}
           tone={gameDisplay().tone}
-          delta={!isOnline() ? '未启动' : '端口 8105 / 6105'}
+          delta={!isOnline() ? '未启动' : (status()?.game_link?.desc ?? '端口未上报')}
           deltaTone={gameDisplay().tone}
-          deltaNote={!isOnline() ? 'server未启动' : 'TCP主服与UDP战斗就绪'}
+          deltaNote={!isOnline() ? 'server未启动' : 'TCP 主服状态'}
         />
 
         <StatCard
           label="运行时长"
-          value={uptimeText().local}
+          value={getUptimeText(status(), isOnline())}
           icon={Clock}
           tone="accent"
-          delta={!isOnline() ? '未启动' : `累计: ${uptimeText().cumulative}`}
+          delta={!isOnline() ? '未启动' : `在线用户: ${status()?.online_users ?? '未上报'}`}
           deltaTone={isOnline() ? 'default' : 'accent'}
-          deltaNote={isOnline() ? '本地连续运行 / 累计时长' : 'server未启动'}
+          deltaNote={isOnline() ? '本次连续运行' : 'server未启动'}
         />
       </div>
 

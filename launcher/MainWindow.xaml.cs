@@ -210,7 +210,7 @@ public sealed partial class MainWindow : Window
             panel.Children.Add(new TextBlock
             {
                 Text = ServerSupervisor.Instance.IsAttached
-                    ? "当前服务端由外部启动，本面板仅接管监控，退出后将解除接管，服务端在后台继续运行。\n确定要退出 Local Server 管理宿主吗？"
+                    ? "当前服务端是已记录的后台服务，本面板仅接管监控，退出后将解除接管，服务端在后台继续运行。\n确定要退出 Local Server 管理宿主吗？"
                     : "确定要退出 Local Server 管理宿主吗？",
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 13
@@ -268,6 +268,7 @@ public sealed partial class MainWindow : Window
 
     private void MainWindow_Closed(object sender, WindowEventArgs args)
     {
+        CaptureSupervisor.Instance.Dispose();
         // 兜底清理：若非保留后台，停止服务
         if (AppConfigManager.CloseAction == CloseActionPreference.KillServer)
         {

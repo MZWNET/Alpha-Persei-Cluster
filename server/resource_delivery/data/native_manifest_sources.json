@@ -2,6 +2,23 @@
   "version": 1,
   "sources": [
     {
+      "id": "native-pc-4af2a0111d06",
+      "platform": "pc",
+      "channel_id": "9",
+      "assethash": "assethash_307_227_4af2a0111d0669c5b209324c615eae51.bytes",
+      "app_version": "307",
+      "resource_version": "227",
+      "version_name": "v5.2.1",
+      "sha256": "17baecb18286565961a288e0f6a7760e206166f4e2e9aef03425fae5db93d8af",
+      "voice_files": {
+        "voice_package_list_307_227.bytes": "91113b9bc743f380ad2562f6f0c020dbd0f620cba74cdce70864728d7c4f1a08",
+        "voice_hash_ja_30700227.bytes": "b639ef81d487845a5444a2bdc0b19d7e002b70cd9154177f426159a5eaff8a31",
+        "voice_hash_zh_30700227.bytes": "3fc7ced11c789de81da65a37463206a2ca725969ed3c97733b8f882f8d985b2e"
+      },
+      "provenance": "bundled-official",
+      "manual_only": true
+    },
+    {
       "id": "native-pc-3807d27e1a6e",
       "platform": "pc",
       "channel_id": "9",

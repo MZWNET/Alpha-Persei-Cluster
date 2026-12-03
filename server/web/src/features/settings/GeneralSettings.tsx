@@ -1,8 +1,9 @@
-import type { ShowSettingsToast } from './SettingsPanel'
 import type { ParentProps } from 'solid-js'
 import { Database, Save, Undo2 } from '@lucide/solid'
 import { createEffect, createSignal, Show } from 'solid-js'
 import { getStoredApiBase, setStoredApiBase } from '../../api/client'
+import { useConfirm } from '../../components/feedback/ConfirmDialog'
+import { useToast } from '../../components/feedback/Toast'
 import { FieldGrid } from '../../components/layout/FieldGrid'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Section } from '../../components/layout/Section'
@@ -10,6 +11,7 @@ import { Button } from '../../components/ui/Button'
 import { Card, CardContent } from '../../components/ui/Card'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { useServer } from '../../state/server'
+import { useTheme } from '../../state/theme'
 import { SecuritySettings } from './SecuritySettings'
 
 const densityOptions = [
@@ -17,8 +19,11 @@ const densityOptions = [
   { value: 'compact', label: '紧凑' },
 ] as const
 
-export function GeneralSettings(props: ParentProps<{ showToast: ShowSettingsToast }>) {
+export function GeneralSettings(props: ParentProps) {
   const server = useServer()
+  const toast = useToast()
+  const confirm = useConfirm()
+  const theme = useTheme()
   const [name, setName] = createSignal('')
   const [operator, setOperator] = createSignal('')
   const [apiBase, setApiBase] = createSignal(getStoredApiBase())
@@ -44,18 +49,19 @@ export function GeneralSettings(props: ParentProps<{ showToast: ShowSettingsToas
         const url = new URL(address)
         if (!['http:', 'https:'].includes(url.protocol)) throw new Error('invalid protocol')
       } catch {
-        props.showToast('danger', '请填写完整的http/https服务地址，或留空使用当前主机')
+        toast('danger', '请填写完整的http/https服务地址，或留空使用当前主机')
         return
       }
     }
     server.setConsoleName(name().trim() || 'V5 控制面板')
     server.setOperatorName(operator().trim() || 'admin')
     localStorage.setItem('cp_density', density())
-    props.showToast('success', '偏好设置已成功保存并实时更新顶栏与侧边栏')
+    toast('success', '偏好设置已成功保存并实时更新顶栏与侧边栏')
     if (address !== getStoredApiBase()) setStoredApiBase(address)
   }
 
-  const resetSettings = () => {
+  const resetSettings = async () => {
+    if (!(await confirm({ title: '恢复默认设置', message: '确定恢复控制台偏好设置和主题吗？' }))) return
     setName('V5 控制面板')
     setOperator('admin')
     setApiBase(getStoredApiBase())
@@ -63,7 +69,8 @@ export function GeneralSettings(props: ParentProps<{ showToast: ShowSettingsToas
     server.setConsoleName('V5 控制面板')
     server.setOperatorName('admin')
     localStorage.setItem('cp_density', 'comfortable')
-    props.showToast('info', '偏好设置已恢复为初始默认值')
+    theme.setMode('system')
+    toast('info', '偏好设置与界面主题已恢复为初始默认值（跟随系统）')
   }
 
   return (
@@ -73,7 +80,7 @@ export function GeneralSettings(props: ParentProps<{ showToast: ShowSettingsToas
         description="控制台显示偏好、当前存档工作区与服务端运维工具。"
         actions={
           <>
-            <Button size="sm" variant="secondary" class="gap-1.5" onClick={resetSettings}>
+            <Button size="sm" variant="secondary" class="gap-1.5" onClick={() => void resetSettings()}>
               <Undo2 class="size-3.5" />
               恢复默认
             </Button>
@@ -156,7 +163,7 @@ export function GeneralSettings(props: ParentProps<{ showToast: ShowSettingsToas
               </Field>
 
               <Show when={server.authEnabled()}>
-                <SecuritySettings showToast={props.showToast} />
+                <SecuritySettings />
               </Show>
             </CardContent>
           </Card>

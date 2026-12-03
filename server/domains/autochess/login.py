@@ -113,6 +113,8 @@ def prepare_login_frames(frames, db, uid, generator, policy, log):
             else svc._build_session_89101(session)
         )
         if replay_info is not None:
+            if not policy.allows(89109):
+                raise RuntimeError("AutoChess login settlement requires sc_89109")
             payloads[89109] = encode(
                 "sc_89109", dict(result=0, replay_info=replay_info)
             )

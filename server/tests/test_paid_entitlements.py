@@ -287,6 +287,31 @@ class PaidTests(unittest.TestCase):
             MailService(db=self.db).claim_mail_attachments(42, mid, ctx=self.ctx)
         self.assertEqual(self.db.get_item_num(42, 14), 25000)
 
+    def test_bulk_delete_keeps_starred_special_unread_and_unclaimed_mail(self):
+        rows = [
+            (1, 1, 2, 2, 0),
+            (2, 1, 2, 2, 1),
+            (3, 2, 2, 2, 0),
+            (4, 1, 1, 2, 0),
+            (5, 1, 2, 1, 0),
+        ]
+        self.db.executemany(
+            "INSERT INTO mail(uid,mail_id,mail_type,read_flag,attach_flag,star_state) VALUES(42,?,?,?,?,?)",
+            rows,
+        )
+        mail = MailService(db=self.db)
+        self.assertEqual(mail.delete_mails(42), [1])
+        self.assertEqual(
+            [
+                row["mail_id"]
+                for row in self.db.query(
+                    "SELECT mail_id FROM mail WHERE uid=42 ORDER BY mail_id"
+                )
+            ],
+            [2, 3, 4, 5],
+        )
+        self.assertEqual(mail.delete_mails(42, 2), [2])
+
     def test_separate_save_same_uid_isolation(self):
         other = memory_db()
         try:

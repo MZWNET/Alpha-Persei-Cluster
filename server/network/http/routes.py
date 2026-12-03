@@ -89,16 +89,40 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
         else {}
     )
     lan_ip = host_ip
-    pc_base_versions = collections.OrderedDict()
-    pc_base_lock = threading.Lock()
+    startup_app_versions = collections.OrderedDict()
+    startup_app_lock = threading.Lock()
 
-    def pc_startup_peer():
+    def startup_peer():
         peer = request.remote_addr or ""
         local = gen_cert.is_loopback_ip(peer)
-        forwarded = request.headers.get("X-Real-IP") if local else None
-        return forwarded or peer, local and not forwarded and not request.headers.get(
-            "X-Forwarded-For"
-        )
+        if local:
+            forwarded = request.headers.get("X-Real-IP")
+            if forwarded or request.headers.get("X-Forwarded-For"):
+                return forwarded or "", False
+        return peer, local
+
+    def remember_startup_app(platform, peer, version):
+        key = (platform, peer)
+        with startup_app_lock:
+            now = time.monotonic()
+            conflict_until = 0
+            previous = startup_app_versions.get(key)
+            if previous:
+                last_version, last_expiry, conflict_until = previous
+                if last_version != version:
+                    conflict_until = max(conflict_until, last_expiry)
+            startup_app_versions[key] = (version, now + 120, conflict_until)
+            startup_app_versions.move_to_end(key)
+            if len(startup_app_versions) > 1024:
+                startup_app_versions.popitem(last=False)
+
+    def startup_app_hint(platform, peer):
+        with startup_app_lock:
+            hint = startup_app_versions.get((platform, peer))
+            now = time.monotonic()
+            if hint and hint[1] > now:
+                return (None, "ambiguous") if hint[2] > now else (hint[0], "gateway")
+        return None, "unavailable"
 
     # SDK 账户与 Token 处理钩子（留空方法口子，方便未来对接真实注册/入库）
     def _verify_and_create_user(username, password=None):
@@ -779,6 +803,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                     host=upstream_host,
                     query=qs,
                     headers=dict(request.headers),
+                    local_pc=startup_peer()[1],
                 )
 
         # 8. Geetest HTML 页面 (webstatic.ys4fun.com)
@@ -884,40 +909,21 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
         ):
             action = request.args.get("action", "")
             if action == "base" or "action=base" in qs:
-                version = request.args.get("version", "").strip()
-                peer, direct_local = pc_startup_peer()
-                platform_hint = request.args.get("platformType", "").lower()
-                agent = ua.lower()
-                windows = platform_hint == "pc" or (
-                    not platform_hint and "windows" in agent
+                from server.network.client_version import (
+                    http_platform,
+                    parse_app_version,
                 )
-                local_unknown = (
-                    direct_local
-                    and not platform_hint
-                    and not any(
-                        marker in agent
-                        for marker in (
-                            "iphone",
-                            "ipad",
-                            "ios",
-                            "darwin",
-                            "android",
-                            "cfnetwork",
-                        )
-                    )
+
+                version = parse_app_version(request.args.get("version"))
+                peer, direct_local = startup_peer()
+                default_platform = (
+                    "pc"
+                    if direct_local and not request.args.get("platformType")
+                    else None
                 )
-                if (
-                    peer
-                    and version.isascii()
-                    and version.isdecimal()
-                    and 0 < len(version) <= 4
-                    and (windows or local_unknown)
-                ):
-                    with pc_base_lock:
-                        pc_base_versions[peer] = (version, time.monotonic() + 120)
-                        pc_base_versions.move_to_end(peer)
-                        if len(pc_base_versions) > 1024:
-                            pc_base_versions.popitem(last=False)
+                platform = http_platform(request, default=default_platform)
+                if peer and platform and version:
+                    remember_startup_app(platform, peer, version)
                 return jsonify(
                     {
                         "errorCode": "0",
@@ -1472,7 +1478,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                 return jsonify(
                     {"errorCode": "1", "errorMsg": "平台与渠道不匹配", "data": []}
                 )
-            from server.network.client_version import http_platform
+            from server.network.client_version import http_platform, parse_app_version
 
             cur_plat = http_platform(request)
             is_ios, is_android = cur_plat == "ios", cur_plat == "android"
@@ -1482,19 +1488,16 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
             import server.resource_delivery.manifests as resource_manifests
 
             explicit_app = (
-                request.args.get("appVersion")
-                or request.form.get("appVersion")
-                or req_json.get("appVersion")
+                parse_app_version(request.args.get("appVersion"))
+                or parse_app_version(request.form.get("appVersion"))
+                or parse_app_version(req_json.get("appVersion"))
             )
-            if explicit_app is None and cur_plat == "pc":
-                peer, _ = pc_startup_peer()
-                with pc_base_lock:
-                    hint = pc_base_versions.get(peer)
-                    if hint and hint[1] > time.monotonic():
-                        explicit_app = hint[0]
+            peer, direct_local = startup_peer()
+            if explicit_app is None:
+                explicit_app, _ = startup_app_hint(cur_plat, peer)
             try:
                 manifests = resource_manifests.distribution_entries(
-                    cur_plat, explicit_app
+                    cur_plat, explicit_app, local_pc=cur_plat == "pc" and direct_local
                 )
                 target_install_version = (
                     manifests[0]["install_version"]

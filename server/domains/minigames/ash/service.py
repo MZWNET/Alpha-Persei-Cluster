@@ -8,6 +8,7 @@ from server.domains.minigames.hodur.service import atomic, require
 from server.engine.core import Operation, operation
 from server.engine.event_bus import Events, bus
 from server.storage.account_db import savepoint_transaction
+from server.storage.save_generator import CAPTURE_IMPORT_PROFILE
 
 CFG = json.loads(
     (Path(__file__).resolve().parent / "data" / "ash_contract.json").read_text("utf-8")
@@ -61,12 +62,18 @@ def require_claimable(db, uid, ids):
 
 def read(db, uid):
     out = {}
-    for r in db.query("SELECT stage_id,point FROM ash_shoot_stage WHERE uid=?", (uid,)):
+    rows = db.query("SELECT stage_id,point FROM ash_shoot_stage WHERE uid=?", (uid,))
+    captured = (
+        bool(rows) and db.get_system_config("save.profile") == CAPTURE_IMPORT_PROFILE
+    )
+    for r in rows:
         stage = r["stage_id"]
         if type(stage) is int and stage in STAGES:
             point = int(r["point"] or 0)
             out[stage] = (
-                point if STAGES[stage]["type"] == 2 and 0 <= point <= 0xFFFFFFFF else 0
+                point
+                if (captured or STAGES[stage]["type"] == 2) and 0 <= point <= 0xFFFFFFFF
+                else 0
             )
     return out
 
@@ -83,6 +90,16 @@ def film(db, uid):
     from server.domains.inventory.service import InventoryService
 
     return InventoryService.get_item_balance(db, uid, 79)[1]
+
+
+def point_payload(db, uid):
+    from server.domains.minigames.points import claimed_reward_ids
+
+    return {
+        "activity_id": ACTIVITY,
+        "point": film(db, uid),
+        "reward_list": claimed_reward_ids(db, uid, ACTIVITY),
+    }
 
 
 def mirror_point(db, uid):

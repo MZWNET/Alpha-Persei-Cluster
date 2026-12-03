@@ -12,6 +12,7 @@ SCHEMA[msg_name] = {field_num: {name, number, type, label, ref}}。
 
 import os
 import struct
+from threading import Lock
 
 import server.network.protocol.decode_schema as ds
 from server import SERVER_ROOT
@@ -19,9 +20,17 @@ from server import SERVER_ROOT
 ROOT = str(SERVER_ROOT.parent)
 
 _SCHEMA_READY = False
+_SCHEMA_LOCK = Lock()
 
 
 def _ensure_schema():
+    if _SCHEMA_READY:
+        return
+    with _SCHEMA_LOCK:
+        _initialize_schema()
+
+
+def _initialize_schema():
     global _SCHEMA_READY
     if not _SCHEMA_READY:
         ds.ensure_schema()
@@ -846,17 +855,22 @@ def _warn_drop(msg_name, key):
         pass
 
 
+_SINGLE_BYTE_VARINTS = tuple(bytes((value,)) for value in range(128))
+
+
 def _varint(v):
-    v = v & 0xFFFFFFFFFFFFFFFF if v < 0 else v
-    out = b""
-    while True:
-        b = v & 0x7F
+    if v < 0:
+        v &= 0xFFFFFFFFFFFFFFFF
+    if v < 0x80:
+        return _SINGLE_BYTE_VARINTS[v]
+    if v < 0x4000:
+        return bytes(((v & 0x7F) | 0x80, v >> 7))
+    out = bytearray()
+    while v >= 0x80:
+        out.append((v & 0x7F) | 0x80)
         v >>= 7
-        if v:
-            out += bytes([b | 0x80])
-        else:
-            out += bytes([b])
-            return out
+    out.append(v)
+    return bytes(out)
 
 
 def _tag(field_num, wt):
@@ -875,14 +889,7 @@ def _zigzag(v, bits=64):
     return v * 2
 
 
-def _encode_value(fdef, value):
-    """按字段类型编码单个值（fdef 含 type/label/ref）。返回 None 表示跳过（类型不匹配）。
-
-    注意：本函数产出的字节必须与 _wt_of 给出的 wire type 一致，否则帧畸形、
-    客户端从该字段起整段解析错位。float/double/fixed/sint 以前双错（值走 varint、
-    tag 标 WT_LEN），已在此统一。
-    """
-    t = fdef.get("type", "")
+def _encode_value(t, ref, value):
     if t in FIXED64_TYPES:
         try:
             if t == "double":
@@ -938,7 +945,6 @@ def _encode_value(fdef, value):
             b = str(value).encode("utf-8")
         return _encode_len(b)
     if t == "message":
-        ref = fdef.get("ref") or fdef.get("message_type")
         if isinstance(value, str):
             # decode 输出的嵌套 message 是 hex 串——直接当已编码 bytes（roundtrip 无损）
             try:
@@ -949,6 +955,36 @@ def _encode_value(fdef, value):
         return _encode_len(sub)
     # 未知类型 → 尝试 varint（_wt_of 同样返回 WT_VARINT，保持一致）
     return _varint(int(value) if value is not None else 0)
+
+
+_ENCODER_FIELDS = {}
+
+
+def _get_encoder_fields(msg_name, fields):
+    cached = _ENCODER_FIELDS.get(msg_name)
+    if cached is not None and cached[0] is fields:
+        return cached[1], cached[2]
+    explicit_names = {field.get("name"): int(num) for num, field in fields.items()}
+    by_name = explicit_names.copy()
+    for name, aliases in _KEY_ALIASES.items():
+        if name not in by_name:
+            for alias in aliases:
+                if alias in explicit_names:
+                    by_name[name] = explicit_names[alias]
+                    break
+    by_number = {}
+    for field_num in fields:
+        num = int(field_num)
+        field = fields.get(str(num)) or fields.get(num)
+        if field is not None:
+            by_number[num] = (
+                _tag(num, _wt_of(field)),
+                field.get("type", ""),
+                field.get("label") == "repeated",
+                field.get("ref") or field.get("message_type"),
+            )
+    _ENCODER_FIELDS[msg_name] = (fields, by_name, by_number)
+    return by_name, by_number
 
 
 def encode(msg_name, obj):
@@ -965,17 +1001,10 @@ def encode(msg_name, obj):
             except ValueError:
                 return obj.encode("utf-8")
         return b""
-    # 建 name→num 映射
-    name2num = {f.get("name"): num for num, f in fields.items()}
-    out = b""
+    name2num, by_number = _get_encoder_fields(msg_name, fields)
+    out = bytearray()
     for key, value in obj.items() if isinstance(obj, dict) else []:
         num = key if isinstance(key, int) else name2num.get(key)
-        if num is None and isinstance(key, str):
-            # 别名回退（item_id→id / item_num→num / count→num ...）
-            for alias in _KEY_ALIASES.get(key, ()):
-                if alias in name2num:
-                    num = name2num[alias]
-                    break
         if (
             num is None
             and isinstance(key, str)
@@ -987,32 +1016,35 @@ def encode(msg_name, obj):
             _warn_drop(msg_name, key)  # 不再静默丢弃：留下可查的告警
             continue
         num = int(num)
-        fdef = fields.get(str(num)) or fields.get(num)
-        if fdef is None:
+        field = by_number.get(num)
+        if field is None:
             # schema 外字段：按值类型推断 wire type
             if isinstance(value, bool):
-                out += _tag(num, WT_VARINT) + _varint(int(value))
+                out.extend(_tag(num, WT_VARINT) + _varint(int(value)))
             elif isinstance(value, int):
-                out += _tag(num, WT_VARINT) + _varint(value)
+                out.extend(_tag(num, WT_VARINT) + _varint(value))
             elif isinstance(value, str):
-                out += _tag(num, WT_LEN) + _encode_len(value.encode("utf-8"))
+                out.extend(_tag(num, WT_LEN) + _encode_len(value.encode("utf-8")))
             continue
-        label = fdef.get("label", "")
-        if label == "repeated":
+        tag, field_type, repeated, ref = field
+        if repeated:
             if isinstance(value, (list, tuple)):
                 for item in value:
-                    ev = _encode_value(fdef, item)
+                    ev = _encode_value(field_type, ref, item)
                     if ev is not None:
-                        out += _tag(num, _wt_of(fdef)) + ev
+                        out.extend(tag)
+                        out.extend(ev)
             elif value is not None and not isinstance(value, (list, tuple)):
-                ev = _encode_value(fdef, value)
+                ev = _encode_value(field_type, ref, value)
                 if ev is not None:
-                    out += _tag(num, _wt_of(fdef)) + ev
+                    out.extend(tag)
+                    out.extend(ev)
         else:
-            ev = _encode_value(fdef, value)
+            ev = _encode_value(field_type, ref, value)
             if ev is not None:
-                out += _tag(num, _wt_of(fdef)) + ev
-    return out
+                out.extend(tag)
+                out.extend(ev)
+    return bytes(out)
 
 
 def _wt_of(fdef):

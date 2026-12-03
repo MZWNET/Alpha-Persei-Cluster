@@ -2039,6 +2039,19 @@ CREATE TABLE IF NOT EXISTS regression (              -- sc_62019 回归活动抽
     draw_over_sign INTEGER DEFAULT 0,
     received_sign_list TEXT DEFAULT '[]',
     find_time INTEGER DEFAULT 0,
+    end_ts INTEGER DEFAULT 0,
+    return_vs_id INTEGER DEFAULT 0,
+    return_level INTEGER DEFAULT 0,
+    mul_times INTEGER DEFAULT 0,
+    receive_sign_index INTEGER DEFAULT 0,
+    left_day INTEGER DEFAULT 0,
+    open_draw_sign INTEGER DEFAULT 0,
+    pic_sign INTEGER DEFAULT 0,
+    discount_json TEXT DEFAULT NULL,
+    task_snapshot TEXT DEFAULT '[]',
+    task_state_end_ts INTEGER DEFAULT 0,
+    last_sign_credit_day INTEGER DEFAULT 0,
+    captured_at INTEGER DEFAULT 0,
     update_ts INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS core_verification_badge ( -- sc_23485 核心验证挑战图鉴徽章（行化）
@@ -2534,6 +2547,7 @@ _COLUMN_MIGRATIONS = [
     ("material", "update_ts", "INTEGER DEFAULT 0"),  # 更新时间戳（最新值仲裁）
     ("equip", "is_init", "INTEGER DEFAULT 0"),  # 装备初始化标记
     ("hero", "is_favorite", "INTEGER DEFAULT 0"),  # 收藏英雄标记
+    ("hero", "clear_mission_list", "TEXT"),
     ("hero_archive", "name", "TEXT DEFAULT ''"),  # 英雄名（调试用）
     ("hero_piece", "name", "TEXT DEFAULT ''"),  # 英雄名（调试用）
     ("material", "name", "TEXT DEFAULT ''"),  # 材料名（调试用）
@@ -2629,6 +2643,19 @@ _COLUMN_MIGRATIONS = [
     # 回归活动（Regression 62xxx）签到与找回列
     ("regression", "received_sign_list", "TEXT DEFAULT '[]'"),
     ("regression", "find_time", "INTEGER DEFAULT 0"),
+    ("regression", "end_ts", "INTEGER DEFAULT 0"),
+    ("regression", "return_vs_id", "INTEGER DEFAULT 0"),
+    ("regression", "return_level", "INTEGER DEFAULT 0"),
+    ("regression", "mul_times", "INTEGER DEFAULT 0"),
+    ("regression", "receive_sign_index", "INTEGER DEFAULT 0"),
+    ("regression", "left_day", "INTEGER DEFAULT 0"),
+    ("regression", "open_draw_sign", "INTEGER DEFAULT 0"),
+    ("regression", "pic_sign", "INTEGER DEFAULT 0"),
+    ("regression", "discount_json", "TEXT DEFAULT NULL"),
+    ("regression", "task_snapshot", "TEXT DEFAULT '[]'"),
+    ("regression", "task_state_end_ts", "INTEGER DEFAULT 0"),
+    ("regression", "last_sign_credit_day", "INTEGER DEFAULT 0"),
+    ("regression", "captured_at", "INTEGER DEFAULT 0"),
     # 虚构推演（RogueTeam 88xxx）步数与倍率
     ("rogueteam_session", "room_passed_count", "INTEGER DEFAULT 0"),
     ("rogueteam_session", "battle_passed_count", "INTEGER DEFAULT 0"),
@@ -2716,6 +2743,15 @@ class AccountDB:
 
     def _in_txn(self):
         return getattr(self._local, "in_txn", False)
+
+    def after_commit(self, callback):
+        if not self._in_txn():
+            callback()
+            return
+        callbacks = getattr(self._local, "after_commit_callbacks", None)
+        if callbacks is None:
+            callbacks = self._local.after_commit_callbacks = []
+        callbacks.append(callback)
 
     def _rollback_or_discard(self, conn):
         """失败写入只允许回滚；回滚失败的连接不能供下次请求复用。"""
@@ -4040,6 +4076,10 @@ class AccountDB:
         ):
             return True
         rows = self.query("SELECT task_type FROM task_cfg WHERE task_id=?", (tid,))
+        from server.domains.regression.service import is_session_task
+
+        if rows and is_session_task(tid, rows[0].get("task_type")):
+            return True
         return bool(
             rows
             and rows[0].get("task_type")
@@ -4701,9 +4741,10 @@ class AccountDB:
         """[GM Console] 向指定 UID 邮箱发送一封 GM 邮件并写入数据库。委托 MailService。"""
         from server.domains.mail.service import MailService
 
-        return MailService.get_instance(self).send_mail(
-            uid, title, content, attachments=attachments, sender=sender
+        record, _ = MailService.get_instance(self).send_audited_mail(
+            self, int(uid), title, content, attachments, sender
         )
+        return record["mail_id"]
 
     # ------------------------------------------------------------------
     # [Fix by Gemini 3.7-flash] 系统开关管理（system_closed 备份与读取）
@@ -6892,7 +6933,17 @@ class AccountDB:
         )
         return rows[0] if rows else None
 
-    def save_ai_chat_message(self, uid, char_id, role, content, timestamp=None):
+    def save_ai_chat_message(
+        self,
+        uid,
+        char_id,
+        role,
+        content,
+        timestamp=None,
+        *,
+        sticker_id=None,
+        mail_user_msg_id=None,
+    ):
         """记录一条聊天消息并同步到 friend_chat 表。"""
         now = int(timestamp or time.time())
         uid_int = int(uid)
@@ -6905,11 +6956,26 @@ class AccountDB:
         # 同一秒内的玩家消息与 AI 回复不能共用 msg_id；锁内探测并递增到空闲编号。
         with self._ai_chat_lock:
             return self._save_ai_chat_message_locked(
-                uid_int, char_id_int, role_str, content_str, now
+                uid_int,
+                char_id_int,
+                role_str,
+                content_str,
+                now,
+                sticker_id=sticker_id,
+                mail_user_msg_id=mail_user_msg_id,
             )
 
     def _save_ai_chat_message_locked(
-        self, uid_int, char_id_int, role_str, content_str, now
+        self,
+        uid_int,
+        char_id_int,
+        role_str,
+        content_str,
+        now,
+        *,
+        sticker_id=None,
+        mail_user_msg_id=None,
+        message_meta=None,
     ):
         """Caller owns _ai_chat_lock; nested callers share the surrounding transaction."""
         msg_id = int(now * 1000 + (char_id_int % 1000))
@@ -6918,7 +6984,7 @@ class AccountDB:
                 "SELECT 1 FROM friend_chat WHERE uid=? AND msg_id=?", (uid_int, msg_id)
             ):
                 msg_id += 1
-            self.execute(
+            memory = self.execute(
                 "INSERT INTO ai_chat_memory (uid, char_id, role, content, timestamp, is_read) VALUES (?, ?, ?, ?, ?, 1)",
                 (uid_int, char_id_int, role_str, content_str, now),
             )
@@ -6926,8 +6992,46 @@ class AccountDB:
             self.execute(
                 "INSERT INTO friend_chat (uid, msg_id, sender_uid, peer_uid, content, timestamp, update_ts) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (uid_int, msg_id, sender_uid, char_id_int, content_str, now, now),
+                (
+                    uid_int,
+                    msg_id,
+                    sender_uid,
+                    char_id_int,
+                    str(sticker_id) if sticker_id else content_str,
+                    now,
+                    now,
+                ),
             )
+            if sticker_id:
+                self.execute(
+                    "INSERT INTO ops_common (uid,kind,item_id,value_json) VALUES (?,'ai_chat_sticker',?,?)",
+                    (
+                        uid_int,
+                        str(memory.lastrowid),
+                        json.dumps(
+                            {
+                                "sticker_id": sticker_id,
+                                "msg_id": msg_id,
+                                "char_id": char_id_int,
+                                "pending": 1,
+                            }
+                        ),
+                    ),
+                )
+            if role_str == "assistant" and mail_user_msg_id is not None:
+                self.execute(
+                    "UPDATE ops_common SET value_json=json_set(value_json,'$.reply_msg_id',?,'$.reply_memory_id',?) "
+                    "WHERE uid=? AND kind='ai_chat_mail' AND item_id=? AND json_extract(value_json,'$.char_id')=?",
+                    (
+                        msg_id,
+                        memory.lastrowid,
+                        uid_int,
+                        str(mail_user_msg_id),
+                        char_id_int,
+                    ),
+                )
+            if message_meta is not None:
+                message_meta["memory_id"] = memory.lastrowid
         return msg_id
 
     def get_ai_proactive_persona(self, uid, char_id):
@@ -7009,12 +7113,19 @@ class AccountDB:
                 or self.get_ai_chat_clear_ts(uid, char_id) != clear_ts
             ):
                 return 0
+            message_meta = {}
             message_id = self._save_ai_chat_message_locked(
-                int(uid), int(char_id), "assistant", str(text), int(timestamp)
+                int(uid),
+                int(char_id),
+                "assistant",
+                str(text),
+                int(timestamp),
+                message_meta=message_meta,
             )
             state.update(
                 status="ready", message_id=message_id, timestamp=int(timestamp)
             )
+            state.update(message_meta)
             self.execute(
                 "UPDATE ops_common SET value_json=? WHERE uid=? AND kind='ai_proactive_chat' AND item_id=?",
                 (
@@ -7237,6 +7348,16 @@ class AccountDB:
         memory_deleted = 0
         friend_deleted = 0
         with self.transaction():
+            if char_id is None:
+                self.execute(
+                    "DELETE FROM ops_common WHERE uid=? AND kind='ai_chat_sticker'",
+                    (uid_int,),
+                )
+            else:
+                self.execute(
+                    "DELETE FROM ops_common WHERE uid=? AND kind='ai_chat_sticker' AND json_extract(value_json,'$.char_id')=?",
+                    (uid_int, int(char_id)),
+                )
             if char_id is not None:
                 char_id_int = int(char_id)
                 # 先利用仍存在的 ai_chat_memory 精确识别迁移前没有 peer_uid 的玩家消息。
@@ -8104,20 +8225,9 @@ class AccountDB:
 
     def get_core_verification_claimed_tasks(self, uid, current_cycle=None):
         """获取迭代校验常规已领任务 ID 列表（包含永久首通 cycle=0 及当前周期 cycle 已领）。"""
-        if current_cycle is not None and int(current_cycle) > 0:
-            from server.domains.challenges.core.verification import weekly_rows
+        from server.domains.challenges.core.verification import read_claimed_tasks
 
-            where, args = weekly_rows(int(current_cycle))
-            rows = self.query(
-                f"SELECT task_id FROM core_verification_claimed_tasks WHERE uid=? AND (cycle=0 OR {where})",
-                (int(uid), *args),
-            )
-        else:
-            rows = self.query(
-                "SELECT task_id FROM core_verification_claimed_tasks WHERE uid=?",
-                (int(uid),),
-            )
-        return [int(r["task_id"]) for r in rows]
+        return read_claimed_tasks(self.query, uid, current_cycle)
 
     def clear_core_verification_data(self, uid):
         """清空指定玩家的全部迭代校验测试与战绩数据（恢复纯净全新状态）。"""
@@ -8135,24 +8245,9 @@ class AccountDB:
 
     def get_core_verification_stage_records(self, uid, cycle):
         """获取玩家指定周期的迭代校验关卡战绩。"""
-        from server.domains.challenges.core.verification import weekly_rows
+        from server.domains.challenges.core.verification import read_stage_records
 
-        where, args = weekly_rows(int(cycle))
-        rows = self.query(
-            f"SELECT * FROM core_verification_stage_record WHERE uid=? AND {where} ORDER BY cycle",
-            (int(uid), *args),
-        )
-        records = {}
-        for r in rows:
-            records[int(r["info_id"])] = {
-                "id": int(r["info_id"]),
-                "boss_type": int(r["boss_type"]),
-                "difficult": int(r["difficult"]),
-                "sign": int(r["sign"]),
-                "min_time": int(r["min_time"]),
-                "score": int(r["score"]),
-            }
-        return records
+        return read_stage_records(self.query, uid, cycle)
 
     def get_core_verification_hero_locks(self, uid, cycle):
         """获取玩家当前周期的锁定出战修正者列表 {1: [hero_ids], 2: [hero_ids]}。"""
@@ -9424,11 +9519,15 @@ def savepoint_transaction(db):
     """可选领域边界：嵌套时也独立回滚，原有transaction合并语义不变。"""
     with db.transaction():
         connection = db._checked_conn()
+        callback_count = len(getattr(db._local, "after_commit_callbacks", ()))
         db.execute("SAVEPOINT service_write")
         try:
             yield
             db.execute("RELEASE SAVEPOINT service_write")
         except BaseException:
+            callbacks = getattr(db._local, "after_commit_callbacks", None)
+            if callbacks is not None:
+                del callbacks[callback_count:]
             try:
                 db.execute("ROLLBACK TO SAVEPOINT service_write")
                 db.execute("RELEASE SAVEPOINT service_write")
@@ -9464,6 +9563,7 @@ class _Transaction:
     def __exit__(self, exc_type, exc, tb):
         if self._outer:
             c: Any = self._connection
+            callbacks = getattr(self.db._local, "after_commit_callbacks", ())
             try:
                 if exc_type is None:
                     try:
@@ -9475,6 +9575,14 @@ class _Transaction:
                     self.db._rollback_or_discard(c)
             finally:
                 self.db._local.in_txn = False
+                if hasattr(self.db._local, "after_commit_callbacks"):
+                    del self.db._local.after_commit_callbacks
+            if exc_type is None:
+                for callback in callbacks:
+                    try:
+                        callback()
+                    except Exception:
+                        logger.exception("提交后的通知失败")
         return False  # 异常继续向上抛
 
 

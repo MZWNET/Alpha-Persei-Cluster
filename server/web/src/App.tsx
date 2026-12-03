@@ -2,9 +2,12 @@ import type { Accessor } from 'solid-js'
 import { ShieldCheck } from '@lucide/solid'
 import { Match, Show, Switch, createMemo, createSignal, onSettled } from 'solid-js'
 import { getStoredApiBase, setStoredApiBase } from './api/client'
+import { ConfirmProvider } from './components/feedback/ConfirmDialog'
 import { ErrorBoundary } from './components/feedback/ErrorBoundary'
+import { ToastProvider } from './components/feedback/Toast'
 import { navItems, tabIdFromHash } from './components/shell/navigation'
 import { Sidebar } from './components/shell/Sidebar'
+import { SkinBackdrop } from './components/shell/SkinBackdrop'
 import { TopBar } from './components/shell/TopBar'
 import { Button } from './components/ui/Button'
 import { Card } from './components/ui/Card'
@@ -12,6 +15,7 @@ import { Field, Input } from './components/ui/Field'
 import AgreementPanel from './features/agreement/AgreementPanel'
 import AdminLockScreen from './features/auth/AdminLockScreen'
 import { ServerProvider, useServer } from './state/server'
+import { SkinProvider } from './state/skin'
 import { ThemeProvider } from './state/theme'
 
 const isStandaloneAgreement =
@@ -125,15 +129,19 @@ function Console() {
         </div>
       </Match>
       <Match when={server.authEnabled() && !server.isAuthenticated()}>
+        <SkinBackdrop />
         <AdminLockScreen />
       </Match>
       <Match when={true}>
-        <div class="min-h-screen bg-background text-foreground">
-          <TopBar onSelectTab={selectTab} />
-          <div class="mx-auto w-full max-w-[1600px] px-4 pt-6 pb-16 sm:px-6">
-            <div class="flex items-start">
-              <Sidebar active={tab()} onSelectTab={selectTab} />
-              <Workspace tab={tab} selectTab={selectTab} />
+        <div class="min-h-screen text-foreground">
+          <SkinBackdrop />
+          <div class="relative">
+            <TopBar onSelectTab={selectTab} />
+            <div class="mx-auto w-full max-w-[1600px] px-4 pt-6 pb-16 sm:px-6">
+              <div class="flex items-start">
+                <Sidebar active={tab()} onSelectTab={selectTab} />
+                <Workspace tab={tab} selectTab={selectTab} />
+              </div>
             </div>
           </div>
         </div>
@@ -146,22 +154,28 @@ export default function App() {
   if (isStandaloneAgreement) document.title = '关于 · 深空之眼'
   return (
     <ThemeProvider>
-      <Show
-        when={isStandaloneAgreement}
-        fallback={
-          <ServerProvider>
-            <Console />
-          </ServerProvider>
-        }
-      >
-        <div class="flex min-h-screen flex-col items-center bg-background px-4 py-8 text-foreground sm:px-6">
-          <div class="w-full max-w-[960px]">
-            <ErrorBoundary fallbackTitle="关于面板异常">
-              <AgreementPanel standalone />
-            </ErrorBoundary>
-          </div>
-        </div>
-      </Show>
+      <SkinProvider>
+        <ToastProvider>
+          <ConfirmProvider>
+            <Show
+              when={isStandaloneAgreement}
+              fallback={
+                <ServerProvider>
+                  <Console />
+                </ServerProvider>
+              }
+            >
+              <div class="flex min-h-screen flex-col items-center bg-background px-4 py-8 text-foreground sm:px-6">
+                <div class="w-full max-w-[960px]">
+                  <ErrorBoundary fallbackTitle="关于面板异常">
+                    <AgreementPanel standalone />
+                  </ErrorBoundary>
+                </div>
+              </div>
+            </Show>
+          </ConfirmProvider>
+        </ToastProvider>
+      </SkinProvider>
     </ThemeProvider>
   )
 }

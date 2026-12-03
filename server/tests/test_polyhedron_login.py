@@ -106,7 +106,9 @@ class PolyhedronLoginTests(MemoryTests):
             patch.object(
                 versions,
                 "get_version_config",
-                return_value=dict(polyhedron_activity_id=4307301),
+                return_value=dict(
+                    polyhedron_activity_id=4307301, sign_activity_id=4400101
+                ),
             ),
             patch.object(new_player_service, "enabled", return_value=fresh),
             patch.object(login, "load_login_push", return_value=rows),

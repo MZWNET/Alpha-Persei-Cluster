@@ -1,5 +1,5 @@
 import type { SaveEntry } from '../../api/saves'
-import { Trash2 } from '@lucide/solid'
+import { Pencil, Trash2 } from '@lucide/solid'
 import { For } from 'solid-js'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -13,6 +13,7 @@ export function SaveCatalog(props: {
   catalogLoading: boolean
   onSelect: (filename: string) => void
   onRequestDelete: (save: SaveEntry) => void
+  onRequestRename: (save: SaveEntry) => void
   class?: string
 }) {
   return (
@@ -38,6 +39,15 @@ export function SaveCatalog(props: {
                 <div class="flex flex-wrap gap-2">
                   <Button disabled={selected()} onClick={() => props.onSelect(save.filename)}>
                     {selected() ? '管理中' : '管理此存档'}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={protectedSave() || save.mounted || props.busy || props.deleting || props.catalogLoading}
+                    aria-label={`重命名存档 ${save.name}`}
+                    onClick={() => props.onRequestRename(save)}
+                  >
+                    <Pencil class="size-4" />
+                    重命名
                   </Button>
                   <Button
                     variant="ghost"

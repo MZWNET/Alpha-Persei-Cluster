@@ -18,7 +18,7 @@ import os
 import random
 import re
 import time
-import zlib
+from functools import lru_cache
 from typing import Any
 
 from server import SERVER_ROOT
@@ -42,7 +42,7 @@ from server.engine.operation_notifications import (
     checkpoint_notifications,
     restore_notifications,
 )
-from server.network.protocol.codec import decode, encode
+from server.network.protocol.codec import encode
 
 logger = logging.getLogger("shop_service")
 
@@ -53,6 +53,15 @@ SHOP32_V321_GOODS_PATH = os.path.join(
     SERVER_ROOT, "domains", "commerce", "data", "shop32_v321_goods.json"
 )
 _SHOP32_V321_GOODS_CACHE = None
+
+
+@lru_cache(maxsize=1)
+def _load_shop_baseline():
+    with open(
+        os.path.join(SERVER_ROOT, "domains", "commerce", "data", "shop_baseline.json"),
+        encoding="utf-8",
+    ) as source:
+        return json.load(source)
 
 
 def _get_shop32_v321_goods_map():
@@ -151,8 +160,6 @@ _ITEM_SKIN_MAP = {
 
 class ShopService:
     _instance = None
-    _SHOP_BASE_TEMPLATE = None
-    _SHOP_CFG_BASE_TEMPLATE = None
     _DAILY_POOL_CACHE = None
     _SKIN_HERO_MAP = None
     _TICKET_SKIN_MAP = None
@@ -203,46 +210,10 @@ class ShopService:
         return ShopService._DAILY_POOL_CACHE or {}
 
     def _get_shop_cfg_base_template(self):
-        """从 login_push 加载 sc_20007 基准模板"""
-        if ShopService._SHOP_CFG_BASE_TEMPLATE is None and self.db:
-            try:
-                rows = self.db.query("SELECT payload FROM login_push WHERE cmd=20007")
-                if rows and rows[0]["payload"]:
-                    raw = rows[0]["payload"]
-                    if isinstance(raw, str):
-                        raw = raw.encode("latin1", errors="ignore")
-                    raw = bytes(raw)
-                    decomp = (
-                        zlib.decompress(raw) if raw.startswith(b"\x78\x9c") else raw
-                    )
-                    d = decode(decomp, "sc_20007")
-                    ShopService._SHOP_CFG_BASE_TEMPLATE = (
-                        d.get("shop_item_cfg_list") or []
-                    )
-            except Exception as e:
-                logger.error(f"[ShopService] 加载 sc_20007 基准模板异常: {e}")
-                ShopService._SHOP_CFG_BASE_TEMPLATE = []
-        return ShopService._SHOP_CFG_BASE_TEMPLATE or []
+        return _load_shop_baseline()["shop_item_cfg_list"]
 
     def _get_shop_base_template(self):
-        """从 login_push 加载 sc_20009 基准模板"""
-        if ShopService._SHOP_BASE_TEMPLATE is None and self.db:
-            try:
-                rows = self.db.query("SELECT payload FROM login_push WHERE cmd=20009")
-                if rows and rows[0]["payload"]:
-                    raw = rows[0]["payload"]
-                    if isinstance(raw, str):
-                        raw = raw.encode("latin1", errors="ignore")
-                    raw = bytes(raw)
-                    decomp = (
-                        zlib.decompress(raw) if raw.startswith(b"\x78\x9c") else raw
-                    )
-                    d = decode(decomp, "sc_20009")
-                    ShopService._SHOP_BASE_TEMPLATE = d.get("shop_item_list") or []
-            except Exception as e:
-                logger.error(f"[ShopService] 加载 sc_20009 基准模板异常: {e}")
-                ShopService._SHOP_BASE_TEMPLATE = []
-        return ShopService._SHOP_BASE_TEMPLATE or []
+        return _load_shop_baseline()["shop_item_list"]
 
     def _get_skin_hero_map(self):
         if ShopService._SKIN_HERO_MAP is None:
@@ -515,6 +486,7 @@ class ShopService:
             db_map = {g["goods_id"]: g for g in db_goods_by_shop.get(sid, [])}
 
             for g in glist:
+                g = dict(g)
                 gid = int(g["goods_id"])
                 # 严控货架：必须严格属于 shop_goods 数据库中激活的商品，已被清理删除的废弃/白屏条目坚决丢弃
                 if gid not in db_map:
@@ -568,19 +540,24 @@ class ShopService:
                     new_glist.append(item_entry)
                     seen_gids.add(gid)
 
-            s["goods_list"] = new_glist
-            out_shop_cfg_list.append(s)
+            out_shop_cfg_list.append(dict(s, goods_list=new_glist))
 
         from server.domains.activities.content import filter_static_shop_config
         from server.domains.gacha.skin_draw import merge_ticket_shop_config
+        from server.resource_delivery.versions import get_version_config
 
+        deprecated = set(get_version_config(res_version).get("deprecated_shops", []))
         return {
-            "shop_item_cfg_list": _strip_client_resource_missing_goods(
-                filter_static_shop_config(
-                    merge_ticket_shop_config(out_shop_cfg_list, res_version),
-                    res_version,
+            "shop_item_cfg_list": [
+                shop
+                for shop in _strip_client_resource_missing_goods(
+                    filter_static_shop_config(
+                        merge_ticket_shop_config(out_shop_cfg_list, res_version),
+                        res_version,
+                    )
                 )
-            )
+                if int(shop.get("shop_id", 0)) not in deprecated
+            ]
         }
 
     def get_shop_data_payload(self, uid, res_version=None):

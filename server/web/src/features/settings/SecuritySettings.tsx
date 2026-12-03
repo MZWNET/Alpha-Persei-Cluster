@@ -1,14 +1,15 @@
-import type { ShowSettingsToast } from './SettingsPanel'
 import { KeyRound, Lock } from '@lucide/solid'
 import { createSignal, onSettled } from 'solid-js'
 import { changeAdminPassword } from '../../api/auth'
+import { useToast } from '../../components/feedback/Toast'
 import { Button } from '../../components/ui/Button'
 import { Field, Input } from '../../components/ui/Field'
 import { errorMessage } from '../../lib/errors'
 
 const reloadDelayMs = 1200
 
-export function SecuritySettings(props: { showToast: ShowSettingsToast }) {
+export function SecuritySettings() {
+  const toast = useToast()
   const [currentPassword, setCurrentPassword] = createSignal('')
   const [newPassword, setNewPassword] = createSignal('')
   const [confirmPassword, setConfirmPassword] = createSignal('')
@@ -21,15 +22,15 @@ export function SecuritySettings(props: { showToast: ShowSettingsToast }) {
     const current = currentPassword()
     const next = newPassword()
     if (!current || !next || !confirmPassword()) {
-      props.showToast('warning', '请填写完整密码信息')
+      toast('warning', '请填写完整密码信息')
       return
     }
     if (next.length < 12) {
-      props.showToast('warning', '新密码长度至少需要 12 位（防爆破安全铁律）')
+      toast('warning', '新密码长度至少需要 12 位（防爆破安全铁律）')
       return
     }
     if (next !== confirmPassword()) {
-      props.showToast('warning', '两次输入的新密码不一致')
+      toast('warning', '两次输入的新密码不一致')
       return
     }
 
@@ -37,20 +38,20 @@ export function SecuritySettings(props: { showToast: ShowSettingsToast }) {
     try {
       const result = await changeAdminPassword(current, next)
       if (result.ok) {
-        props.showToast('success', '密码修改成功！所有现有会话已注销，请使用新密码重新登录。')
+        toast('success', '密码修改成功！所有现有会话已注销，请使用新密码重新登录。')
         setCurrentPassword('')
         setNewPassword('')
         setConfirmPassword('')
         reloadTimer = window.setTimeout(() => window.location.reload(), reloadDelayMs)
       } else if (result.error === 'invalid_password') {
-        props.showToast('danger', '当前管理密码不正确')
+        toast('danger', '当前管理密码不正确')
       } else if (result.retryAfter) {
-        props.showToast('warning', `操作过于频繁，请等待 ${result.retryAfter} 秒后再试`)
+        toast('warning', `操作过于频繁，请等待 ${result.retryAfter} 秒后再试`)
       } else {
-        props.showToast('danger', result.error || '密码修改失败')
+        toast('danger', result.error || '密码修改失败')
       }
     } catch (cause) {
-      props.showToast('danger', errorMessage(cause, '网络请求异常'))
+      toast('danger', errorMessage(cause, '网络请求异常'))
     } finally {
       setPasswordBusy(false)
     }

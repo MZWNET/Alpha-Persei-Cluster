@@ -45,7 +45,7 @@ class VersionChecks(unittest.TestCase):
             ("CONFIG_PATH", self.root / "resource_distribution.json"),
             ("NATIVE_PATH", self.root / "native_manifest_sources.json"),
             ("_startup", {}),
-            ("_pc_hint", None),
+            ("_pc_client_dir", None),
             ("_route_rows", {}),
             ("_route_stamp", None),
         ):
@@ -99,6 +99,7 @@ class VersionChecks(unittest.TestCase):
         app = Flask(__name__)
         for agent, channel, expected in (
             ("iPhone", 9, "ios"),
+            ("CFNetwork", 7, "ios"),
             ("Android", 9, "android"),
             ("Windows", 7, "pc"),
         ):
@@ -112,6 +113,12 @@ class VersionChecks(unittest.TestCase):
             "/?platformType=android&channelId=7", headers={"User-Agent": "iPhone"}
         ):
             self.assertEqual(client_version.http_platform(request), "android")
+
+    def test_app_version_parsing(self):
+        for value in (None, True, "0", "0307", "1.2", "１２３", "10000"):
+            self.assertIsNone(client_version.parse_app_version(value))
+        self.assertEqual(client_version.parse_app_version(" 308 "), "308")
+        self.assertEqual(client_version.parse_app_version(307), "307")
 
     def test_sdk_login_uses_channel_config_not_latest_other_client(self):
         self.apply("ios", "229")
@@ -384,6 +391,8 @@ class VersionChecks(unittest.TestCase):
             codec_decode=codec.decode,
             game_port=8105,
             frame_delay=0,
+            login_prewarm=None,
+            shuffle_login_frames=False,
         )
         import server.domains.fatigue.service as fatigue_service
         from server.domains.ai.translator import AITranslator

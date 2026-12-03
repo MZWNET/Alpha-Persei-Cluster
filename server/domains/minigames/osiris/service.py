@@ -7,6 +7,7 @@ from pathlib import Path
 from server.domains.minigames.hodur.service import atomic, require
 from server.engine.event_bus import Events, bus
 from server.storage.account_db import savepoint_transaction
+from server.storage.save_generator import CAPTURE_IMPORT_PROFILE
 
 CFG = json.loads(
     (Path(__file__).resolve().parent / "data" / "osiris_contract.json").read_text(
@@ -65,6 +66,9 @@ def read(db, uid):
     rows = db.query(
         "SELECT stage_id,score,settle FROM osiris_stage_progress WHERE uid=?", (uid,)
     )
+    captured = (
+        bool(rows) and db.get_system_config("save.profile") == CAPTURE_IMPORT_PROFILE
+    )
     out = {}
     for r in rows:
         sid = r["stage_id"]
@@ -79,7 +83,7 @@ def read(db, uid):
         out[sid] = dict(
             stage_id=sid,
             pass_time=duration,
-            point=point if STAGES[sid]["rank_activity"] else 0,
+            point=point if captured or STAGES[sid]["rank_activity"] else 0,
         )
     return out
 
@@ -123,18 +127,14 @@ def sync(db, uid):
 
 
 def point_payload(db, uid):
-    from server.domains.minigames.points import CATALOG
+    from server.domains.minigames.points import claimed_reward_ids
 
     count = sync(db, uid)
-    ids = [
-        r["reward_id"]
-        for r in db.query(
-            "SELECT reward_id FROM activity_point_reward WHERE uid=? AND activity_id=? ORDER BY reward_id",
-            (uid, ACTIVITY),
-        )
-        if CATALOG.get(str(r["reward_id"]), {}).get("activity_id") == ACTIVITY
-    ]
-    return dict(activity_id=ACTIVITY, point=count, reward_list=ids)
+    return dict(
+        activity_id=ACTIVITY,
+        point=count,
+        reward_list=claimed_reward_ids(db, uid, ACTIVITY),
+    )
 
 
 def entry(db, uid, stage, activity, heroes=None):

@@ -40,6 +40,28 @@ class ThresholdTests(MemoryTests):
         self.assertEqual((self.row()["need"], self.row()["complete_flag"]), (10, 1))
         self.assertEqual(self.balance(1), 10)
 
+    def test_dorm_count_excludes_hall_and_gifts_are_counted_separately(self):
+        self.svc.init_user_achievements(UID)
+        self.db.executemany(
+            "INSERT INTO backhome_dorm(uid,dorm_id) VALUES(?,?)",
+            [(UID, i) for i in (5, 6, 7, 8, 9)],
+        )
+        ctx = self.conn.to_handler_ctx()
+        bus.emit(Events.DORM_ACTION, ctx, UID, action_type="dorm_unlock")
+        self.assertEqual(
+            self.db.get("achievement", UID, "AND achievement_id=80011")["progress"], 4
+        )
+        self.db.execute("INSERT INTO backhome_dorm(uid,dorm_id) VALUES(?,10)", (UID,))
+        bus.emit(Events.DORM_ACTION, ctx, UID, action_type="dorm_unlock")
+        self.assertEqual(
+            self.db.get("achievement", UID, "AND achievement_id=80011")["progress"], 5
+        )
+        bus.emit(Events.DORM_ACTION, ctx, UID, action_type="furniture")
+        bus.emit(Events.DORM_GIFT, ctx, UID)
+        self.assertEqual(
+            self.db.get("achievement", UID, "AND achievement_id=80015")["progress"], 1
+        )
+
     def test_direct_claim_does_not_use_stale_low_threshold(self):
         self.db.execute(
             "UPDATE achievement SET need=5,progress=7,achieve_time=0 WHERE uid=?",

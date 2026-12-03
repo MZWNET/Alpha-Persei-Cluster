@@ -10,6 +10,7 @@ from server.domains.inventory.service import InventoryService
 
 BASE = Path(__file__).resolve().parent
 DRAW_STATE_COMMANDS = frozenset((68151, 68161, 68185, 68155))
+UNAVAILABLE_ACTIVITY_IDS = frozenset((4042301, 4042401, 4042402, 4014602))
 
 
 class DrawError(ValueError):
@@ -41,7 +42,15 @@ def version_config(version=None):
 
     version = str(version or rvm.get_current_version())
     key = "311" if rvm.get_version_config(version)["theme_id"] >= 44 else "229"
-    return metadata()["versions"][key]
+    config = metadata()["versions"][key]
+    return {
+        section: {
+            aid: row
+            for aid, row in config[section].items()
+            if int(aid) not in UNAVAILABLE_ACTIVITY_IDS
+        }
+        for section in ("mains", "activities")
+    }
 
 
 def active_pools(version=None):
@@ -233,27 +242,37 @@ def pool_snapshot(db, uid, cfg, *, initialize=False, rng=random):
     return payload
 
 
-def login_packets(db, uid, version=None):
+def login_packets(db, uid, version=None, *, allowed=None):
     """One state packet per real activity; choose new oath targets only once."""
+    allowed = allowed or (lambda cmd: True)
     packets = []
     with db.transaction():
         for cfg in active_pools(version).values():
             cmd = 68185 if cfg["model"] == "oath" else 68151
-            packets.append((cmd, pool_snapshot(db, uid, cfg, initialize=True)))
-        story_activities = {
-            int(s["activity_id"])
-            for m in version_config(version)["mains"].values()
-            for s in m["stories"]
-            if s["activity_id"]
-        }
-        for aid in sorted(story_activities):
-            packets.append((68161, story_snapshot(db, uid, aid, version)))
-        pending = db.query(
-            "SELECT skin_id FROM user_skin_draw_pop WHERE uid=? AND claimed=0 ORDER BY skin_id",
-            (uid,),
-        )
-        if pending:
-            packets.append((68155, dict(skin_id=[r["skin_id"] for r in pending])))
+            if allowed(cmd):
+                packets.append((cmd, pool_snapshot(db, uid, cfg, initialize=True)))
+        if allowed(68161):
+            story_activities = {
+                int(s["activity_id"])
+                for m in version_config(version)["mains"].values()
+                for s in m["stories"]
+                if s["activity_id"]
+            }
+            finished = sorted(completed_story_ids(db, uid, version))
+            for aid in sorted(story_activities):
+                packets.append(
+                    (
+                        68161,
+                        story_snapshot(db, uid, aid, version, finished_story=finished),
+                    )
+                )
+        if allowed(68155):
+            pending = db.query(
+                "SELECT skin_id FROM user_skin_draw_pop WHERE uid=? AND claimed=0 ORDER BY skin_id",
+                (uid,),
+            )
+            if pending:
+                packets.append((68155, dict(skin_id=[r["skin_id"] for r in pending])))
     return packets
 
 
@@ -277,13 +296,15 @@ def completed_story_ids(db, uid, version=None):
     return finished & allowed
 
 
-def story_snapshot(db, uid, activity_id, version=None):
+def story_snapshot(db, uid, activity_id, version=None, *, finished_story=None):
     # The client keeps one shared finishedStory_ array and filters it by main
     # activity when reading. Every 68161 replaces that array, rather than merging.
+    if finished_story is None:
+        finished_story = sorted(completed_story_ids(db, uid, version))
     return dict(
         activity_id=int(activity_id),
         story_stage=0,
-        finished_story=sorted(completed_story_ids(db, uid, version)),
+        finished_story=finished_story,
     )
 
 

@@ -26,6 +26,7 @@ export function ResourceDownloadQueue(props: {
   online: boolean
   distribution: ResourceDistributionData | null
   queuedManifest: EnqueuedDownload | null
+  prefill: { platform: ResourcePlatform; id: string } | null
   onCatalogueChanged: () => void
 }) {
   const [queue, setQueue] = createSignal<DownloadQueueData | null>(null)
@@ -203,6 +204,7 @@ export function ResourceDownloadQueue(props: {
           files={files()}
           busy={busy()}
           manifestSelection={manifestSelection()}
+          prefill={props.prefill}
           onEnqueued={result => {
             updateQueue(result.queue)
             setHistory(false)

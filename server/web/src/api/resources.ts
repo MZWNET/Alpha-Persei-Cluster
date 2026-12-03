@@ -135,8 +135,27 @@ export async function generateManifest(input: ManifestGenerateInput & { preview_
 export async function removeManifest(id: string): Promise<ApiResponse<ResourceDistributionData>> {
   return apiRequest('/api/gm/system/resource_manifests/remove', { method: 'POST', body: JSON.stringify({ id }) })
 }
+export type ManifestDeleteInput = { id: string } | { platform: ResourcePlatform; filename: string }
+export type ManifestDeleteResult =
+  | { kind: 'derived' | 'purged'; id: string; catalogue: ResourceDistributionData }
+  | { kind: 'saved'; platform: ResourcePlatform; filename: string; recycled_files: string[]; retained_voice: string[] }
+export async function deleteManifest(input: ManifestDeleteInput): Promise<ApiResponse<ManifestDeleteResult>> {
+  return apiRequest('/api/gm/system/resource_manifests/delete', { method: 'POST', body: JSON.stringify(input) })
+}
 export async function restoreManifest(id: string): Promise<ApiResponse<ResourceDistributionData>> {
   return apiRequest('/api/gm/system/resource_manifests/restore', { method: 'POST', body: JSON.stringify({ id }) })
+}
+
+export interface ClientInstallation {
+  game_dir: string
+  version: string
+  app_version: string
+}
+export async function inspectClientInstallation(input: { path: string } | { scan_shortcuts: true }) {
+  return apiRequest<{ installations: ClientInstallation[] }>('/api/gm/system/client_installation', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
 }
 
 // ===========================================================================

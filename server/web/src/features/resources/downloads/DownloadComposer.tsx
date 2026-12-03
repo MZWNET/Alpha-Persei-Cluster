@@ -35,6 +35,7 @@ export function DownloadComposer(props: {
   files: { platform: ResourcePlatform; filename: string }[]
   busy?: boolean
   manifestSelection: { platform: ResourcePlatform; filename: string; languages: VoiceLanguage[] } | null
+  prefill: { platform: ResourcePlatform; id: string } | null
   onEnqueued: (result: EnqueuedDownload) => void
   onManifestCleared: () => void
 }) {
@@ -103,6 +104,21 @@ export function DownloadComposer(props: {
       setVoiceLanguages(languages)
       setPreferredFile(`f:${preferred.filename}`)
       setSelected(`f:${preferred.filename}`)
+      appliedPreferred = true
+      chosenSource = true
+    },
+  )
+
+  createEffect(
+    () => props.prefill,
+    preferred => {
+      if (!preferred) return
+      setPlatform(preferred.platform)
+      setMode('assets')
+      setOfficial(null)
+      setCheckError('')
+      setPreferredFile(`p:${preferred.id}`)
+      setSelected(`p:${preferred.id}`)
       appliedPreferred = true
       chosenSource = true
     },

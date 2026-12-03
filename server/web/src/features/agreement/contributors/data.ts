@@ -19,7 +19,7 @@ import {
   Wrench,
 } from '@lucide/solid'
 
-type ContributorVendor = 'google' | 'deepseek' | 'anthropic' | 'openai' | 'zhipu' | 'moonshot' | 'tencent'
+export type ContributorVendor = 'google' | 'deepseek' | 'anthropic' | 'openai' | 'zhipu' | 'moonshot' | 'tencent'
 
 export interface ContributorItem {
   rank: number

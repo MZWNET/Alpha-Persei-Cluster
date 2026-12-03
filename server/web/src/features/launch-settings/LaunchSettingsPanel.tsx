@@ -1,8 +1,10 @@
+import type { ClientInstallation } from '../../api/resources'
 import type { LaunchConfigData, LaunchOptions } from '../../api/settings'
 import type { LaunchShell } from '../../lib/launchCommand'
 import type { LaunchPortField } from './LaunchForm'
 import { RotateCcw } from '@lucide/solid'
 import { createEffect, createSignal, onSettled, Show } from 'solid-js'
+import { inspectClientInstallation } from '../../api/resources'
 import { fetchLaunchConfig, saveLaunchConfig } from '../../api/settings'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Section } from '../../components/layout/Section'
@@ -25,9 +27,11 @@ export default function LaunchSettingsPanel() {
   const [confirm, setConfirm] = createSignal(false)
   const [message, setMessage] = createSignal('')
   const [error, setError] = createSignal('')
+  const [installations, setInstallations] = createSignal<ClientInstallation[]>([])
   let reconnectCleanup: (() => void) | null = null
 
   function replace(config: LaunchConfigData) {
+    setInstallations([])
     if (!config.active || !Array.isArray(config.dns_upstream)) {
       throw new Error('当前内核尚未加载新版启动配置接口，请重启后再试')
     }
@@ -150,6 +154,27 @@ export default function LaunchSettingsPanel() {
     }
   }
 
+  async function checkClientDirectory(scanShortcuts: boolean) {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    setInstallations([])
+    try {
+      const { data } = await inspectClientInstallation(
+        scanShortcuts ? { scan_shortcuts: true } : { path: draft()?.client_assets_dir ?? '' },
+      )
+      setInstallations(data.installations)
+      const firstInstallation = data.installations[0]
+      if (data.installations.length === 1 && firstInstallation)
+        setField('client_assets_dir', firstInstallation.game_dir)
+      if (!data.installations.length) setMessage('桌面快捷方式里没有找到有效的游戏目录，请手动填写。')
+    } catch (cause) {
+      setError(errorMessage(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(command())
@@ -217,7 +242,16 @@ export default function LaunchSettingsPanel() {
               saveOptions={saveOptions()}
               replayOptions={replayOptions()}
               disabled={disabled()}
-              onField={setField}
+              installations={installations()}
+              onInspect={scan => void checkClientDirectory(scan)}
+              onSelectInstallation={item => {
+                setField('client_assets_dir', item.game_dir)
+                setInstallations([item])
+              }}
+              onField={(key, value) => {
+                if (key === 'client_assets_dir') setInstallations([])
+                setField(key, value)
+              }}
               onReplayToggle={enabled =>
                 setDraft(previous =>
                   previous

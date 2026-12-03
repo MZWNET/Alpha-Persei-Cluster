@@ -14,14 +14,17 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  X,
 } from '@lucide/solid'
 import { For, Show, createMemo, createSignal } from 'solid-js'
-import { Button } from '../../components/ui/Button'
+import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { Checkbox } from '../../components/ui/Checkbox'
 import { Field, Input, Select, TextArea } from '../../components/ui/Field'
 import { cn } from '../../lib/classes'
 import { ProviderLogo } from './providerBrand'
 import { providerPresets as providerPresetList } from './providerPresets'
+import { ThinkingSelect } from './ThinkingSelect'
 
 export interface ConnectionResult {
   success?: boolean
@@ -64,6 +67,22 @@ export function ConfigView(props: {
   editTemp: string
   editMaxHistoryTurns: string
   editSystemPrefix: string
+  editType: string
+  editContextWindow: string
+  editSupportsVision: boolean
+  editThinking: boolean | null
+  testThinking: boolean | null
+  modelPool: string[]
+  isSyncingModels: boolean
+  onTypeInput: (value: string) => void
+  onContextWindowInput: (value: string) => void
+  onSupportsVisionInput: (value: boolean) => void
+  onThinkingInput: (value: boolean | null) => void
+  onTestThinkingInput: (value: boolean | null) => void
+  onSyncModels: () => void
+  onAddModel: (model: string) => void
+  onRemoveModel: (model: string) => void
+  onResetModels: () => void
   selectedChar: CharacterItem | null
   onSelectApi: (profile?: ApiProfile) => void
   onApiNameInput: (value: string) => void
@@ -88,10 +107,11 @@ export function ConfigView(props: {
   onTestChatSend: () => void
 }) {
   const [modelSearch, setModelSearch] = createSignal('')
+  const [newModel, setNewModel] = createSignal('')
 
   const candidateModels = createMemo(() => {
     const q = modelSearch().trim().toLowerCase()
-    const candidates = props.activePreset.candidateModels
+    const candidates = props.modelPool
     if (!q) return candidates
     return candidates.filter(m => m.toLowerCase().includes(q))
   })
@@ -367,6 +387,17 @@ export function ConfigView(props: {
 
             {/* 模型名称与快捷候选 Chips */}
             <div class="space-y-1.5">
+              <Field label="接口协议">
+                <Select
+                  value={props.editType}
+                  options={[
+                    { value: 'openai', label: 'OpenAI 兼容' },
+                    { value: 'anthropic', label: 'Anthropic' },
+                    { value: 'gemini', label: 'Gemini' },
+                  ]}
+                  onValueChange={props.onTypeInput}
+                />
+              </Field>
               <Field label="模型名称 (Model Identifier)">
                 <Input
                   value={props.editModel}
@@ -375,13 +406,32 @@ export function ConfigView(props: {
                   onInput={e => props.onModelInput(e.currentTarget.value)}
                 />
               </Field>
-              <Show when={props.activePreset.candidateModels.length > 0}>
+              <div class="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" disabled={props.isSyncingModels} onClick={props.onSyncModels}>
+                  {props.isSyncingModels ? '同步中…' : '从已保存的 API 同步模型'}
+                </Button>
+                <Button size="sm" variant="secondary" onClick={props.onResetModels}>
+                  恢复默认模型池
+                </Button>
+              </div>
+              <div class="flex gap-2">
+                <Input aria-label="添加模型 ID" value={newModel()} onInput={e => setNewModel(e.currentTarget.value)} />
+                <Button
+                  size="sm"
+                  disabled={!newModel().trim()}
+                  onClick={() => {
+                    props.onAddModel(newModel().trim())
+                    setNewModel('')
+                  }}
+                >
+                  添加模型
+                </Button>
+              </div>
+              <Show when={props.modelPool.length > 0}>
                 <div class="space-y-1.5 pt-1">
                   <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-medium text-muted">
-                      官方推荐候选 ({props.activePreset.candidateModels.length} 款):
-                    </span>
-                    <Show when={props.activePreset.candidateModels.length > 6}>
+                    <span class="text-[11px] font-medium text-muted">模型池 ({props.modelPool.length} 款):</span>
+                    <Show when={props.modelPool.length > 6}>
                       <div class="relative flex items-center">
                         <Search class="pointer-events-none absolute left-1.5 size-3 text-muted" />
                         <input
@@ -398,31 +448,36 @@ export function ConfigView(props: {
                   <div class="custom-scrollbar flex max-h-[160px] flex-wrap items-center gap-1.5 overflow-y-auto pr-0.5">
                     <For each={candidateModels()}>
                       {m => (
-                        <button
-                          type="button"
-                          onClick={() => props.onModelInput(m)}
-                          class={cn(
-                            'flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-xs',
-                            props.editModel === m
-                              ? 'border-accent bg-accent font-semibold text-accent-foreground shadow-xs'
-                              : 'border-separator/80 bg-surface-secondary/60 text-muted hover:border-accent/40 hover:text-foreground',
-                          )}
-                        >
-                          <ProviderLogo provider={props.activePreset.id} model={m} class="size-3.5" />
-                          <span>{m}</span>
-                          <Show when={m === 'gpt-5.6'}>
-                            <span
-                              class={cn(
-                                'rounded px-1 py-0.2 font-sans text-[9px] tracking-tight',
-                                props.editModel === m
-                                  ? 'bg-accent-foreground/20 font-bold text-accent-foreground'
-                                  : 'bg-emerald-500/15 font-medium text-emerald-500',
-                              )}
-                            >
-                              → sol
-                            </span>
-                          </Show>
-                        </button>
+                        <div class="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => props.onModelInput(m)}
+                            class={cn(
+                              'flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-xs',
+                              props.editModel === m
+                                ? 'border-accent bg-accent font-semibold text-accent-foreground shadow-xs'
+                                : 'border-separator/80 bg-surface-secondary/60 text-muted hover:border-accent/40 hover:text-foreground',
+                            )}
+                          >
+                            <ProviderLogo provider={props.activePreset.id} model={m} class="size-3.5" />
+                            <span>{m}</span>
+                            <Show when={m === 'gpt-5.6'}>
+                              <span
+                                class={cn(
+                                  'rounded px-1 py-0.2 font-sans text-[9px] tracking-tight',
+                                  props.editModel === m
+                                    ? 'bg-accent-foreground/20 font-bold text-accent-foreground'
+                                    : 'bg-emerald-500/15 font-medium text-emerald-500',
+                                )}
+                              >
+                                → sol
+                              </span>
+                            </Show>
+                          </button>
+                          <IconButton size="sm" label={`移除模型 ${m}`} onClick={() => props.onRemoveModel(m)}>
+                            <X class="size-3.5" />
+                          </IconButton>
+                        </div>
                       )}
                     </For>
                     <Show when={modelSearch().trim() && candidateModels().length === 0}>
@@ -465,6 +520,32 @@ export function ConfigView(props: {
                 <p class="text-xs text-muted">精细控制生成风格、发散度与上下文深度</p>
               </div>
             </div>
+
+            <Field label="上下文窗口 Token">
+              <Input
+                type="number"
+                min="2048"
+                max="2000000"
+                value={props.editContextWindow}
+                onInput={e => props.onContextWindowInput(e.currentTarget.value)}
+              />
+            </Field>
+            <div class="flex items-center gap-2 text-xs">
+              <Checkbox
+                label="支持图片输入"
+                checked={props.editSupportsVision}
+                onCheckedChange={props.onSupportsVisionInput}
+              />
+              <span>支持图片输入</span>
+            </div>
+            <Field label="默认思考模式">
+              <ThinkingSelect
+                value={props.editThinking}
+                disabled={props.editType !== 'openai'}
+                defaultLabel="沿用服务默认"
+                onChange={props.onThinkingInput}
+              />
+            </Field>
 
             {/* 温度 */}
             <div class="space-y-1.5">
@@ -612,10 +693,19 @@ export function ConfigView(props: {
               <div class="flex items-center justify-between text-xs">
                 <span class="flex items-center gap-1.5 font-medium text-foreground">
                   <Bot class="size-3.5 text-accent" />
-                  原地试聊预览 ({props.selectedChar?.char_name || '当前修正者'})
+                  独立模型试聊
                 </span>
-                <span class="text-[10px] text-muted">直接测试生成效果</span>
+                <span class="text-[10px] text-muted">使用已保存的 API，不写入角色会话</span>
               </div>
+
+              <Field label="本次试聊思考模式">
+                <ThinkingSelect
+                  value={props.testThinking}
+                  disabled={props.editingConfig?.type !== 'openai'}
+                  defaultLabel="沿用档案"
+                  onChange={props.onTestThinkingInput}
+                />
+              </Field>
 
               <div class="flex items-center gap-2">
                 <input
@@ -623,7 +713,7 @@ export function ConfigView(props: {
                   value={props.testChatInput}
                   onInput={e => props.onTestChatInput(e.currentTarget.value)}
                   onKeyDown={e => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                       e.preventDefault()
                       props.onTestChatSend()
                     }
@@ -636,7 +726,7 @@ export function ConfigView(props: {
                   size="sm"
                   variant="secondary"
                   class="shrink-0 rounded-xl px-3 text-xs"
-                  disabled={props.isTestChatSending}
+                  disabled={props.isTestChatSending || !props.selectedApi || !props.testChatInput.trim()}
                   onClick={props.onTestChatSend}
                 >
                   <Send class={cn('size-3.5', props.isTestChatSending && 'animate-spin')} />
@@ -653,8 +743,7 @@ export function ConfigView(props: {
                     </Show>
                   </div>
                   <div class="select-text font-medium text-foreground">
-                    <span class="font-semibold text-accent">{props.selectedChar?.char_name}:</span>{' '}
-                    {props.testChatReply!.reply}
+                    <span class="font-semibold text-accent">模型:</span> {props.testChatReply!.reply}
                   </div>
                 </div>
               </Show>

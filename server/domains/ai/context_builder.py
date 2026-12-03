@@ -13,7 +13,9 @@ import re
 import threading
 
 import server.domains.ai.bot_config as ai_bot_config
+import server.domains.ai.event_memory as ai_event_memory
 import server.domains.ai.worldbook as ai_worldbook
+from server.engine.game_clock import ZONE
 
 DEFAULT_FRAGMENTS_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "data", "ai_prompt_fragments.json"
@@ -136,7 +138,8 @@ class AIContextBuilder:
         worldbook_tags=None,
     ) -> dict:
         fragments = self._load()
-        now = now or _datetime.datetime.now()
+        now = now or _datetime.datetime.now(ZONE)
+        now = now.replace(tzinfo=ZONE) if now.tzinfo is None else now.astimezone(ZONE)
         applied = []
         lines = []
 
@@ -150,6 +153,17 @@ class AIContextBuilder:
                 lines.append(text.strip())
                 applied.append(key)
 
+        role_name = json.dumps(
+            _safe_display_text(character.get("char_name"), "修正者"), ensure_ascii=False
+        )
+        faction = _safe_display_text(character.get("ip_location"), "")
+        affiliation = (
+            f"，所属 {json.dumps(faction, ensure_ascii=False)}" if faction else ""
+        )
+        lines.append(
+            f"当前发言者（你）是《深空之眼》修正者 {role_name}{affiliation}。管理员是与你对话的玩家，管理员昵称用于称呼对方。"
+        )
+
         worldbook = ai_worldbook.match_worldbook(
             char_info=character,
             history=history,
@@ -161,6 +175,11 @@ class AIContextBuilder:
         if worldbook.get("lines"):
             lines.append("【关联世界设定】\n" + "\n".join(worldbook["lines"]))
             applied.append("worldbook")
+
+        event_details = ai_event_memory.prompt_fragment(db, uid)
+        if event_details:
+            lines.append(event_details)
+            applied.append("game_events")
 
         user_row = self._query_one(
             db, "SELECT nick FROM users WHERE uid=?", (int(uid),)
@@ -197,7 +216,7 @@ class AIContextBuilder:
                 continue
         if timestamps:
             try:
-                last_at = _datetime.datetime.fromtimestamp(max(timestamps))
+                last_at = _datetime.datetime.fromtimestamp(max(timestamps), ZONE)
             except (OSError, OverflowError, ValueError):
                 last_at = None
             if last_at is not None:

@@ -4,14 +4,19 @@ import { apiRequest } from './client'
 export interface ModuleMountStatus {
   id: string
   name: string
+  module: string
+  layer: ModuleLayer
   code: string
   status: string
   desc: string
   tone: 'success' | 'warning' | 'danger' | 'accent' | 'default'
+  runtime_state: 'serving' | 'error' | 'disabled' | 'loaded' | 'available' | 'unknown'
 }
 
+export type ModuleLayer = 'gateway' | 'core_data' | 'economy' | 'gameplay' | 'activities' | 'ai_suite'
+
 interface LinkStateInfo {
-  state: 'ready' | 'connected' | 'error'
+  state: 'ready' | 'connected' | 'error' | 'unknown'
   port?: number
   https_port?: number
   udp_port?: number
@@ -21,8 +26,6 @@ interface LinkStateInfo {
 interface UptimeInfo {
   local_seconds: number
   local_formatted: string
-  cumulative_seconds: number
-  cumulative_formatted: string
 }
 
 interface MonthSignInData {
@@ -49,8 +52,9 @@ export interface OverviewStatusData {
   game_link?: LinkStateInfo
   uptime?: UptimeInfo
   platforms?: string[]
-  platform_info?: string
+  platform_info?: string | null
   modules?: ModuleMountStatus[]
+  module_runtime?: { available: string[]; loaded: string[] }
   sign_in?: MonthSignInData
   metrics?: {
     memory_mb: number
@@ -63,11 +67,11 @@ export interface OverviewStatusData {
   host_ip?: string
   default_uid?: number
   save_owner_uid?: number | null
-  online_users?: number
-  total_users?: number
+  online_users?: number | null
+  total_users?: number | null
   cdn_mode?: 'off' | 'relay' | 'cache'
   capture_enabled?: boolean
-  version?: string
+  version?: string | null
   db_name?: string
   server_status?: string
   core_status?: string

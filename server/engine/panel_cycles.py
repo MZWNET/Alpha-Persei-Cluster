@@ -6,15 +6,10 @@ import time
 from functools import lru_cache
 from hashlib import sha256
 
+import server.domains.challenges.core.verification as iteration_cycle
 import server.domains.challenges.weekly as weekly
 from server import SERVER_ROOT
 from server.domains.challenges.boss.cycle import bounds as dream_bounds
-from server.domains.challenges.core.verification import (
-    period as iteration_period,
-)
-from server.domains.challenges.core.verification import (
-    weekly_rows as iteration_weekly_rows,
-)
 from server.domains.challenges.mythic.cycle import bounds as mythic_bounds
 from server.engine.lazy_timer import get_daily_5am_ts, get_weekly_mon_5am_ts
 from server.engine.task_cycle_notifications import (
@@ -102,7 +97,7 @@ def _bounds(kind, now):
     if kind == "seizure":
         return weekly.get_seizure_period(now)
     if kind == "iteration":
-        return iteration_period(now)[:2]
+        return iteration_cycle.period(now)[:2]
     if kind == "dream":
         return dream_bounds(now)[:2]
     if kind == "polyhedron":
@@ -245,7 +240,9 @@ def _iteration(db, uid, now, start):
     cycle = weekly.get_core_verification_cycle(now)
     cleared = {
         stage_id
-        for stage_id, row in db.get_core_verification_stage_records(uid, start).items()
+        for stage_id, row in iteration_cycle.read_stage_records(
+            db.query, uid, start
+        ).items()
         if row["sign"] == 1
     }
     boss_one, boss_two = weekly.get_core_verification_stages(cycle)
@@ -265,7 +262,7 @@ def _iteration(db, uid, now, start):
                 1,
             )
         )
-    claimed = set(db.get_core_verification_claimed_tasks(uid, start))
+    claimed = set(iteration_cycle.read_claimed_tasks(db.query, uid, start))
     for key, reward in sorted(
         weekly.get_core_verification_rewards_catalog().items(),
         key=lambda item: int(item[0]),
@@ -516,7 +513,7 @@ def reset(db, uid, kind, token, now_ts=None):
             db.check_and_lazy_refresh_boss_challenge(uid, now, reset_current=True)
         elif kind == "iteration":
             db.reset_core_verification_challenge(uid, start, 0)
-            where, args = iteration_weekly_rows(start)
+            where, args = iteration_cycle.weekly_rows(start)
             db.execute(
                 f"DELETE FROM core_verification_claimed_tasks WHERE uid=? AND {where}",
                 (uid, *args),

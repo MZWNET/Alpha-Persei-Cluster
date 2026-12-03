@@ -1,3 +1,4 @@
+import type { ClientInstallation } from '../../api/resources'
 import type { LaunchConfigData, LaunchOptions } from '../../api/settings'
 import { For, Show } from 'solid-js'
 import { Button } from '../../components/ui/Button'
@@ -31,7 +32,7 @@ export const launchOptionLabels: Record<keyof LaunchOptions, string> = {
   dns_upstream: 'DNS 上游',
   cdn_mode: 'CDN 模式',
   db_path: '启动存档',
-  client_assets_dir: 'PC 客户端资源路径',
+  client_assets_dir: 'PC 游戏安装目录',
   log_level: '日志级别',
   replay_enabled: '全流程重放',
   replay_path: '重放素材',
@@ -142,6 +143,9 @@ export function LaunchOptionsCard(props: {
   saveOptions: [string, string][]
   replayOptions: [string, string][]
   disabled: boolean
+  installations: ClientInstallation[]
+  onInspect: (scanShortcuts: boolean) => void
+  onSelectInstallation: (item: ClientInstallation) => void
   onField: <K extends keyof LaunchOptions>(key: K, value: LaunchOptions[K]) => void
   onReplayToggle: (enabled: boolean) => void
 }) {
@@ -173,14 +177,56 @@ export function LaunchOptionsCard(props: {
             onValueChange={value => props.onField('log_level', value as LaunchOptions['log_level'])}
           />
         </Field>
-        <Field label="PC 客户端资源路径">
-          <Input
-            value={props.draft.client_assets_dir}
-            placeholder="留空自动探测"
-            disabled={props.disabled}
-            onInput={event => props.onField('client_assets_dir', event.currentTarget.value)}
-          />
-        </Field>
+        <Show when={props.stored.windows_client_paths}>
+          <div class="space-y-2">
+            <Field label="PC 游戏安装目录">
+              <Input
+                value={props.draft.client_assets_dir}
+                placeholder="填写包含 AetherGazer.exe 的目录"
+                disabled={props.disabled}
+                onInput={event => props.onField('client_assets_dir', event.currentTarget.value)}
+              />
+            </Field>
+            <div class="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" disabled={props.disabled} onClick={() => props.onInspect(true)}>
+                检测桌面快捷方式
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={props.disabled || !props.draft.client_assets_dir.trim()}
+                onClick={() => props.onInspect(false)}
+              >
+                校验目录
+              </Button>
+            </div>
+            <Show when={props.stored.detected_client_dir}>
+              <p class="break-all text-xs text-muted">当前读取目录 {props.stored.detected_client_dir}</p>
+            </Show>
+            <Show when={props.installations.length === 1 && props.installations[0]}>
+              {installation => (
+                <p role="status" class="text-xs text-success">
+                  清单校验通过，底包 {installation().app_version}，资产 Build {installation().version}。
+                </p>
+              )}
+            </Show>
+            <Show when={props.installations.length > 1}>
+              <For each={props.installations}>
+                {item => (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    class="h-auto max-w-full whitespace-normal break-all"
+                    disabled={props.disabled}
+                    onClick={() => props.onSelectInstallation(item)}
+                  >
+                    Build {item.version} · {item.game_dir}
+                  </Button>
+                )}
+              </For>
+            </Show>
+          </div>
+        </Show>
         <div class="flex items-center justify-between gap-3">
           <span class="text-sm">全流程重放</span>
           <Switch

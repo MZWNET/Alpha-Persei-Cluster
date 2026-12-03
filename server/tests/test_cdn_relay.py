@@ -224,7 +224,7 @@ class RelayTests(unittest.TestCase):
                 sys.modules,
                 {
                     "server.resource_delivery.manifests": SimpleNamespace(
-                        resolve_resource=lambda *a: (False, None)
+                        resolve_resource=lambda *a, **kw: (False, None)
                     )
                 },
             ),
@@ -259,7 +259,7 @@ class RelayTests(unittest.TestCase):
                 sys.modules,
                 {
                     "server.resource_delivery.manifests": SimpleNamespace(
-                        resolve_resource=lambda *a: (False, None)
+                        resolve_resource=lambda *a, **kw: (False, None)
                     )
                 },
             ),

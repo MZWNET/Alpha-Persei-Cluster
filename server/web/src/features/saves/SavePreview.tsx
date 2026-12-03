@@ -2,6 +2,8 @@ import type { SaveEntry } from '../../api/saves'
 import { Show } from 'solid-js'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
+import { Field, Input } from '../../components/ui/Field'
+import { SAVE_NAME_MAX_CHARS, saveNameLength, saveRenameError } from '../../lib/saveForm'
 
 export interface SavePreviewData {
   level: number
@@ -60,6 +62,72 @@ export function DeleteSaveDialog(props: {
         <Show when={props.deleteError}>
           <p role="alert" class="text-sm text-danger">
             {props.deleteError}
+          </p>
+        </Show>
+      </div>
+    </Dialog>
+  )
+}
+
+export function RenameSaveDialog(props: {
+  renaming: SaveEntry | null
+  draft: string
+  busy: boolean
+  renameError: string
+  onDraftChange: (value: string) => void
+  onClose: () => void
+  onConfirm: (stem: string) => void
+}) {
+  const stem = () => props.draft.trim().replace(/\.db$/i, '').trim()
+  const validationError = () => (props.renaming ? saveRenameError(props.renaming.name, stem()) : '')
+  const confirm = () => {
+    if (!props.busy && !validationError()) props.onConfirm(stem())
+  }
+  return (
+    <Dialog
+      open={props.renaming !== null}
+      onClose={() => {
+        if (!props.busy) props.onClose()
+      }}
+      title="重命名存档"
+      size="sm"
+      footer={
+        <>
+          <Button variant="ghost" disabled={props.busy} onClick={() => props.onClose()}>
+            取消
+          </Button>
+          <Button disabled={props.busy || !!validationError()} onClick={confirm}>
+            {props.busy ? '正在重命名…' : '确认重命名'}
+          </Button>
+        </>
+      }
+    >
+      <div class="space-y-3">
+        <p class="break-all text-xs text-muted">
+          当前文件：{props.renaming?.filename} · UID {props.renaming?.uid}
+        </p>
+        <Field
+          label="新存档名称"
+          description={`${saveNameLength(stem())}/${SAVE_NAME_MAX_CHARS} 字符，保留 .db 后缀与游戏选区槽位`}
+          error={stem() === props.renaming?.name ? '' : validationError()}
+        >
+          <Input
+            autofocus
+            value={props.draft}
+            disabled={props.busy}
+            placeholder="输入新的存档名称（不含 .db 后缀）"
+            onInput={event => props.onDraftChange(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                confirm()
+              }
+            }}
+          />
+        </Field>
+        <Show when={props.renameError}>
+          <p role="alert" class="text-sm text-danger">
+            {props.renameError}
           </p>
         </Show>
       </div>

@@ -549,7 +549,8 @@ class PubTests(MemoryTests):
                 settle=lambda *a, **kw: None
             ),
             "server.resource_delivery.versions": SimpleNamespace(
-                get_current_version=lambda: "229", get_version_config=lambda v: {}
+                get_current_version=lambda: "229",
+                get_version_config=lambda v: {"sign_activity_id": 4400101},
             ),
             "server.domains.rogueteam.service": SimpleNamespace(
                 RogueTeamService=SimpleNamespace(

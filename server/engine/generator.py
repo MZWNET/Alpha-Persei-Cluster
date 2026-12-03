@@ -27,6 +27,10 @@ LEGACY_UID = 2174928301
 DEFAULT_UID = LEGACY_UID  # Cold startup binds this to a single-account save owner.
 
 
+def uses_recorded_login(db, uid):
+    return uid == LEGACY_UID and not db.get_system_config("save.profile")
+
+
 def resolve_save_owner_uid(db):
     """Validate the save owner without publishing any process-wide state."""
     marker = db.get_system_config("save.owner_uid")
@@ -246,12 +250,19 @@ def gen_sc_49003(uid, chapter_id, db=None):
     return encode("sc_49003", {"result": 0, "map_info": state["map"]})
 
 
-def gen_28001(pkt, db, uid):
+def gen_28001(pkt, db, uid, *, now_ts=None, res_version=None):
     """生成全量任务列表 sc_28001 (登录洪流第 68 帧)"""
     import server.domains.new_player.service as _fresh
+    from server.domains.regression.service import ensure_task_state, project_task_frames
 
+    now_ts = int(time.time() if now_ts is None else now_ts)
+    ensure_task_state(db, uid, now_ts, res_version=res_version)
     if _fresh.enabled(db, uid):
-        return encode("sc_28001", _fresh.payload(db, uid, 28001))
+        data = _fresh.payload(db, uid, 28001, res_version=res_version)
+        data["assignment_list"] = project_task_frames(
+            db, uid, now_ts, data["assignment_list"], _assignment_phases()
+        )
+        return encode("sc_28001", data)
     db.check_and_refresh_periodic_tasks(uid)
     from server.domains.admin_cat.dispatch_progress import (
         project_tasks as restore_cat_dispatch_tasks,
@@ -429,6 +440,7 @@ def gen_28001(pkt, db, uid):
     )
     tasks = visible_osiris_tasks(db, uid, visible_pub_tasks(db, uid, tasks))
     tasks = visible_plot_tasks(db, uid, visible_skuld_tasks(db, uid, tasks), plot_phase)
+    tasks = _fresh.visible_captured_newbie_tasks(db, tasks)
     assignment_list = []
     for t in tasks:
         is_claimed = bool(t.get("claimed_ts"))
@@ -444,7 +456,9 @@ def gen_28001(pkt, db, uid):
     return encode(
         "sc_28001",
         {
-            "assignment_list": assignment_list,
+            "assignment_list": project_task_frames(
+                db, uid, now_ts, assignment_list, _assignment_phases()
+            ),
             "send_type": 0,
             "newbie_phase": plot_phase,
             "assignment_phase": _rogue_assignment_phase(tasks),
@@ -710,6 +724,30 @@ def gen_11015(activity_id, uid=None, db=None):
         "sc_11015",
         {"activity_id": int(activity_id), "sign_count": cnt, "last_sign_time": last},
     )
+
+
+def seven_day_sign_end_ts(db, uid, activity_id, res_version=None):
+    if not uid:
+        return None
+    rows = db.query(
+        "SELECT sign_count, last_sign_ts FROM sign WHERE uid=? AND activity_id=?",
+        (uid, activity_id),
+    )
+    if not rows:
+        return None
+    count = int(rows[0].get("sign_count") or 0)
+    if (
+        count <= 0
+        or seven_day_reward(activity_id, count + 1, res_version=res_version) is not None
+        or seven_day_reward(activity_id, 1, res_version=res_version) is None
+    ):
+        return None
+    last = int(rows[0].get("last_sign_ts") or 0)
+    if last <= 0:
+        return 0
+    from server.engine.lazy_timer import get_daily_5am_ts
+
+    return get_daily_5am_ts(last) + 86400
 
 
 def get_game_time(ts=None):
@@ -1072,7 +1110,10 @@ def get_activity_list(db, uid, res_version=None, *, now_ts=None):
                 }
             )
 
-    from server.domains.gacha.skin_draw import merge_activities
+    from server.domains.gacha.skin_draw import (
+        UNAVAILABLE_ACTIVITY_IDS,
+        merge_activities,
+    )
 
     act_list = merge_activities(act_list, cur_ver)
     from server.domains.activities.content import complete_activity_tree
@@ -1081,7 +1122,9 @@ def get_activity_list(db, uid, res_version=None, *, now_ts=None):
     )
 
     act_list = quanzhou_activity_policy(act_list, cur_ver)
-    act_list = complete_activity_tree(act_list, cur_ver)
+    act_list = complete_activity_tree(
+        act_list, cur_ver, excluded_ids=UNAVAILABLE_ACTIVITY_IDS
+    )
     from server.domains.minigames.kadas.service import (
         activity_policy as kadas_activity_policy,
     )
@@ -1117,12 +1160,24 @@ def get_activity_list(db, uid, res_version=None, *, now_ts=None):
     act_list = skuld_activity_policy(act_list)
     from server.domains.challenges.weekly import get_polyhedron_activity
 
-    poly_activity = get_polyhedron_activity(cur_ver)
+    poly_activity = get_polyhedron_activity(cur_ver, now_ts=now_ts)
     act_list = [a for a in act_list if a["activity_id"] != poly_activity["activity_id"]]
     act_list.append(poly_activity)
     from server.domains.challenges.core.special import overlay_activities
 
-    return overlay_activities(act_list, cur_ver, now_ts)
+    act_list = overlay_activities(act_list, cur_ver, now_ts)
+    sign_id = int(version_cfg["sign_activity_id"])
+    sign_end = seven_day_sign_end_ts(db, uid, sign_id, cur_ver)
+    if sign_end is not None:
+        if sign_end <= (time.time() if now_ts is None else now_ts):
+            return [
+                activity for activity in act_list if activity["activity_id"] != sign_id
+            ]
+        for activity in act_list:
+            if activity["activity_id"] == sign_id:
+                activity["stop_time"] = sign_end - 1
+                break
+    return act_list
 
 
 def gen_payload(cmd, uid=None, db=None, **kw):
@@ -1132,11 +1187,27 @@ def gen_payload(cmd, uid=None, db=None, **kw):
     db = db or get_db()
     import server.domains.new_player.service as _fresh
 
-    if _fresh.enabled(db, uid) and cmd in _fresh.OVERRIDE_COMMANDS:
+    if cmd in (62019, 62011, 62015):
+        from server.domains.regression.service import snapshots
+
+        now_ts = kw.get("now_ts")
+        data = snapshots(db, uid, int(time.time() if now_ts is None else now_ts)).get(
+            cmd
+        )
+        return encode(f"sc_{cmd}", data) if data is not None else None
+    if _fresh.enabled(db, uid) and cmd in _fresh.OVERRIDE_COMMANDS and cmd != 28001:
         return encode(
             "sc_" + str(cmd),
             _fresh.payload(db, uid, cmd, res_version=kw.get("res_version")),
         )
+    if cmd == 48001:
+        from server.domains.challenges.matrix_login import system_snapshot
+
+        return encode("sc_48001", system_snapshot(db, uid, now_ts=kw.get("now_ts")))
+    if cmd == 48003:
+        from server.domains.challenges.matrix_login import user_snapshot
+
+        return encode("sc_48003", user_snapshot(db, uid))
     if cmd == 24029:
         from server.domains.chapters.chapter19 import service
 
@@ -1165,11 +1236,13 @@ def gen_payload(cmd, uid=None, db=None, **kw):
 
         return OathService.get_instance().build_14503_payload(db, uid)
     if cmd == 28001:
-        return gen_28001(None, db, uid)
+        return gen_28001(
+            None, db, uid, now_ts=kw.get("now_ts"), res_version=kw.get("res_version")
+        )
     if cmd == 28019:
         return gen_28019(None, db, uid)
-    if cmd in (79601, 28801, 28837, 86035):
-        from server.domains.quanzhou.collection import sea_payload
+    if cmd in (79601, 28801, 28837, 86035, 86037):
+        from server.domains.quanzhou.collection import booklet_payload, sea_payload
         from server.domains.quanzhou.quest import function_payload, quest_payload
         from server.domains.quanzhou.service import position_payload
 
@@ -1178,8 +1251,13 @@ def gen_payload(cmd, uid=None, db=None, **kw):
             28801: quest_payload,
             28837: function_payload,
             86035: sea_payload,
+            86037: booklet_payload,
         }[cmd]
         return encode("sc_" + str(cmd), builder(db, uid))
+    if cmd == 85101:
+        from server.domains.minigames.points import event_claim_payload
+
+        return encode("sc_85101", event_claim_payload(db, uid))
     if cmd == 89401:
         from server.domains.minigames.service import MiniGameService
 
@@ -1211,7 +1289,9 @@ def gen_payload(cmd, uid=None, db=None, **kw):
     if cmd == 85035:
         from server.domains.summer.board.service import system_payload
 
-        return encode("sc_85035", system_payload(db, uid))
+        return encode(
+            "sc_85035", system_payload(db, uid, state=kw.get("summer_board_state"))
+        )
     if cmd == 51001:
         from server.domains.minigames.sphero.battle import (
             history_entries as battle_history,
@@ -1222,7 +1302,7 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         from server.domains.minigames.sphero.schedule import history_entries
         from server.domains.summer.board.progress import history
 
-        data = history(db, uid)
+        data = history(db, uid, state=kw.get("summer_board_state"))
         entries = {r["id"]: r for r in data["data_list"]}
         entries.update({r["id"]: r for r in history_entries(db, uid)})
         entries.update({r["id"]: r for r in battle_history(db, uid)})
@@ -1232,7 +1312,15 @@ def gen_payload(cmd, uid=None, db=None, **kw):
     if cmd == 24043:
         from server.domains.minigames.skuld.service import archive_payload
 
-        return encode("sc_24043", archive_payload(db, uid))
+        return encode(
+            "sc_24043", archive_payload(db, uid, state=kw.get("archive_state"))
+        )
+
+    if cmd == 24045:
+        from server.domains.minigames.skuld.service import archive_login_state
+
+        _, unread = archive_login_state(db, uid)
+        return encode("sc_24045", {"plot_list": sorted(unread)})
 
     if cmd == 24051:
         from server.domains.minigames.service import MiniGameService
@@ -1245,11 +1333,11 @@ def gen_payload(cmd, uid=None, db=None, **kw):
     if cmd == 83017:
         from server.domains.minigames.sphero.schedule import schedule_payload
 
-        return encode("sc_83017", schedule_payload(db, uid))
+        return encode("sc_83017", schedule_payload(db, uid, now_ts=kw.get("now_ts")))
     if cmd == 83016:
-        from server.domains.minigames.service import MiniGameService
+        from server.domains.minigames.sphero.schedule import snapshot
 
-        return MiniGameService.get_instance(db=db).build_83016_payload(db, uid)
+        return encode("sc_83016", snapshot(db, uid, now_ts=kw.get("now_ts")))
     if cmd == 83020:
         from server.domains.minigames.service import MiniGameService
 
@@ -1663,7 +1751,9 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         from server.domains.rogueteam.service import RogueTeamService
 
         svc = RogueTeamService.get(db=db)
-        out = svc.get_outside_data(uid)
+        out = kw.get("rogue_outside_data") or svc.get_outside_data(
+            uid, now_ts=kw.get("now_ts")
+        )
         return encode(
             "sc_88305",
             {
@@ -1682,7 +1772,7 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         from server.domains.rogueteam.service import RogueTeamService
 
         svc = RogueTeamService.get(db=db)
-        out = svc.get_outside_data(uid)
+        out = kw.get("rogue_outside_data") or svc.get_point_reward_data(uid)
         return encode(
             "sc_88309",
             {
@@ -1695,7 +1785,9 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         from server.domains.rogueteam.service import RogueTeamService
 
         svc = RogueTeamService.get(db=db)
-        out = svc.get_outside_data(uid)
+        out = kw.get("rogue_outside_data") or svc.get_outside_data(
+            uid, now_ts=kw.get("now_ts")
+        )
         return encode(
             "sc_88315",
             {
@@ -1769,7 +1861,6 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         )
     if cmd == 59011:
         # 新手活动数据（ActivityNoobData 初始化）
-        import json as _j
 
         import server.domains.commerce.recharge as _rcs
 
@@ -1799,34 +1890,6 @@ def gen_payload(cmd, uid=None, db=None, **kw):
                 "max_phase": int(r.get("max_phase") or 7),
                 "got_pt_id_list": pt_list,
                 "version_id": int(r.get("version_id") or 3),
-            },
-        )
-    if cmd == 62011:
-        # 回归活动数据（RegressionDataNew 初始化）
-        import json as _j
-        import time as _t
-
-        now_ts = int(_t.time())
-        row = db.query("SELECT * FROM regression WHERE uid=?", (uid,))
-        r = row[0] if row else {}
-        end_ts = int(r.get("end_ts") or (now_ts + 14 * 86400))
-        try:
-            rec_signs = _j.loads(r.get("received_sign_list") or "[]")
-        except Exception:
-            rec_signs = []
-        return encode(
-            "sc_62011",
-            {
-                "end_timestamps": end_ts,
-                "return_vs_id": int(r.get("return_vs_id") or 110),
-                "return_level": 1,
-                "mul_times": 1,
-                "receive_sign_index": int(r.get("receive_sign_index") or 7),
-                "received_sign_list": [int(x) for x in rec_signs],
-                "left_day": max(0, int((end_ts - now_ts) / 86400)),
-                "find_time": int(r.get("find_time") or 0),
-                "open_draw_sign": True,
-                "pic_sign": False,
             },
         )
     if cmd == 34031:
@@ -1977,58 +2040,9 @@ def gen_payload(cmd, uid=None, db=None, **kw):
                 "sc_68185", pool_snapshot(db, uid, pools[pool_id], initialize=True)
             )
     if cmd == 12039:
-        # 聊天表情与自定义表情列表动态驱动（chat_sticker + material 表）
-        base_stickers = [
-            343,
-            240,
-            346,
-            227,
-            349,
-            352,
-            339,
-            207,
-            342,
-            239,
-            345,
-            242,
-            226,
-            348,
-            351,
-            338,
-            206,
-            341,
-            344,
-            241,
-            225,
-            347,
-            228,
-            350,
-            353,
-            321,
-            205,
-            340,
-        ]
-        unlocked = list(base_stickers)
-        rows = db.query("SELECT emoji_id FROM chat_sticker WHERE uid=?", (uid,))
-        for r in rows or []:
-            eid = int(r["emoji_id"])
-            if eid < 90000 and eid not in unlocked:
-                unlocked.append(eid)
-        try:
-            import server.domains.inventory.service as _inv_svc
+        from server.domains.ai.stickers import unlocked_sticker_ids
 
-            stk_map = _inv_svc.get_sticker_item_map()
-        except Exception:
-            stk_map = {}
-        mats = db.query(
-            "SELECT id FROM material WHERE uid=? AND id>=90000 AND id<92000 AND num>0",
-            (uid,),
-        )
-        for r in mats or []:
-            mid = int(r["id"])
-            real_eid = stk_map.get(mid, mid)
-            if real_eid < 90000 and real_eid not in unlocked:
-                unlocked.append(real_eid)
+        unlocked = unlocked_sticker_ids(db, uid)
         return encode(
             "sc_12039",
             {"emoticon_id_list": unlocked[:20], "unlocked_emoji_list": unlocked},
@@ -2208,6 +2222,10 @@ def gen_payload(cmd, uid=None, db=None, **kw):
 
         chip_dict = ChipService.get_instance(db).get_sc_50001_dict(uid)
         return encode("sc_50001", chip_dict)
+    if cmd == 42001:
+        from server.domains.challenges.enchantment import snapshot
+
+        return encode("sc_42001", snapshot(db, uid, now_ts=kw.get("now_ts")))
     if cmd == 43001:
         # [Fix by Gemini 3.7-flash] 刻印副本状态库驱动（battle_equip 表 → sc_43001）
         # 包含：开放关卡组 stage_base_id=30001, 选中的 UP 套装 equip_suit_id, 刷新时间 next_refresh_time, 难1~5保底列表 insure_list
@@ -2370,7 +2388,7 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         from server.domains.admin_cat.explore import AdminCatExploreService
 
         payload_dict = AdminCatExploreService.get_instance().generate_sc_67001_dict(
-            db, uid
+            db, uid, now_ts=kw.get("now_ts")
         )
         return encode("sc_67001", payload_dict)
     if cmd == 31001:
@@ -2734,6 +2752,18 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         from server.domains.backhome.service import BackHomeService
 
         return BackHomeService.get_instance().get_fatigue_push_payload(uid, db)
+    if cmd == 58063:
+        from server.domains.backhome.service import BackHomeService
+
+        return BackHomeService.get_instance().get_dorm_information_payload(uid, db)
+    if cmd == 58173:
+        from server.domains.backhome.service import BackHomeService
+
+        return BackHomeService.get_instance().get_idol_pvp_stage_payload(uid, db)
+    if cmd == 58203:
+        from server.domains.backhome.service import BackHomeService
+
+        return BackHomeService.get_instance().get_dance_collection_payload(uid, db)
     if cmd == 58169:
         # 游园街练舞房总览数据驱动 → 委托 backhome_service
         from server.domains.backhome.service import BackHomeService
@@ -2756,20 +2786,11 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         return BackHomeService.get_instance().get_idol_trainee_rank_payload(uid, db)
     if cmd == 20007:
         # 全量动态商店商品配置数据驱动 → sc_20007 (由 ShopService 统一生成并清洗非法字段消除警告)
-        import server.resource_delivery.versions as res_version_manager
         from server.domains.commerce.shop import ShopService
 
         shop_cfg_data = ShopService.get_instance(db=db).get_shop_cfg_payload(
             res_version=kw.get("res_version")
         )
-        ver_cfg = res_version_manager.get_version_config(kw.get("res_version"))
-        dep_shops = set(ver_cfg.get("deprecated_shops", []))
-        if dep_shops and "shop_item_cfg_list" in shop_cfg_data:
-            shop_cfg_data["shop_item_cfg_list"] = [
-                s
-                for s in shop_cfg_data["shop_item_cfg_list"]
-                if int(s.get("shop_id", 0)) not in dep_shops
-            ]
         return encode("sc_20007", shop_cfg_data)
     if cmd == 20009:
         # 全量 116+ 商店购买状态与限购计数数据驱动 → sc_20009 (由 ShopService 统筹每日货架与刷新状态)
@@ -2805,6 +2826,22 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         from server.domains.peripherals.service import PeripheralService
 
         return PeripheralService.get_instance(db=db).get_profile_card_payload(uid, db)
+    if cmd == 40023:
+        from server.domains.peripherals.service import PeripheralService
+
+        return encode(
+            "sc_40023", {"state": PeripheralService(db).get_game_reservation(uid)}
+        )
+    if cmd in (21001, 32011):
+        from server.domains.peripherals.service import PeripheralService
+
+        service = PeripheralService(db)
+        if cmd == 21001:
+            return encode("sc_21001", {"setting": service.get_reminder_settings(uid)})
+        return encode(
+            "sc_32011",
+            {"sub_poster_background_list": service.get_special_scene_views(uid)},
+        )
     if cmd == 91001:
         # [Fix by Gemini 3.7-flash] MomoTalk 简讯与对话进度/红点全量数据驱动 → sc_91001
         import json
@@ -3008,7 +3045,9 @@ def gen_payload(cmd, uid=None, db=None, **kw):
             _, _, _, _, p = _wcs.get_mythic_data(uid, db)
             return encode("sc_44023", p)
         if cmd == 18001:
-            p = _wcs.get_polyhedron_data(uid, db, res_version=kw.get("res_version"))
+            p = _wcs.get_polyhedron_data(
+                uid, db, res_version=kw.get("res_version"), now_ts=kw.get("now_ts")
+            )
             return encode("sc_18001", p)
         if cmd == 75009:
             p = _wcs.get_core_verification_data(uid, db)

@@ -2,6 +2,7 @@ import type { CycleCardData, CycleKind, CycleRow } from '../../api/account'
 import { RefreshCw, RotateCcw } from '@lucide/solid'
 import { For, Show, createEffect, createSignal } from 'solid-js'
 import { fetchCycles, resetCycle } from '../../api/account'
+import { useToast } from '../../components/feedback/Toast'
 import { Section } from '../../components/layout/Section'
 import { Badge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
@@ -62,12 +63,12 @@ function CycleRows(props: { rows: CycleRow[] }) {
 }
 
 export default function CycleCards(props: { uid: number }) {
+  const toast = useToast()
   const [cards, setCards] = createSignal<Partial<Record<CycleKind, CycleCardData>>>({})
   const [loading, setLoading] = createSignal(true)
   const [busy, setBusy] = createSignal<CycleKind | null>(null)
   const [confirm, setConfirm] = createSignal<CycleCardData | null>(null)
   const [error, setError] = createSignal('')
-  const [feedback, setFeedback] = createSignal('')
 
   createEffect(
     () => props.uid,
@@ -75,7 +76,6 @@ export default function CycleCards(props: { uid: number }) {
       const controller = new AbortController()
       setCards({})
       setError('')
-      setFeedback('')
       setConfirm(null)
       if (!uid) {
         setLoading(false)
@@ -99,15 +99,16 @@ export default function CycleCards(props: { uid: number }) {
   const update = async (kind: CycleKind, card?: CycleCardData) => {
     setBusy(kind)
     setError('')
-    setFeedback('')
     try {
       const next = card
         ? (await resetCycle(props.uid, kind, card.token)).data
         : (await fetchCycles(props.uid, kind)).data[0]
       setCards(previous => ({ ...previous, [kind]: next }))
-      if (card) setFeedback(`${cycleLabels[kind]}已重置，下次自动刷新时间照旧。`)
+      if (card) {
+        toast('success', `${cycleLabels[kind]}已重置，下次自动刷新时间照旧。`)
+      }
     } catch (cause) {
-      setError(`${cycleLabels[kind]}：${errorMessage(cause)}`)
+      toast('danger', `${cycleLabels[kind]}：${errorMessage(cause)}`)
     } finally {
       setBusy(null)
       setConfirm(null)
@@ -119,11 +120,6 @@ export default function CycleCards(props: { uid: number }) {
       <Show when={error()}>
         <p role="alert" class="mb-3 text-sm text-danger">
           {error()}
-        </p>
-      </Show>
-      <Show when={feedback()}>
-        <p role="status" class="mb-3 text-sm text-success">
-          {feedback()}
         </p>
       </Show>
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

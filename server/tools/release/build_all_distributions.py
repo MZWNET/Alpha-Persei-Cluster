@@ -19,7 +19,9 @@ from pathlib import Path
 
 from server.tools.release.build_release_package import build_frontend
 from server.tools.release.package_contract import (
+    WINDOWS_SHELL_FILES,
     collect_runtime_assets,
+    require_files,
     seal_runtime,
     stage_runtime_assets,
     validate_archive,
@@ -27,6 +29,7 @@ from server.tools.release.package_contract import (
     validate_inventory,
 )
 from server.tools.release.package_lifecycle import (
+    build_release_shell,
     clean_workspace_dist,
     publish_package_to_debug_output,
     recycle_or_raise,
@@ -45,26 +48,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 V5_SERVER = PROJECT_ROOT / "server"
 DIST_DIR = Path(tempfile.gettempdir()) / ("V5FullDistribution_" + uuid.uuid4().hex)
 STAGING_DIR = DIST_DIR / "_staging_full_distribution"
-
-SHELL_PUBLISH_DIR = (
-    PROJECT_ROOT
-    / "launcher"
-    / "bin"
-    / "Release"
-    / "net10.0-windows10.0.26100.0"
-    / "win-x64"
-    / "publish"
-)
-SHELL_FALLBACK_DIR = (
-    PROJECT_ROOT
-    / "launcher"
-    / "bin"
-    / "x64"
-    / "Release"
-    / "net10.0-windows10.0.26100.0"
-    / "win-x64"
-    / "publish"
-)
 
 EMBEDDED_PYTHON_CANDIDATES = [
     Path(
@@ -124,10 +107,11 @@ def stage_clean_server(target_root: Path, plan=None, python_executable=sys.execu
     return seal_runtime(target_root, plan, python_executable)
 
 
-def stage_shell_and_runtime(staging_root: Path):
+def stage_shell_and_runtime(staging_root: Path, shell_src: Path):
     """拷贝 WinUI 3 壳程序与嵌入式 Python 运行时"""
     # 1. 拷贝 WinUI 壳程序
-    shell_src = SHELL_PUBLISH_DIR if SHELL_PUBLISH_DIR.exists() else SHELL_FALLBACK_DIR
+    require_files(shell_src, WINDOWS_SHELL_FILES)
+    require_files(EMBEDDED_PYTHON_DIR, ("python.exe",))
     print(f"[*] 正在从 [{shell_src}] 抽取 WinUI 3 壳程序产物...")
     filtered_lang_cnt = 0
     for item in os.listdir(shell_src):
@@ -321,7 +305,8 @@ def main():
 
     # 3. 组装完整应用载荷
     print("\n[Step 1/5] 正在装配 WinUI 3 壳程序与嵌入式 Python 运行时...")
-    stage_shell_and_runtime(STAGING_DIR)
+    shell_src = build_release_shell(PROJECT_ROOT, DIST_DIR)
+    stage_shell_and_runtime(STAGING_DIR, shell_src)
 
     print("\n[Step 2/5] 正在生成便携版引导脚本与使用说明...")
     create_portable_launcher_scripts(STAGING_DIR)

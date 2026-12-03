@@ -13,6 +13,7 @@ from flask import Flask
 
 import server.admin.api as gm_api
 import server.resource_delivery.cdn.proxy as cdn_proxy
+import server.resource_delivery.cdn.transfer_control as transfers
 import server.resource_delivery.manifests as manager
 import server.resource_delivery.versions as versions
 from server.tests.support.manifest import fixture
@@ -33,7 +34,7 @@ class ManifestChecks(unittest.TestCase):
             ("CONFIG_PATH", self.root / "resource_distribution.json"),
             ("NATIVE_PATH", self.root / "native_manifest_sources.json"),
             ("_startup", {}),
-            ("_pc_hint", None),
+            ("_pc_client_dir", None),
             ("_route_rows", {}),
             ("_route_stamp", None),
         ):
@@ -43,6 +44,11 @@ class ManifestChecks(unittest.TestCase):
         )
         self.stack.enter_context(
             patch.object(manager, "_recycle", side_effect=self.recycle)
+        )
+        self.stack.enter_context(
+            patch.object(
+                transfers, "gate", transfers.PriorityGate(self.root / "transfers")
+            )
         )
 
     def recycle(self, path, destination):
@@ -246,6 +252,42 @@ class ManifestChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             manager.remove_profile(self.native()["id"])
 
+    def test_delete_recycled_profile_and_protect_native(self):
+        row = self.generate()
+        self.apply(row)
+        with self.assertRaises(ValueError):
+            manager.delete_manifest({"id": self.native()["id"]})
+        removed = manager.delete_manifest({"id": row["id"]})
+        self.assertEqual(removed["kind"], "derived")
+        self.assertEqual(
+            removed["catalogue"]["platforms"]["pc"]["effective_id"],
+            self.native("pc", "321")["id"],
+        )
+        purged = manager.delete_manifest({"id": row["id"]})
+        self.assertEqual(purged["kind"], "purged")
+        self.assertFalse(
+            any(
+                profile["id"] == row["id"]
+                for profile in purged["catalogue"]["profiles"]
+            )
+        )
+
+    def test_delete_saved_bundle_preserves_shared_voice(self):
+        folder = self.root / "resources/ios"
+        names = [f"assethash_309_399_{letter * 32}.bytes" for letter in ("a", "b")]
+        voices = [
+            "voice_package_list_309_399.bytes",
+            "voice_hash_zh_30900399.bytes",
+            "voice_hash_ja_30900399.bytes",
+        ]
+        for name in [*names, *voices]:
+            (folder / name).write_bytes(b"saved fixture")
+        first = manager.delete_manifest({"platform": "ios", "filename": names[0]})
+        self.assertEqual(first["recycled_files"], [names[0]])
+        self.assertEqual(first["retained_voice"], voices)
+        second = manager.delete_manifest({"platform": "ios", "filename": names[1]})
+        self.assertEqual(second["recycled_files"], [names[1], *voices])
+
     def test_09_same_target_different_base_voice_isolation(self):
         old, new = self.generate(build="229"), self.generate(build="321")
         self.assertNotEqual(old["id"], new["id"])
@@ -276,8 +318,10 @@ class ManifestChecks(unittest.TestCase):
                 )
             )
         client = self.root / "client"
-        client.mkdir()
-        (client / "AssetHash_Info.bytes").write_bytes(
+        assets = client / "AetherGazer_Data/StreamingAssets/Windows"
+        assets.mkdir(parents=True)
+        (client / "AetherGazer.exe").touch()
+        (assets / "AssetHash_Info.bytes").write_bytes(
             (self.root / "resources/pc" / self.native()["assethash"]).read_bytes()
         )
         with (
@@ -286,6 +330,20 @@ class ManifestChecks(unittest.TestCase):
         ):
             status = manager.configure_startup("auto", str(client))
             self.assertEqual(versions.get_current_version(), "321")
+            self.assertEqual(
+                manager.distribution_entries("pc", local_pc=True)[0][
+                    "resource_version"
+                ],
+                "229",
+            )
+            self.assertEqual(
+                manager.distribution_entries("pc")[0]["resource_version"], "321"
+            )
+            self.assertEqual(
+                manager.resolve_connection_version("pc", local_pc=True)["version"],
+                "229",
+            )
+            self.assertEqual(manager.resolve_connection_version("pc")["version"], "321")
         self.assertEqual(
             status["platforms"]["pc"]["effective"]["resource_version"], "229"
         )
@@ -533,6 +591,55 @@ class ManifestChecks(unittest.TestCase):
         self.assertEqual(manual["noInstall"]["matchedAppVersion"], "308")
         self.assertIn("/packagepc/prod/308/", manual["install"]["downloadUrl"])
 
+    def test_ios_startup_hint_is_scoped_and_ambiguous_for_shared_peer(self):
+        import server.network.http.routes as routes
+        import server.network.server as server_net
+
+        native = self.native("ios", "321")
+        manager.save_platform(
+            dict(
+                platform="ios",
+                selected_id=native["id"],
+                fallback_id=native["id"],
+                app_version="auto",
+            )
+        )
+        client = server_net.build_https_app(None, host_ip="127.0.0.1").test_client()
+        gateway = "/skzy-activity/gateway/get?action=base&version="
+        sdk = "/mix-sdk-api/pass/game/updateversion/getLatest"
+        headers = {"X-Real-IP": "192.0.2.2", "User-Agent": "CFNetwork"}
+
+        def install(**kwargs):
+            query = kwargs.pop(
+                "query_string", {"platformType": "ios", "channelId": "7"}
+            )
+            data = client.get(sdk, query_string=query, **kwargs).get_json()["data"]
+            return next(
+                (entry["version"] for entry in data if entry["type"] == "install"), None
+            )
+
+        with patch.object(routes.time, "monotonic") as clock:
+            clock.return_value = 100
+            client.get(gateway + "307", headers=headers)
+            self.assertEqual(install(headers=headers), "307")
+            self.assertIsNone(install(headers={"X-Forwarded-For": "192.0.2.2"}))
+            clock.return_value = 160
+            client.get(gateway + "308", headers=headers)
+            self.assertIsNone(install(headers=headers))
+            self.assertEqual(
+                install(
+                    headers=headers,
+                    query_string={
+                        "platformType": "ios",
+                        "channelId": "7",
+                        "appVersion": "307",
+                    },
+                ),
+                "307",
+            )
+            clock.return_value = 221
+            self.assertEqual(install(headers=headers), "308")
+
     def test_14_public_api_never_accepts_derived_base(self):
         app = Flask(__name__)
         app.register_blueprint(gm_api.gm_bp, url_prefix="/api/gm")
@@ -637,9 +744,13 @@ class ManifestChecks(unittest.TestCase):
         status_url = "/api/gm/system/resource_distribution"
         queue_url = "/api/gm/system/download_queue"
         row = dict(platform=platform, filename=filename)
-        self.assertIn(
-            row, client.get(queue_url + "/catalogue").get_json()["data"]["files"]
+        files = client.get(queue_url + "/catalogue").get_json()["data"]["files"]
+        saved = next(
+            item
+            for item in files
+            if (item["platform"], item["filename"]) == (platform, filename)
         )
+        self.assertEqual(saved["voice_status"], {"zh": "missing", "ja": "missing"})
         self.assertIn(row, client.get(status_url).get_json()["data"]["saved_downloads"])
 
         def enqueue(languages, **options):

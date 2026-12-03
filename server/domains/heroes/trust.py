@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import Any
 
 from server import SERVER_ROOT
+from server.domains.heroes.codec import normalize_relation_net
 from server.engine.event_bus import Events, bus
 from server.engine.game_clock import ZONE
 
@@ -651,12 +652,7 @@ class TrustService:
         rows = ctx.db.query(
             "SELECT relation_net FROM hero WHERE uid=? AND id=?", (uid, hero_id)
         )
-        rel_net: Any = []
-        if rows and rows[0]["relation_net"]:
-            try:
-                rel_net = json.loads(rows[0]["relation_net"])
-            except Exception:
-                rel_net = []
+        rel_net = normalize_relation_net(rows[0]["relation_net"] if rows else None)
 
         tier_data: Any = next((t for t in rel_net if t.get("tier") == tier), None)
 
@@ -1082,12 +1078,7 @@ class TrustService:
             rows = db.query(
                 "SELECT relation_net FROM hero WHERE uid=? AND id=?", (uid, main_hero)
             )
-            rel_net = []
-            if rows and rows[0]["relation_net"]:
-                try:
-                    rel_net = json.loads(rows[0]["relation_net"])
-                except Exception:
-                    rel_net = []
+            rel_net = normalize_relation_net(rows[0]["relation_net"] if rows else None)
             tier_data = next((t for t in rel_net if t.get("tier") == tier), None)
             if tier_data and gi in tier_data.get("upgrade_complete_list", []):
                 continue

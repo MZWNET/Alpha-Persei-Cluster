@@ -101,6 +101,14 @@
     <PublishTrimmed>False</PublishTrimmed>
   </PropertyGroup>
 
+  <Target Name="IncludeCompiledXamlInPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(TargetDir)App.xbf" RelativePath="App.xbf" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(TargetDir)MainPage.xbf" RelativePath="MainPage.xbf" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(TargetDir)MainWindow.xbf" RelativePath="MainWindow.xbf" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
   <!-- 剔除 WindowsAppSDK 2.5.1 强制捆绑的 AI / ML / DirectML / ONNX 冗余组件 (立省 42MB) -->
   <Target Name="RemoveUnusedWindowsAppSDKComponents" AfterTargets="ComputeFilesToPublish">
     <ItemGroup>

@@ -26,10 +26,42 @@ ASSET_LITERAL = re.compile(
     r"[\w.-]+\.(?:json|sql|bin|yaml|yml|toml|ini|csv)", re.IGNORECASE
 )
 JUNK_DIRS = {"__pycache__", ".git", ".vscode", "node_modules", ".test_runs"}
+WINDOWS_SHELL_FILES = (
+    "LocalServer.exe",
+    "LocalServer.dll",
+    "LocalServer.deps.json",
+    "LocalServer.runtimeconfig.json",
+    "hostfxr.dll",
+    "coreclr.dll",
+    "Microsoft.ui.xaml.dll",
+    "LocalServer.pri",
+    "WebView2Loader.dll",
+    "Microsoft.Web.WebView2.Core.dll",
+    "Microsoft.Web.WebView2.Core.Projection.dll",
+    "App.xbf",
+    "MainPage.xbf",
+    "MainWindow.xbf",
+    "Assets/AppIcon.ico",
+    "Assets/SplashScreen.scale-200.png",
+    "Assets/splash.html",
+)
 
 
 class PackageContractError(RuntimeError):
     pass
+
+
+def require_files(root, names):
+    root = Path(root)
+    missing = [
+        name
+        for name in names
+        if not (root / name).is_file() or not (root / name).stat().st_size
+    ]
+    if missing:
+        raise PackageContractError(
+            f"{root} 缺少文件或文件为空:\n  " + "\n  ".join(missing)
+        )
 
 
 @dataclass(frozen=True)

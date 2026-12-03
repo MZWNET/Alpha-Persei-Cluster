@@ -7,7 +7,7 @@ import sqlite3
 import threading
 import unittest
 
-from server.storage.account_db import AccountDB
+from server.storage.account_db import AccountDB, savepoint_transaction
 from server.tests.support.recovery import deny_once
 
 
@@ -70,6 +70,31 @@ class CommitRecovery(unittest.TestCase):
     def clean(self):
         self.assertFalse(self.db._in_txn())
         self.assertFalse(self.c.in_transaction)
+
+    def test_after_commit_discards_rolled_back_savepoint_callbacks(self):
+        called = []
+        with self.db.transaction():
+            self.db.after_commit(lambda: called.append("outer"))
+            with self.assertRaises(ValueError), savepoint_transaction(self.db):
+                self.db.after_commit(lambda: called.append("rolled back"))
+                with savepoint_transaction(self.db):
+                    self.db.after_commit(lambda: called.append("nested"))
+                raise ValueError("rollback")
+            self.db.after_commit(lambda: called.append("after"))
+            self.assertEqual(called, [])
+        self.assertEqual(called, ["outer", "after"])
+
+    def test_after_commit_discards_callbacks_on_transaction_or_commit_failure(self):
+        called = []
+        with self.assertRaises(ValueError), self.db.transaction():
+            self.db.after_commit(lambda: called.append("rolled back"))
+            raise ValueError("rollback")
+        deny_once(self.c, "COMMIT")
+        with self.assertRaises(sqlite3.DatabaseError), self.db.transaction():
+            self.db.after_commit(lambda: called.append("failed commit"))
+        with self.db.transaction():
+            self.db.after_commit(lambda: called.append("committed"))
+        self.assertEqual(called, ["committed"])
 
     def test_commit_refusal_rolls_back_before_query_and_later_write(self):
         deny_once(self.c, "COMMIT")

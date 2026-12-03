@@ -2,6 +2,7 @@ import type { GachaModelRange, GachaModelSettings } from '../../api/gacha'
 import type { NumberFieldSpec } from './modelFit'
 import { For, Show, createEffect, createSignal } from 'solid-js'
 import { fetchGachaModel, fetchGachaModelRange, saveGachaModel } from '../../api/gacha'
+import { useToast } from '../../components/feedback/Toast'
 import { Section } from '../../components/layout/Section'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -36,11 +37,11 @@ export function DrawModelPanel(props: {
   isOnline: boolean
   onApplied: (settings: GachaModelSettings | null) => void
 }) {
+  const toast = useToast()
   const [draft, setDraft] = createSignal<GachaModelSettings | null>(null)
   const [applied, setApplied] = createSignal<GachaModelSettings | null>(null)
   const [busy, setBusy] = createSignal(false)
-  const [message, setMessage] = createSignal('')
-  const [failed, setFailed] = createSignal(false)
+  const [loadError, setLoadError] = createSignal('')
   const [rangeResult, setRangeResult] = createSignal<RangeResult | null>(null)
 
   const base = () => draft()?.main_base
@@ -57,8 +58,7 @@ export function DrawModelPanel(props: {
       if (prev === undefined) return
       setDraft(null)
       setApplied(null)
-      setMessage('')
-      setFailed(false)
+      setLoadError('')
       setRangeResult(null)
     },
   )
@@ -78,8 +78,7 @@ export function DrawModelPanel(props: {
         })
         .catch((error: Error) => {
           if (!controller.signal.aborted) {
-            setFailed(true)
-            setMessage(error.message)
+            setLoadError(error.message)
           }
         })
       return () => controller.abort()
@@ -112,19 +111,16 @@ export function DrawModelPanel(props: {
     const current = draft()
     if (!current) return
     setBusy(true)
-    setMessage('')
     try {
       const { data, msg } = await saveGachaModel(current)
       if (data) {
         setDraft(data)
         setApplied(data)
         props.onApplied(data)
-        setFailed(false)
-        setMessage(msg || '已保存')
+        toast('success', msg || '抽卡模型配置已保存')
       }
     } catch (error) {
-      setFailed(true)
-      setMessage(error instanceof Error ? error.message : '保存失败')
+      toast('danger', error instanceof Error ? error.message : '保存失败')
     } finally {
       setBusy(false)
     }
@@ -157,7 +153,13 @@ export function DrawModelPanel(props: {
           fallback={
             <Show
               when={!props.isOnline}
-              fallback={<p class="text-sm text-muted">{message() || '正在读取模型配置…'}</p>}
+              fallback={
+                <Show when={loadError()} fallback={<p class="text-sm text-muted">正在读取模型配置…</p>}>
+                  <p role="alert" class="text-sm text-danger">
+                    {loadError()}
+                  </p>
+                </Show>
+              }
             >
               <p class="text-sm text-muted">连接服务后可调整抽卡模型。</p>
             </Show>
@@ -254,6 +256,11 @@ export function DrawModelPanel(props: {
               </p>
             </Show>
             <div class="flex flex-wrap items-center gap-3">
+              <Show when={applied() && JSON.stringify(draft()) !== JSON.stringify(applied())}>
+                <Button size="sm" variant="ghost" disabled={busy()} onClick={() => setDraft(applied())}>
+                  还原
+                </Button>
+              </Show>
               <Button
                 type="submit"
                 size="sm"
@@ -266,11 +273,6 @@ export function DrawModelPanel(props: {
               </Show>
             </div>
           </form>
-        </Show>
-        <Show when={message()}>
-          <p role={failed() ? 'alert' : 'status'} class={cn('mt-2 text-sm', failed() && 'text-danger')}>
-            {message()}
-          </p>
         </Show>
       </Card>
     </Section>

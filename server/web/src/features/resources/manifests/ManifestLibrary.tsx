@@ -1,7 +1,8 @@
 import type { ManifestProfile, ResourceDistributionData, ResourcePlatform } from '../../../api/resources'
-import { FilePlus2, RotateCcw, Trash2 } from '@lucide/solid'
+import { Download, FilePlus2, RotateCcw, Trash2 } from '@lucide/solid'
 import { For, createSignal, Show } from 'solid-js'
-import { removeManifest, restoreManifest } from '../../../api/resources'
+import { deleteManifest, removeManifest, restoreManifest } from '../../../api/resources'
+import { useConfirm } from '../../../components/feedback/ConfirmDialog'
 import { Section } from '../../../components/layout/Section'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
@@ -17,11 +18,13 @@ export function ManifestLibrary(props: {
   onFilterChange: (platform: ResourcePlatform) => void
   onSaved: (data: ResourceDistributionData) => void
   onGenerate: (platform: ResourcePlatform, baseId: string) => void
+  onQuickDownload: (platform: ResourcePlatform, id: string) => void
   disabled: boolean
   busy?: boolean
   onError: (message: string) => void
   onNotice: (message: string) => void
 }) {
+  const confirm = useConfirm()
   const [showRemoved, setShowRemoved] = createSignal(false)
   const [removing, setRemoving] = createSignal<ManifestProfile | null>(null)
   const [removingBusy, setRemovingBusy] = createSignal(false)
@@ -58,6 +61,30 @@ export function ManifestLibrary(props: {
       props.onNotice('副本已恢复，尚未应用')
     } catch (e: unknown) {
       props.onError(errorMessage(e, '恢复失败'))
+    } finally {
+      setRemovingBusy(false)
+    }
+  }
+
+  const purge = async (target: ManifestProfile) => {
+    if (
+      !(await confirm({
+        title: '彻底删除回收区清单',
+        message: `${target.label}\n\n记录将从清单库移除，恢复快照也会送入系统回收站。官方清单和共享资源缓存不受影响。`,
+        confirmLabel: '确认彻底删除',
+      }))
+    ) {
+      return
+    }
+    setRemovingBusy(true)
+    props.onError('')
+    props.onNotice('')
+    try {
+      const result = await deleteManifest({ id: target.id })
+      if ('catalogue' in result.data) props.onSaved(result.data.catalogue)
+      props.onNotice('已彻底删除回收区中的清单')
+    } catch (e: unknown) {
+      props.onError(errorMessage(e, '删除清单失败'))
     } finally {
       setRemovingBusy(false)
     }
@@ -115,10 +142,16 @@ export function ManifestLibrary(props: {
                     {profile.error && !profile.removed && <p class="text-xs text-danger">{profile.error}</p>}
                   </div>
                   {profile.removed ? (
-                    <Button size="sm" variant="secondary" disabled={busy()} onClick={() => void restore(profile.id)}>
-                      <RotateCcw class="size-3.5" />
-                      恢复
-                    </Button>
+                    <div class="flex gap-2">
+                      <Button size="sm" variant="secondary" disabled={busy()} onClick={() => void restore(profile.id)}>
+                        <RotateCcw class="size-3.5" />
+                        恢复
+                      </Button>
+                      <Button size="sm" variant="danger" disabled={busy()} onClick={() => void purge(profile)}>
+                        <Trash2 class="size-3.5" />
+                        彻底删除
+                      </Button>
+                    </div>
                   ) : profile.origin === 'native' ? (
                     <Button
                       size="sm"
@@ -132,6 +165,17 @@ export function ManifestLibrary(props: {
                     <Button size="sm" variant="danger" disabled={busy()} onClick={() => setRemoving(profile)}>
                       <Trash2 class="size-3.5" />
                       移除
+                    </Button>
+                  )}
+                  {!profile.removed && profile.ready && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy()}
+                      onClick={() => props.onQuickDownload(profile.platform, profile.id)}
+                    >
+                      <Download class="size-3.5" />
+                      配置下载
                     </Button>
                   )}
                 </div>

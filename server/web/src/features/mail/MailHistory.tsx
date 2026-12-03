@@ -55,7 +55,7 @@ export function MailHistory(props: {
   return (
     <Section
       title="邮件记录与收件箱状态"
-      description="专有审计日志持久化于 server/data/gm_mail_history.json，游戏信箱反映客户端真实状态"
+      description="审计记录保存在当前存档中，游戏信箱反映客户端真实状态"
       class="min-w-0"
       actions={
         <div class="flex items-center gap-2">

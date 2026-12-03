@@ -38,6 +38,7 @@ export function getLinkDisplay(isOnline: boolean, state: string): LinkDisplay {
   if (!isOnline || state === 'unstarted') return { text: '未启动', tone: 'accent' }
   if (state === 'connected') return { text: '已连接', tone: 'success' }
   if (state === 'ready') return { text: '就绪', tone: 'warning' }
+  if (state === 'unknown') return { text: '待确认', tone: 'default' }
   return { text: '异常', tone: 'danger' }
 }
 
@@ -82,15 +83,9 @@ export function getSignProgress(data: SignCalendarData): number {
   return Math.min(100, Math.round((data.totalSigned / (data.daysInMonth || 30)) * 100))
 }
 
-export function getUptimeText(
-  status: OverviewStatusData | null,
-  isOnline: boolean,
-): { local: string; cumulative: string } {
-  if (!isOnline) return { local: '未启动', cumulative: '未启动' }
-  return {
-    local: status?.uptime?.local_formatted || status?.uptime_formatted || '暂无数据',
-    cumulative: status?.uptime?.cumulative_formatted || '暂无数据',
-  }
+export function getUptimeText(status: OverviewStatusData | null, isOnline: boolean): string {
+  if (!isOnline) return '未启动'
+  return status?.uptime?.local_formatted || status?.uptime_formatted || '暂无数据'
 }
 
 export function initialMetricHistory(): MetricPoint[] {

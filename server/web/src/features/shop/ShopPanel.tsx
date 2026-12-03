@@ -1,8 +1,10 @@
 import type { ShopCatalogData, ShopGoodsItem, ShopStatsData } from '../../api/shop'
 import type { JSX } from '@solidjs/web'
 import { Ban, Filter, LayoutGrid, RotateCcw, ShoppingBag, Sparkles, Store, Table, Tag } from '@lucide/solid'
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 import { fetchShopCatalog, fetchShopGoods, fetchShopStats, resetShopPurchase } from '../../api/shop'
+import { useConfirm } from '../../components/feedback/ConfirmDialog'
+import { useToast } from '../../components/feedback/Toast'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { StatCard } from '../../components/layout/StatCard'
 import { Alert } from '../../components/ui/Alert'
@@ -17,10 +19,10 @@ import { filterGoods } from './catalog'
 import { GoodsGrid } from './GoodsGrid'
 import { GoodsTable } from './GoodsTable'
 
-type ToastTone = 'success' | 'warning' | 'danger'
-
 export default function ShopPanel() {
   const { activeUid } = useServer()
+  const confirm = useConfirm()
+  const toast = useToast()
 
   const [catalog, setCatalog] = createSignal<ShopCatalogData>({ groups: [], shops: [], total_shops: 0, total_goods: 0 })
   const [activeGroup, setActiveGroup] = createSignal('daily')
@@ -36,16 +38,6 @@ export default function ShopPanel() {
   const [viewMode, setViewMode] = createSignal<'grid' | 'table'>('grid')
 
   const [actionLoading, setActionLoading] = createSignal(false)
-  const [toastMsg, setToastMsg] = createSignal<{ text: string; tone: ToastTone } | null>(null)
-
-  let toastTimer: ReturnType<typeof setTimeout> | undefined
-  onSettled(() => () => clearTimeout(toastTimer))
-
-  const showToast = (text: string, tone: ToastTone = 'success') => {
-    clearTimeout(toastTimer)
-    setToastMsg({ text, tone })
-    toastTimer = setTimeout(setToastMsg, 3500, null)
-  }
 
   const loadCatalogAndStats = async () => {
     try {
@@ -70,7 +62,7 @@ export default function ShopPanel() {
         setGoods(res.data.goods)
       }
     } catch (e) {
-      if (shopId === selectedShopId()) showToast(errorMessage(e, '加载商店商品失败'), 'danger')
+      if (shopId === selectedShopId()) toast('danger', errorMessage(e, '加载商店商品失败'))
     } finally {
       if (shopId === selectedShopId()) setLoadingGoods(false)
     }
@@ -112,11 +104,25 @@ export default function ShopPanel() {
 
   // 仅刷新周期售罄商品（重置每日/每周/每月限购、每日商店与每日体力）
   const handleResetPurchase = async (targetShopId?: number) => {
+    const uid = activeUid()
+    if (
+      !(await confirm({
+        title: targetShopId === undefined ? '全服商店周期重置确认' : `刷新商店 #${targetShopId} 周期商品确认`,
+        message:
+          targetShopId === undefined
+            ? '确定要重置全服商店周期商品和每日体力吗？'
+            : `确定要重置商店 #${targetShopId} 的周期限购与售罄状态吗？`,
+      }))
+    ) {
+      return
+    }
+    if (activeUid() !== uid) return
     setActionLoading(true)
     try {
       const res = await resetShopPurchase(activeUid(), targetShopId)
       if (res.code === 0) {
-        showToast(
+        toast(
+          'success',
           res.msg ||
             (targetShopId !== undefined
               ? `商店 #${targetShopId} 周期限购已重置，售罄商品已全部恢复！`
@@ -124,10 +130,10 @@ export default function ShopPanel() {
         )
         await Promise.all([loadCatalogAndStats(), loadGoods(selectedShopId())])
       } else {
-        showToast(res.msg || '刷新周期商品失败', 'danger')
+        toast('danger', res.msg || '刷新周期商品失败')
       }
     } catch (e) {
-      showToast(`网络异常: ${errorMessage(e)}`, 'danger')
+      toast('danger', `网络异常: ${errorMessage(e)}`)
     } finally {
       setActionLoading(false)
     }
@@ -172,7 +178,6 @@ export default function ShopPanel() {
         }
       />
 
-      <Show when={toastMsg()}>{toast => <Alert tone={toast().tone}>{toast().text}</Alert>}</Show>
       <Show when={loadError()}>{error => <Alert tone="danger">{error()}</Alert>}</Show>
 
       <Show when={stats()}>

@@ -1,5 +1,7 @@
 """Bind shared gameplay services to a connection's actual resource baseline."""
 
+import re
+
 import server.resource_delivery.versions as versions
 
 # GameToSDK: 0 Android, 1 iOS (IDFA/iOS-currency branch), 4 PC payment branch.
@@ -18,7 +20,7 @@ def platform_from_login(data):
     return PLATFORM_TYPES.get(kind) or CHANNELS.get(str(data.get("channel_id", "")))
 
 
-def resolve(data):
+def resolve(data, *, local_pc=False):
     data = data if isinstance(data, dict) else {}
     platform = platform_from_login(data)
     reported = str(data.get("resource_vs") or "").strip()
@@ -39,10 +41,19 @@ def resolve(data):
         )
     import server.resource_delivery.manifests as resource_manifests
 
-    return resource_manifests.resolve_connection_version(platform, reported)
+    return resource_manifests.resolve_connection_version(
+        platform, reported, local_pc=local_pc
+    )
 
 
-def http_platform(request):
+def parse_app_version(value):
+    if type(value) not in (str, int):
+        return None
+    value = str(value).strip()
+    return value if re.fullmatch(r"[1-9][0-9]{0,3}", value) else None
+
+
+def http_platform(request, *, default="pc"):
     body = request.get_json(silent=True) if request.is_json else {}
     body = body if isinstance(body, dict) else {}
     named = str(
@@ -54,7 +65,9 @@ def http_platform(request):
     if named in ("pc", "android", "ios"):
         return named
     agent = request.headers.get("User-Agent", "").lower()
-    if any(value in agent for value in ("iphone", "ipad", "darwin", "ios")):
+    if any(
+        value in agent for value in ("iphone", "ipad", "darwin", "ios", "cfnetwork")
+    ):
         return "ios"
     if "android" in agent:
         return "android"
@@ -67,5 +80,5 @@ def http_platform(request):
             or body.get("channelId")
             or ""
         ),
-        "pc",
+        default,
     )

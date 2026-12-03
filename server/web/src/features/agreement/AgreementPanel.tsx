@@ -1,21 +1,25 @@
 import { ExternalLink, Moon, ShieldCheck, Sun } from '@lucide/solid'
 import { Show, createSignal, onSettled } from 'solid-js'
 import { PageHeader } from '../../components/layout/PageHeader'
+import { Section } from '../../components/layout/Section'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Tabs } from '../../components/ui/Tabs'
 import { useTheme } from '../../state/theme'
 import { PermissionContent, PrivacyContent, SupportContent, TermsContent } from './AgreementContent'
+import IDEContributorsGrid from './contributors/IDEContributorsGrid'
+import ModelContributorsChart from './contributors/ModelContributorsChart'
 
-type SubTabKey = 'support' | 'permission' | 'privacy' | 'terms'
+type SubTabKey = 'support' | 'permission' | 'privacy' | 'terms' | 'dev'
 
-const subTabKeys: SubTabKey[] = ['support', 'permission', 'privacy', 'terms']
+const subTabKeys: SubTabKey[] = ['support', 'permission', 'privacy', 'terms', 'dev']
 
 const tabItems = [
   { id: 'support', label: '关于可能的故障' },
   { id: 'permission', label: '关于权限与原理' },
   { id: 'privacy', label: '关于数据与隐私' },
   { id: 'terms', label: '个人声明' },
+  { id: 'dev', label: '开发信息' },
 ] as const
 
 function initialTab(): SubTabKey {
@@ -102,6 +106,20 @@ export default function AgreementPanel(props: { standalone?: boolean }) {
         </Show>
         <Show when={activeTab() === 'terms'}>
           <TermsContent />
+        </Show>
+        <Show when={activeTab() === 'dev'}>
+          <Section
+            title="参与本项目构建的模型"
+            description="统计了本项目中所有参与设计、问题解决、思路讨论、数据搜集、素材整理的模型贡献者，并按照贡献大小进行排名。没有他们，项目可能根本不会存在。"
+          >
+            <ModelContributorsChart />
+          </Section>
+          <Section
+            title="参与本项目构建的 IDE 与工程环境"
+            description="记录了在项目逆向工程、协议分析、底层调试、引擎解构、原生应用构建及智能体结对编码中发挥核心作用的关键工具与工作台，排名不分先后。"
+          >
+            <IDEContributorsGrid />
+          </Section>
         </Show>
       </div>
     </div>

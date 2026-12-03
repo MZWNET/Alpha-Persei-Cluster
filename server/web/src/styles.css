@@ -128,3 +128,25 @@
     }
   }
 }
+
+@layer components {
+  .skin-card {
+    background-color: color-mix(in srgb, var(--color-surface) var(--skin-surface-alpha, 100%), transparent);
+    backdrop-filter: blur(var(--skin-card-blur, 0px));
+    border-radius: calc(var(--radius) * 1.5);
+  }
+
+  :root[data-skin-border='crisp'] .skin-card {
+    border-color: var(--color-muted);
+  }
+  :root[data-skin-border='glow'] .skin-card {
+    box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 20%, transparent);
+  }
+}
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

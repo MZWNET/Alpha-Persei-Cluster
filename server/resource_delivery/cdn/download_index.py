@@ -24,6 +24,10 @@ RECEIPT_CHECKPOINT_SECONDS = 30
 _log = logging.getLogger(__name__)
 
 
+class MissingVoiceManifests(ValueError):
+    pass
+
+
 def saved_main_manifests(folder):
     try:
         with os.scandir(folder) as entries:
@@ -42,6 +46,37 @@ def voice_manifest_names(filename, languages):
     package = f"voice_package_list_{app}_{build}.bytes"
     hashes = {lang: f"voice_hash_{lang}_{app}00{build}.bytes" for lang in languages}
     return package, hashes
+
+
+def voice_manifest_status(folder, filename):
+    package, hashes = voice_manifest_names(filename, VOICE_LANGUAGES)
+    try:
+        path = state_or_shipped(integrity.safe_path(folder, package))
+        with open(path, "rb") as handle:
+            entries = integrity.decode_manifest(
+                handle.read(integrity.MAX_MANIFEST_BYTES + 1), package
+            )["infos"]
+        listed = {entry["name"] for entry in entries}
+    except FileNotFoundError:
+        listed = None
+    except (OSError, ValueError):
+        return dict.fromkeys(hashes, "invalid")
+    states = {}
+    for language, name in hashes.items():
+        try:
+            path = state_or_shipped(integrity.safe_path(folder, name))
+        except ValueError:
+            states[language] = "invalid"
+            continue
+        if listed is not None and language not in listed:
+            states[language] = "unlisted"
+        elif not os.path.lexists(path):
+            states[language] = "missing"
+        elif not integrity.valid_file(path, integrity.ObjectSpec(name)):
+            states[language] = "invalid"
+        else:
+            states[language] = "missing" if listed is None else "ready"
+    return states
 
 
 def resolve_source(platform, profile_id=None, filename=None, languages=()):
@@ -108,7 +143,11 @@ def freeze_source(root, platform, profile_id=None, filename=None, languages=()):
             else:
                 expected_sha256 = None
                 path = state_or_shipped(integrity.safe_path(source.parent, name))
-            if not path.is_file():
+            if not base and not os.path.lexists(path):
+                raise MissingVoiceManifests(
+                    f"缺少 {name}，请先准备主清单和配套语音清单"
+                )
+            if path.is_symlink() or not path.is_file():
                 raise ValueError(f"缺少 {name}，请先准备主清单和配套语音清单")
             with path.open("rb") as handle:
                 raw = handle.read(integrity.MAX_MANIFEST_BYTES + 1)

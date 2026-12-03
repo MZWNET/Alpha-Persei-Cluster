@@ -106,6 +106,7 @@ traffic_tracker = ServerTrafficTracker()
 # ---------------- 在线游戏客户端 TCP 长连接管理 (Online Game Connections) ----------------
 
 _online_conns_lock = threading.Lock()
+_ai_sticker_delivery_lock = threading.Lock()
 _online_game_conns = {}  # uid (int) -> set of conn
 
 # A gateway socket only hands the client over to game TCP. Keep it until the
@@ -195,10 +196,21 @@ def unregister_game_conn(conn, uid=None):
                 _online_game_conns.pop(u, None)
 
 
-def get_online_uids():
+def get_online_uids(save_path=None):
     """获取当前所有在线客户端 UID 列表。"""
+    expected = os.path.normcase(os.path.realpath(save_path)) if save_path else None
     with _online_conns_lock:
-        return list(_online_game_conns.keys())
+        if expected is None:
+            return list(_online_game_conns)
+        return [
+            uid
+            for uid, conns in _online_game_conns.items()
+            if any(
+                (path := getattr(getattr(conn, "db", None), "path", None))
+                and os.path.normcase(os.path.realpath(path)) == expected
+                for conn in conns
+            )
+        ]
 
 
 def run_while_save_offline(
@@ -385,6 +397,72 @@ def push_ai_proactive_message(uid, char_id, message_id, message, expected_db):
     return delivered
 
 
+def push_pending_ai_stickers(uid, expected_db):
+    """Deliver persisted Web stickers to ready game connections on the same save"""
+    uid = int(uid)
+    with _ai_sticker_delivery_lock:
+        with _online_conns_lock:
+            conns = [
+                conn
+                for conn in _online_game_conns.get(uid, ())
+                if getattr(conn, "db", None) is expected_db
+                and getattr(conn, "login_ready", False)
+            ]
+        if not conns:
+            return
+        try:
+            users = expected_db.query(
+                "SELECT nick,portrait,icon_frame FROM users WHERE uid=?", (uid,)
+            )
+            if not users:
+                return
+            user = users[0]
+            pending = expected_db.query(
+                "SELECT m.item_id, f.msg_id, f.peer_uid, f.content, f.timestamp "
+                "FROM ops_common m JOIN friend_chat f ON f.uid=m.uid "
+                "AND f.msg_id=json_extract(m.value_json,'$.msg_id') "
+                "WHERE m.uid=? AND m.kind='ai_chat_sticker' AND f.sender_uid=? "
+                "AND json_extract(m.value_json,'$.pending')=1 ORDER BY f.msg_id",
+                (uid, uid),
+            )
+            for row in pending:
+                message = {
+                    "chat_base_info": {
+                        "id": uid,
+                        "user_profile_base": {
+                            "nick": user["nick"] or f"管理员{uid}",
+                            "icon": int(user["portrait"] or 1084),
+                            "icon_frame": int(user["icon_frame"] or 2001),
+                        },
+                        "type": 2,
+                        "content": row["content"],
+                        "timestamp": row["timestamp"],
+                        "msg_id": row["msg_id"],
+                        "ip_location": "同服",
+                        "jump_link": "",
+                    },
+                    "receive_uid": row["peer_uid"],
+                }
+                delivered = False
+                for conn in conns:
+                    try:
+                        payload = conn.codec_encode(
+                            "sc_19039", {"friend_msg_list": [message]}
+                        )
+                        if payload and conn.send_push(19039, payload) is True:
+                            delivered = True
+                    except Exception:
+                        _logger_log("[AIChat] 原生表情推送失败，等待重新投递", "WARN")
+                if delivered:
+                    expected_db.execute(
+                        "UPDATE ops_common SET value_json=json_set(value_json,'$.pending',0) "
+                        "WHERE uid=? AND kind='ai_chat_sticker' AND item_id=?",
+                        (uid, row["item_id"]),
+                    )
+        except Exception:
+            _logger_log("[AIChat] 读取或更新待投递表情失败", "WARN")
+
+
 class GameHandler(socketserver.StreamRequestHandler):
     """game TCP 连接处理：收帧 → CORE 分发 → 组帧回发。
     server 属性由 ThreadedServer 装配注入（core/db/generator/codec/replay/material/frame_delay）。"""
@@ -505,20 +583,26 @@ class GameHandler(socketserver.StreamRequestHandler):
                         conn.login_ready = False
                         import server.network.login as _login
 
-                        _login.send_login_flood(
+                        sent, _ = _login.send_login_flood(
                             self.request,
                             self.server.db,
                             conn.uid,
                             self.server.generator,
                             frame_delay=self.server.frame_delay,
                             log=self.server.core.log,
+                            prewarm=self.server.login_prewarm,
+                            handler_ctx=conn.to_handler_ctx(),
+                            shuffle_frames=self.server.shuffle_login_frames,
                         )
+                        if not sent:
+                            return
                         # 登录洪流完成：标记全量初始化帧已下发首次初态基准
                         for _init_sc in FULL_SYNC_FRAMES:
                             sent_sc_counts[_init_sc] = max(1, sent_sc_counts[_init_sc])
                         # [Boss Directive] 登录洪流下发完毕，广播/注册激活在线体力主动定时器与长连接连接池
                         register_game_conn(conn, conn.uid)
                         conn.login_ready = True
+                        push_pending_ai_stickers(conn.uid, conn.db)
                         try:
                             from server.engine.event_bus import Events, bus
 
@@ -553,7 +637,12 @@ class GameHandler(socketserver.StreamRequestHandler):
                         try:
                             from server.network.client_version import resolve
 
-                            binding = resolve(dec_up)
+                            binding = resolve(
+                                dec_up,
+                                local_pc=gen_cert.is_loopback_ip(
+                                    self.client_address[0]
+                                ),
+                            )
                             conn.client_platform = binding["platform"]
                             conn.resource_version = binding["version"]
                             _versions.enter_connection_version(conn.resource_version)
@@ -712,6 +801,8 @@ class ThreadedServer(socketserver.ThreadingTCPServer):
     pool: Any
     replay: Any
     frame_delay: Any
+    login_prewarm: Any
+    shuffle_login_frames: bool
 
     allow_reuse_address = True
     daemon_threads = True
@@ -1200,7 +1291,17 @@ def start_gateway_server(
 # ---------------- HTTPS 层（Flask：原生 SDK 服务 + 直通登录 + 区服列表） ----------------
 
 
-def build_https_app(core, material=None, game_port=8105, gw_port=8102, host_ip=None):
+def build_https_app(
+    core,
+    material=None,
+    game_port=8105,
+    gw_port=8102,
+    host_ip=None,
+    *,
+    https_port=None,
+    battle_port=None,
+    start_time=None,
+):
     """构建 Flask HTTPS 应用（原生 SDK 服务 + 直通鉴权 + 区服列表 + 官方 CDN 动态抓包代理）。
 
     1. 支持 Token 快速登录（秒进游戏，杜绝超时与降级验证码）
@@ -1220,7 +1321,15 @@ def build_https_app(core, material=None, game_port=8105, gw_port=8102, host_ip=N
     try:
         from server.admin.api import gm_bp, init_gm_api
 
-        init_gm_api(core=core, game_port=game_port, gw_port=gw_port, host_ip=lan_ip)
+        init_gm_api(
+            core=core,
+            game_port=game_port,
+            gw_port=gw_port,
+            host_ip=lan_ip,
+            https_port=https_port,
+            battle_port=battle_port,
+            start_time=start_time,
+        )
         app.register_blueprint(gm_bp, url_prefix="/api/gm")
         # Existing launcher versions poll this legacy URL every 1.5 seconds.
         # Reuse the read-only GM endpoint instead of the noisy SDK catch-all.
@@ -1273,14 +1382,20 @@ def build_https_app(core, material=None, game_port=8105, gw_port=8102, host_ip=N
     return app
 
 
+HTTPS_STATE_KEY = "https_listener_state"
+
+
 def start_https(
     app, port, cert_file=None, key_file=None, *, http_port=80, bind_ip="0.0.0.0"
 ):
     """启动 Flask HTTPS（SDK 层）。端口 443 需管理员。
     证书：默认用 v5 目录的 sdk_cert.pem/sdk_key.pem（客户端需信任该证书）。"""
+    status = app.config
+    status[HTTPS_STATE_KEY] = "unknown"
     cert_file = cert_file or os.path.join(gen_cert.DATA_DIR, "sdk_cert.pem")
     key_file = key_file or os.path.join(gen_cert.DATA_DIR, "sdk_key.pem")
     if not (os.path.exists(cert_file) and os.path.exists(key_file)):
+        status[HTTPS_STATE_KEY] = "error"
         raise FileNotFoundError(f"证书缺失: {cert_file} / {key_file}")
     ssl_ctx = (cert_file, key_file)
 
@@ -1352,13 +1467,18 @@ def start_https(
             ssl_context=ssl_ctx,
             threaded=True,
         )
+        status[HTTPS_STATE_KEY] = "ready"
         with contextlib.suppress(Exception):
             srv_https.socket.setsockopt(
                 socket.SOL_SOCKET, socket.SO_SNDBUF, 2 * 1024 * 1024
             )
         srv_https.serve_forever()
-    except Exception as e:
+    except (Exception, SystemExit) as e:
+        status[HTTPS_STATE_KEY] = "error"
         print(f"[V5] HTTPS:{port} 异常: {e}")
+    finally:
+        if status[HTTPS_STATE_KEY] == "ready":
+            status[HTTPS_STATE_KEY] = "unknown"
 
 
 def start_game_server(
@@ -1371,6 +1491,8 @@ def start_game_server(
     replay=None,
     material=None,
     frame_delay=0.0,
+    login_prewarm=None,
+    shuffle_login_frames=False,
 ):
     """启动 game TCP 服务器（main 装配用）。返回 server 对象（serve_forever 前）。"""
     srv = ThreadedServer(("0.0.0.0", port), GameHandler)
@@ -1382,6 +1504,8 @@ def start_game_server(
     srv.replay = replay
     srv.material = material
     srv.frame_delay = frame_delay
+    srv.login_prewarm = login_prewarm
+    srv.shuffle_login_frames = shuffle_login_frames
     srv.game_port = port
 
     # 启动体力高精度主动定时器后台守护线程

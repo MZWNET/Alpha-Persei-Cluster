@@ -30,6 +30,11 @@
                         <FontIcon Glyph="&#xE756;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem x:Name="NavItemCapture" Content="官服登录采集" Tag="Capture">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8D4;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem x:Name="NavItemSettings" Content="环境配置 (Config)" Tag="Settings">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE713;" />
@@ -39,6 +44,35 @@
 
             <NavigationView.Content>
                 <Grid Margin="24,16,24,24">
+                    <Grid x:Name="CaptureView" Visibility="Collapsed">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="12" Padding="24,20">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="官服登录采集与转档" FontSize="20" FontWeight="Bold" />
+                                    <TextBlock Text="手动中转请将客户端连接指向本机监听地址。导入文件时必须填写本地 UID。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ComboBox x:Name="CaptureMode" Header="采集方式" SelectedIndex="0" HorizontalAlignment="Stretch">
+                                        <ComboBoxItem Content="自动 TCP" />
+                                        <ComboBoxItem Content="手动 TCP 中转" />
+                                        <ComboBoxItem Content="导入已有抓包文件" />
+                                    </ComboBox>
+                                    <TextBox x:Name="CaptureUpstreamHost" Header="官服上游地址" Text="47.117.254.115" Visibility="Collapsed" />
+                                    <TextBox x:Name="CaptureUpstreamPort" Header="官服上游端口" Text="8105" Visibility="Collapsed" />
+                                    <TextBox x:Name="CaptureListenHost" Header="本机监听地址" Text="127.0.0.1" Visibility="Collapsed" />
+                                    <TextBox x:Name="CaptureListenPort" Header="本机监听端口" Text="18105" Visibility="Collapsed" />
+                                    <TextBox x:Name="CaptureImportPath" Header="抓包文件路径" PlaceholderText=".bin 或 .backhome.bin 的完整路径" Visibility="Collapsed" />
+                                    <CheckBox x:Name="CaptureBackhome" Content="同时采集后宅数据" />
+                                    <TextBox x:Name="CaptureName" Header="存档名称（可选）" />
+                                    <TextBox x:Name="CaptureUid" Header="本地 UID（导入时必填）" />
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <Button x:Name="CaptureStartButton" Content="开始采集或导入" Click="OnCaptureStartClick" Style="{StaticResource AccentButtonStyle}" />
+                                        <Button x:Name="CaptureStopButton" Content="停止" Click="OnCaptureStopClick" IsEnabled="False" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="CaptureStatus" Text="尚未启动官服登录采集" TextWrapping="Wrap" />
+                                    <TextBox x:Name="CaptureLogs" Header="采集日志" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Height="220" />
+                                </StackPanel>
+                            </Border>
+                        </ScrollViewer>
+                    </Grid>
                     <!-- ================= 视图 1：仪表盘 (Dashboard) ================= -->
                     <Grid x:Name="DashboardView" Visibility="Visible">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">

@@ -213,6 +213,10 @@ class PeripheralService:
         7008,
     }  # 初始解锁称号标签 (type=24)
     DEFAULT_STICKER_BGS = {4002}  # 默认贴纸背景底板 (type=28)
+    DEFAULT_GAME_ICON = 12001
+    GAME_ICON_IDS = frozenset((12001, 12002, 12003, 12004, 12005))
+    SCENE_VIEW_OATH_HERO = {6022: 1284, 6049: 1049, 6057: 1095}
+    REMINDER_FIELDS = ("sign_in_propel_switch", "month_card_propel_switch")
 
     @classmethod
     def get_valid_decorations(cls, category):
@@ -1146,8 +1150,10 @@ class PeripheralService:
 
     def set_special_scene_view(self, uid, main_bg, sub_bg, ctx=None):
         """特殊场景子视图：cs_32134。"""
-        main_bg = int(main_bg or 0)
-        sub_bg = int(sub_bg or 0)
+        if type(main_bg) is not int or type(sub_bg) is not int:
+            raise OperationError(406, "子视角参数必须为整数")
+        if sub_bg not in self._available_scene_views(uid).get(main_bg, ()):
+            raise OperationError(406, "场景或子视角未解锁")
         extra = _load_user_extra(self.db, uid)
         m = (
             extra.get("sub_poster_background")
@@ -1444,6 +1450,81 @@ class PeripheralService:
     # 五、登录洪流数据闭环 (Login Push Payloads)
     # ------------------------------------------------------------------
 
+    def get_game_reservation(self, uid):
+        row = (
+            self.db.get(
+                "ops_common", uid, "AND kind='survey' AND item_id='reservation_game'"
+            )
+            or {}
+        )
+        saved = json.loads(row.get("value_json") or "{}")
+        return int(isinstance(saved, dict) and saved.get("state") == 1)
+
+    def reserve_game(self, uid):
+        self.db.upsert(
+            "ops_common",
+            uid,
+            {
+                "kind": "survey",
+                "item_id": "reservation_game",
+                "value_json": '{"state":1}',
+            },
+            keys=("uid", "kind", "item_id"),
+        )
+
+    def get_reminder_settings(self, uid):
+        row = self.db.get("user_setting", uid) or {}
+        return {
+            field: row[field] if row.get(field) in (0, 1) else 1
+            for field in self.REMINDER_FIELDS
+        }
+
+    def set_reminder_settings(self, uid, values):
+        if (
+            not isinstance(values, dict)
+            or values.keys() != set(self.REMINDER_FIELDS)
+            or any(
+                type(value) is not int or value not in (0, 1)
+                for value in values.values()
+            )
+        ):
+            raise OperationError(406, "签到和月卡提醒均须设置为 0 或 1")
+        self.db.upsert("user_setting", uid, dict(values, update_ts=int(time.time())))
+
+    def _available_scene_views(self, uid):
+        owned = {
+            row["id"] for row in self.get_scene_entries(uid)
+        } & self.SCENE_VIEW_OATH_HERO.keys()
+        if not owned:
+            return {}
+        married = {
+            row["hero_id"]
+            for row in self.db.query(
+                "SELECT hero_id FROM hero_oath WHERE uid=? AND oath=1", (uid,)
+            )
+        }
+        return {
+            scene: (0, 2) if self.SCENE_VIEW_OATH_HERO[scene] in married else (0,)
+            for scene in sorted(owned)
+        }
+
+    def get_special_scene_views(self, uid):
+        saved = _load_user_extra(self.db, uid).get("sub_poster_background")
+        saved = saved if isinstance(saved, dict) else {}
+        rows = []
+        for scene, allowed in self._available_scene_views(uid).items():
+            view = saved.get(str(scene), 0)
+            if type(view) is not int or view not in allowed:
+                view = 0
+            rows.append(
+                dict(
+                    poster_background_id=scene,
+                    sub_background_list=list(allowed),
+                    current_sub_background=view,
+                )
+            )
+        return rows
+
     def get_scene_entries(self, uid, db=None):
         from server.domains.peripherals.rules import project_home_scenes
 
@@ -1467,21 +1548,28 @@ class PeripheralService:
         [sc_32009 玩家资料卡全量真值闭环]
         彻底修复名片背景、展示英雄与贴纸画册排版断链问题，全量数据由数据库与 extra 驱动。
         """
-        from server.network.protocol.codec import decode, encode
+        from server.engine.generator import uses_recorded_login
+        from server.network.login import recorded_login_bodies
+        from server.network.protocol.codec import encode
 
         # 1. 场景列表
         poster_bg = self.get_scene_entries(uid, db)
 
-        # 2. 读取原始模板
-        lp = db.query("SELECT payload FROM login_push WHERE cmd=32009")
-        obj: Any = None
-        if lp and lp[0]["payload"]:
-            try:
-                obj = decode(lp[0]["payload"], "sc_32009")
-            except Exception:
-                obj = None
-        if not isinstance(obj, dict):
-            obj = {}
+        obj: Any = {}
+        legacy_capture = uses_recorded_login(db, uid)
+        if legacy_capture:
+            bodies = recorded_login_bodies(db, 32009)
+            if bodies:
+                obj = bodies[0]
+        else:
+            obj.update(
+                poster_girl=1084,
+                icon=2110841,
+                icon_frame=2001,
+                chat_bubble=9001,
+                information_background_id=8001,
+                game_icon=[{"id": self.DEFAULT_GAME_ICON, "lasted_time": 0}],
+            )
 
         obj["poster_background_list"] = poster_bg
 
@@ -1565,6 +1653,14 @@ class PeripheralService:
             kind_map = {}
             for r in pc_rows or []:
                 kind_map.setdefault(r["kind"], []).append(int(r["item_id"]))
+
+            if not legacy_capture or not obj.get("game_icon"):
+                game_icons = self.GAME_ICON_IDS.intersection(
+                    kind_map.get("game_icon", ())
+                ) | {self.DEFAULT_GAME_ICON}
+                obj["game_icon"] = [
+                    {"id": icon, "lasted_time": 0} for icon in sorted(game_icons)
+                ]
 
             valid_portraits = self.get_valid_decorations("portraits")
             valid_frames = self.get_valid_decorations("frames")
@@ -1741,6 +1837,8 @@ class PeripheralService:
         }:
             obj["poster_background_id"] = default_home_scene_ids()[0]
         obj["info_list"] = project_like_history(extra.get("profile_like_history"))
+        if not legacy_capture:
+            obj.setdefault("likes", 0)
         obj["admitted_suit_reaward_list"] = extra.get("sticker_suit_rewarded", [])
         from server.domains.peripherals.rules import project_modules, project_pure_mode
 
@@ -2215,6 +2313,15 @@ class SetSpecialSceneViewOp(_PeripheralOkOp):
             ctx,
         )
         return res
+
+
+@operation
+class SetReminderSettingsOp(_PeripheralOkOp):
+    cmd = 21012
+    sc = 21013
+
+    def apply(self, data, ctx):
+        PeripheralService(ctx.db).set_reminder_settings(self.uid, data.get("setting"))
 
 
 @operation

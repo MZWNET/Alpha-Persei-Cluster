@@ -13,6 +13,7 @@ main.py — V5 服务器入口（模块装配）
 启动：
   python -m server.main                    # 纯 CORE 模式（无重放）
   python -m server.main --replay <素材目录>  # 重放模式（登录洪流素材流）
+  python -m server.main capture --help     # 登录抓包转档模式
   python -m server.main --self-check       # 自检退出
 """
 
@@ -93,12 +94,28 @@ def _check_protocol_assets(encoder):
 
 
 def main(argv=None, *, launcher_arg_count=None):
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    if raw_args[:1] in (["capture"], ["--capture"]):
+        from server.capture.cli import main as capture_main
+
+        return capture_main(raw_args[1:])
     import server.admin.launch_settings as launch_settings
 
-    raw_args = list(sys.argv[1:] if argv is None else argv)
     if launcher_arg_count is None and raw_args[:1] == ["--supervised"]:
         return launch_settings.run_supervised(raw_args[1:])
-    ap = argparse.ArgumentParser(description="V5 模块化服务器（MAIN 装配）")
+    ap = argparse.ArgumentParser(
+        description="V5 模块化服务器（MAIN 装配）",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "官服登录采集与转档\n"
+            "  python -m server.main capture --help\n"
+            "  python -m server.main capture --auto-tcp [--with-backhome]\n"
+            "  python -m server.main capture <上游地址> <上游端口> [--with-backhome]\n"
+            "  python -m server.main capture --import-file <文件.bin> --uid <本地UID>\n"
+            "自动 TCP 适用于以管理员身份运行的 Windows PC。\n"
+            "CDN 资源采集参数适用于正常启动服务。"
+        ),
+    )
     ap.add_argument(
         "--supervised", action="store_true", help="放在首位，启用命令行托管和面板重启"
     )
@@ -176,6 +193,11 @@ def main(argv=None, *, launcher_arg_count=None):
     )
     ap.add_argument(
         "--frame-delay", type=float, default=0.0, help="登录帧间等待（秒，0 为关闭）"
+    )
+    ap.add_argument(
+        "--shuffle-login-frames",
+        action="store_true",
+        help="临时测试：将登录帧随机乱序发送",
     )
     ap.add_argument("--frame-override", default="", help="覆盖帧 bin（改数据）")
     ap.add_argument(
@@ -318,6 +340,7 @@ def main(argv=None, *, launcher_arg_count=None):
     gm_reader.DEFAULT_DB = target_db
 
     # 同步初始化多存档管理器活跃库
+    slot_mgr = None
     try:
         from server.storage.save_slot_manager import get_slot_manager
 
@@ -576,12 +599,22 @@ def main(argv=None, *, launcher_arg_count=None):
     _srv = None
     _battle_srv = None
     _shutting_down = False
+    from server.network.login_prewarm import LoginPrewarm
+
+    login_prewarm = LoginPrewarm()
+    login_prewarm.start(
+        target_db,
+        slot_mgr.registered_save_paths if slot_mgr else lambda: (),
+        curr_ver,
+        log,
+    )
 
     def _shutdown_server(signum=None):
         nonlocal _shutting_down
         if _shutting_down:
             return
         _shutting_down = True
+        login_prewarm.close()
         if signum is not None:
             log(f"收到进程退出信号 ({signum})，正在安全停止服务...", module="MAIN")
         else:
@@ -720,6 +753,8 @@ def main(argv=None, *, launcher_arg_count=None):
         replay=replay_mod,
         material=material,
         frame_delay=args.frame_delay,
+        login_prewarm=login_prewarm,
+        shuffle_login_frames=args.shuffle_login_frames,
     )
     _srv = srv
     log(f"game TCP 监听 {args.game_port}", module="NET")
@@ -756,7 +791,14 @@ def main(argv=None, *, launcher_arg_count=None):
 
     launch_settings.configure(args, request_restart)
     app = server_net.build_https_app(
-        core, material, args.game_port, args.gw_port, host_ip=host_ip
+        core,
+        material,
+        args.game_port,
+        args.gw_port,
+        host_ip=host_ip,
+        https_port=args.https_port,
+        battle_port=args.battle_port,
+        start_time=server_start_ts,
     )
     https_thread = threading.Thread(
         target=server_net.start_https,

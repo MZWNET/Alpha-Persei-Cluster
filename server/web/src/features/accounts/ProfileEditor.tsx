@@ -1,5 +1,5 @@
 import type { AccountProfileData } from '../../api/account'
-import { Ban, Check, PenLine, ShieldCheck, User } from '@lucide/solid'
+import { Ban, PenLine, ShieldCheck, User } from '@lucide/solid'
 import { For, Show, createEffect, createSignal } from 'solid-js'
 import { resolveAssetUrl, DEFAULT_ACCOUNT_UID } from '../../api/client'
 import { Badge } from '../../components/ui/Badge'
@@ -15,7 +15,6 @@ export function ProfileEditor(props: {
   profileLoading: boolean
   activeUid: number
   isOnline: boolean
-  actionMsg: string | null
   actionError: string | null
   onSaveNick: (nick: string) => Promise<boolean>
   onSaveSign: (sign: string) => Promise<boolean>
@@ -77,17 +76,6 @@ export function ProfileEditor(props: {
 
   return (
     <div class="space-y-4">
-      <Show when={props.actionMsg}>
-        {msg => (
-          <div
-            role="status"
-            class="flex items-center gap-2 rounded-xl bg-success-soft px-4 py-2.5 text-sm text-success-soft-foreground"
-          >
-            <Check class="size-4 shrink-0" />
-            <span>{msg()}</span>
-          </div>
-        )}
-      </Show>
       <Show when={props.actionError}>
         {error => (
           <div

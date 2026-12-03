@@ -18,6 +18,7 @@ from server import SERVER_ROOT, STATE_ROOT
 from server.engine.game_clock import ZONE
 
 SLOTS = STATE_ROOT
+CAPTURE_IMPORT_PROFILE = "capture_import_v1"
 NOOB_END_TS = 2461420799  # Protocol deadline; completion policy closes it earlier.
 UID_MAX_DIGITS = 12
 SAVE_NAME_MAX_CHARS = 32
@@ -677,11 +678,14 @@ def create_save(name, options=None, *, destination=None, master=None):
             # New exported saves start with isolated, empty API settings.
             # No file/env credentials or donor save profiles are inherited.
             from server.domains.ai.api_profiles import CONFIG_KEY
+            from server.domains.mail.service import MailService
 
-            db.set_system_config(
-                CONFIG_KEY,
-                json.dumps(dict(version=1, active_id="", profiles={}, routes={})),
-            )
+            with db.transaction():
+                MailService(db).mark_all_special_letters_read(uid)
+                db.set_system_config(
+                    CONFIG_KEY,
+                    json.dumps(dict(version=1, active_id="", profiles={}, routes={})),
+                )
             backup = db.export_new_save(path)
         finally:
             db.close()

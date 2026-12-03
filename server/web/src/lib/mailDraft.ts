@@ -41,6 +41,7 @@ export function saveMailDraft(draft: MailDraftAttachment[]): boolean {
   if (typeof window === 'undefined') return false
   try {
     localStorage.setItem(mailDraftKey, JSON.stringify(draft))
+    window.dispatchEvent(new Event('mail-draft-updated'))
     return true
   } catch (e) {
     console.error('保存附件草稿失败:', e)
@@ -60,7 +61,6 @@ export function addToMailDraft(item: MailDraftAttachment): boolean {
       draft.push({ ...item, selected: true })
     }
     if (!saveMailDraft(draft)) return false
-    window.dispatchEvent(new Event('mail-draft-updated'))
     window.dispatchEvent(new Event('storage'))
     return true
   } catch (e) {

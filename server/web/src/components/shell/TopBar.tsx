@@ -1,5 +1,6 @@
 import type { LucideIcon } from '@lucide/solid'
 import {
+  Award,
   Bot,
   Boxes,
   Database,
@@ -13,7 +14,6 @@ import {
   Settings,
   ShoppingBag,
   Sliders,
-  Sparkles,
   Sun,
   Swords,
   Trophy,
@@ -131,6 +131,15 @@ const searchIndex: SearchEntry[] = [
     icon: ShoppingBag,
   },
   {
+    id: 'battlepass',
+    title: '战令信息',
+    desc: '检视与重设大月卡战令档位、月卡权益、首充双倍、新手福利与累充记录',
+    category: '导航',
+    tabId: 'battlepass',
+    keywords: ['战令', '大月卡', '首充', '充值', '双倍', '累充', '新手福利', '月卡', 'recharge', 'battlepass'],
+    icon: Award,
+  },
+  {
     id: 'aichat',
     title: 'AI修正者聊天',
     desc: 'AI 修正者智能体对话、原装人设调谐、多模型装配、节日与生日邮件自动派发',
@@ -173,15 +182,6 @@ const searchIndex: SearchEntry[] = [
     icon: Info,
   },
   {
-    id: 'action-battlepass',
-    title: '战令与充值状态管理',
-    desc: '检视与重设大月卡战令档位、首充双倍、新手福利与累充记录',
-    category: '快捷操作',
-    tabId: 'settings',
-    keywords: ['战令', '大月卡', '首充', '充值', '双倍', '累充', '新手福利', 'recharge', 'battlepass'],
-    icon: Sparkles,
-  },
-  {
     id: 'action-hot-reload',
     title: '服务配置热重载',
     desc: '免重启即时热更公告配置、卡池调度方案与商店周期商品配置',
@@ -202,18 +202,18 @@ const searchIndex: SearchEntry[] = [
   {
     id: 'action-hall-of-fame',
     title: '项目构建功勋册',
-    desc: '检视参与项目研发的 25 款顶尖大模型出力指数与实战任务记录',
+    desc: '检视参与项目研发的大模型出力指数与实战任务记录',
     category: '功勋谱',
-    tabId: 'settings',
+    tabId: 'agreement',
     keywords: ['功勋册', '模型榜', '大模型', '排名', 'Gemini', 'DeepSeek', 'Claude', 'hall of fame'],
     icon: Trophy,
   },
   {
     id: 'action-ide-tools',
     title: '参与构建的 IDE 与工程工具链',
-    desc: '检视 IDA Pro、WinDBG、AssetStudio、Unity 及 20 款工程工具环境',
+    desc: '检视 IDA Pro、WinDBG、AssetStudio、Unity 等工程工具环境',
     category: '功勋谱',
-    tabId: 'settings',
+    tabId: 'agreement',
     keywords: ['ide', '工具', 'ida', 'windbg', 'x64dbg', 'assetstudio', 'antigravity', 'vscode'],
     icon: Wrench,
   },
@@ -275,7 +275,14 @@ export function TopBar(props: { onSelectTab?: (key: string) => void }) {
     if ('action' in item) {
       item.action()
     } else if (item.tabId && props.onSelectTab) {
+      const contributor = item.id === 'action-hall-of-fame' || item.id === 'action-ide-tools'
+      if (contributor) {
+        const url = new URL(window.location.href)
+        url.searchParams.set('tab', 'dev')
+        window.history.replaceState(null, '', url.toString())
+      }
       props.onSelectTab(item.tabId)
+      if (contributor) window.dispatchEvent(new PopStateEvent('popstate'))
     }
     setSearchQuery('')
     setSearchOpen(false)

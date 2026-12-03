@@ -26,6 +26,41 @@ def weekly_rows(week):
     )
 
 
+def read_stage_records(query, uid, cycle):
+    where, args = weekly_rows(int(cycle))
+    rows = query(
+        f"SELECT * FROM core_verification_stage_record WHERE uid=? AND {where} ORDER BY cycle",
+        (int(uid), *args),
+    )
+    records = {}
+    for row in rows:
+        info_id = int(row["info_id"])
+        records[info_id] = {
+            "id": info_id,
+            "boss_type": int(row["boss_type"]),
+            "difficult": int(row["difficult"]),
+            "sign": int(row["sign"]),
+            "min_time": int(row["min_time"]),
+            "score": int(row["score"]),
+        }
+    return records
+
+
+def read_claimed_tasks(query, uid, current_cycle=None):
+    if current_cycle is not None and int(current_cycle) > 0:
+        where, args = weekly_rows(int(current_cycle))
+        rows = query(
+            f"SELECT task_id FROM core_verification_claimed_tasks WHERE uid=? AND (cycle=0 OR {where})",
+            (int(uid), *args),
+        )
+    else:
+        rows = query(
+            "SELECT task_id FROM core_verification_claimed_tasks WHERE uid=?",
+            (int(uid),),
+        )
+    return [int(row["task_id"]) for row in rows]
+
+
 def boss_key(stage_id):
     return BOSS_STAGE_ALIASES.get(stage_id, stage_id)
 

@@ -59,7 +59,37 @@ export interface AIChatConfigData {
   max_tokens: number
   temperature: number
   max_history_turns?: number
+  context_window_tokens?: number
+  supports_vision?: boolean
+  thinking_enabled?: boolean | null
   system_prefix?: string
+}
+
+export interface ChatStickerItem {
+  id: number
+  name: string
+  icon_url: string
+  hero_name?: string
+  emotion_tag?: string
+}
+
+export interface AIChatContextData {
+  used_tokens: number
+  context_window_tokens: number
+  reserved_output_tokens: number
+  has_summary?: boolean
+  recent_events?: Array<{ type: string; name: string }>
+}
+
+export interface AIChatUsage {
+  input_tokens?: number | null
+  output_tokens?: number | null
+  reasoning_tokens?: number | null
+}
+
+export interface AIChatActivity {
+  characters: Array<{ char_id: number; last_time: number; proactive_unread: number; latest_proactive_msg_id: number }>
+  proactive_unread: number
 }
 
 export interface ChatHistoryMessage {
@@ -71,6 +101,22 @@ export interface ChatHistoryMessage {
   model?: string
   latency_ms?: number
   is_fallback?: boolean
+  message_type?: number
+  sticker_id?: number
+  sticker_name?: string
+  sticker_icon_url?: string
+  input_mode?: 'text' | 'vision'
+  vision_fallback?: boolean
+  thinking_enabled?: boolean | null
+  proactive_reason?: string | null
+  proactive_message_id?: number | null
+  mail_records?: Array<{
+    mail_id: number
+    title: string
+    content: string
+    attachments: Array<{ id: number; name?: string; number: number }>
+  }>
+  tool_trace?: Array<{ name: string; ok: boolean }>
 }
 
 export interface AIChatReplyData {
@@ -79,6 +125,16 @@ export interface AIChatReplyData {
   model?: string
   latency_ms?: number
   is_fallback?: boolean
+  message_type?: number
+  sticker_id?: number
+  sticker_name?: string
+  sticker_icon_url?: string
+  input_mode?: 'text' | 'vision'
+  vision_fallback?: boolean
+  thinking_enabled?: boolean | null
+  usage?: AIChatUsage
+  mail_records?: ChatHistoryMessage['mail_records']
+  tool_trace?: ChatHistoryMessage['tool_trace']
 }
 
 export interface AIChatConnectionTestResult {
@@ -106,7 +162,14 @@ export interface ApiProfiles {
 // AI 修正者聊天 (/api/gm/aichat)
 // ===========================================================================
 
-export const fetchApiProfiles = async () => apiRequest<ApiProfiles>('/api/gm/aichat/apis')
+export async function fetchApiProfiles() {
+  return apiRequest<ApiProfiles>('/api/gm/aichat/apis')
+}
+export async function fetchApiModels(profileId: string) {
+  return apiRequest<{ profile_id: string; provider: string; models: string[] }>(
+    `/api/gm/aichat/models?profile_id=${encodeURIComponent(profileId)}`,
+  )
+}
 export async function updateApiProfiles(payload: Record<string, unknown>) {
   return apiRequest<ApiProfiles>('/api/gm/aichat/apis', { method: 'POST', body: JSON.stringify(payload) })
 }
@@ -148,11 +211,69 @@ export async function sendAIChatMessage(
   charId: number,
   content: string,
   uid: number = getActiveUid(),
+  thinkingEnabled?: boolean | null,
 ): Promise<ApiResponse<AIChatReplyData>> {
   return apiRequest('/api/gm/aichat/chat', {
     method: 'POST',
-    body: JSON.stringify({ uid, char_id: charId, content }),
+    body: JSON.stringify({
+      uid,
+      char_id: charId,
+      content,
+      thinking_enabled: thinkingEnabled ?? undefined,
+    }),
   })
+}
+
+export async function fetchAIChatStickers(uid: number = getActiveUid()) {
+  return apiRequest<{ stickers: ChatStickerItem[] }>(`/api/gm/aichat/stickers?uid=${uid}`)
+}
+export async function fetchAIChatActivity(uid: number = getActiveUid()) {
+  return apiRequest<AIChatActivity>(`/api/gm/aichat/activity?uid=${uid}`)
+}
+export async function markAIChatActivityRead(charId: number, throughMsgId: number, uid: number) {
+  return apiRequest<AIChatActivity>('/api/gm/aichat/activity/read', {
+    method: 'POST',
+    body: JSON.stringify({ uid, char_id: charId, through_msg_id: throughMsgId }),
+  })
+}
+export async function fetchAIChatContext(charId: number, uid: number = getActiveUid()) {
+  return apiRequest<AIChatContextData>(`/api/gm/aichat/context?uid=${uid}&char_id=${charId}`)
+}
+export async function compactAIChatContext(charId: number, uid: number = getActiveUid()) {
+  return apiRequest<AIChatContextData>('/api/gm/aichat/compact', {
+    method: 'POST',
+    body: JSON.stringify({ uid, char_id: charId }),
+  })
+}
+export async function sendAIChatSticker(
+  charId: number,
+  stickerId: number,
+  uid: number,
+  thinkingEnabled: boolean | null,
+) {
+  return apiRequest<AIChatReplyData>('/api/gm/aichat/chat', {
+    method: 'POST',
+    body: JSON.stringify({
+      uid,
+      char_id: charId,
+      message_type: 2,
+      sticker_id: stickerId,
+      thinking_enabled: thinkingEnabled ?? undefined,
+    }),
+  })
+}
+export async function testAIChatPlainReply(profileId: string, content: string, thinkingEnabled: boolean | null) {
+  return apiRequest<{ model: string; reply: string; latency_ms: number; thinking_enabled?: boolean | null }>(
+    '/api/gm/aichat/test_chat',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        profile_id: profileId,
+        content,
+        thinking_enabled: thinkingEnabled ?? undefined,
+      }),
+    },
+  )
 }
 
 export async function clearAIChatHistory(charId?: number, uid: number = getActiveUid()): Promise<ApiResponse<unknown>> {

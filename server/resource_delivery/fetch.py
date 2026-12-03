@@ -60,11 +60,6 @@ PLATFORM_MANIFESTS = {
         "voice_package_list_307_321.bytes",
         "voice_hash_zh_30700321.bytes",
         "voice_hash_ja_30700321.bytes",
-        "assethash_307_311_738463f12c9b762e6650822b949bd091.bytes",
-        "assethash_307_229_3807d27e1a6e26853f1fccfa8b7681d0.bytes",
-        "voice_package_list_307_229.bytes",
-        "voice_hash_zh_30700229.bytes",
-        "voice_hash_ja_30700229.bytes",
     ],
 }
 

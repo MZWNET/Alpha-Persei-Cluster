@@ -19,6 +19,51 @@ DEBUG_OUTPUT_DIR = Path(r"C:\Users\Suzur\Desktop\调试输出")
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
+def build_release_shell(project_root: Path, build: Path) -> Path:
+    from server.tools.release.package_contract import WINDOWS_SHELL_FILES, require_files
+
+    source = build / "shell-source"
+    output = build / "shell"
+    shutil.copytree(
+        project_root / "launcher",
+        source,
+        ignore=shutil.ignore_patterns("bin", "obj", ".vs", "archive"),
+    )
+    env = os.environ | {
+        "DOTNET_CLI_HOME": str(build / "dotnet-home"),
+        "DOTNET_NOLOGO": "1",
+        "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+        "DOTNET_SKIP_FIRST_TIME_EXPERIENCE": "1",
+        "MSBuildEnableWorkloadResolver": "false",
+    }
+    subprocess.run(
+        [
+            "dotnet",
+            "publish",
+            "LocalServer.csproj",
+            "-c",
+            "Release",
+            "-r",
+            "win-x64",
+            "--self-contained",
+            "true",
+            "--output",
+            str(output),
+            "--disable-build-servers",
+            "-v:minimal",
+            "-p:EnableWinAppRunSupport=false",
+            "-p:UseSharedCompilation=false",
+            "-p:Platform=x64",
+        ],
+        cwd=source,
+        env=env,
+        check=True,
+        timeout=1800,
+    )
+    require_files(output, WINDOWS_SHELL_FILES)
+    return output
+
+
 def _checked_recycle_target(path: Path) -> Path:
     resolved = Path(path).resolve()
     allowed_roots = (

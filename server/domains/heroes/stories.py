@@ -3,6 +3,41 @@
 import json
 from typing import Any
 
+CAPTURE_GALLERY_KIND = "capture_gallery_access"
+
+
+def filter_captured_gallery_access(plots, pictures, picture_cfg):
+    from server.domains.commerce.oath import OATH_HERO_CFG
+
+    oath_stories = {
+        sid for hero in OATH_HERO_CFG.values() for sid in hero["plot_levels"]
+    }
+    allowed_pictures = set()
+    for pid in pictures:
+        cfg = picture_cfg.get(pid)
+        if (
+            cfg
+            and cfg["unlock_condition"] == 800
+            and not cfg["wedding_role_id"]
+            and cfg["params"]
+            and cfg["params"][0] not in oath_stories
+        ):
+            allowed_pictures.add(pid)
+    return set(plots) - oath_stories, allowed_pictures
+
+
+def read_captured_gallery_access(db, uid, picture_cfg):
+    rows = db.query(
+        "SELECT value_json FROM ops_common WHERE uid=? AND kind=? AND item_id='v1'",
+        (uid, CAPTURE_GALLERY_KIND),
+    )
+    if not rows:
+        return set(), set()
+    value = json.loads(rows[0]["value_json"])
+    return filter_captured_gallery_access(
+        value["plot"], value["inbetweening"], picture_cfg
+    )
+
 
 def _list(raw):
     if isinstance(raw, list):

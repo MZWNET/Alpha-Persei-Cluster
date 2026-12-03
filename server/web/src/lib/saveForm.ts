@@ -52,6 +52,14 @@ export function saveFormError(options: SaveOptions, name = ''): string {
   return ''
 }
 
+export function saveRenameError(currentName: string, stem: string): string {
+  if (!stem) return '请输入新的存档名称'
+  if (/[\\/:*?"<>|]/.test(stem)) return '存档名称不能包含 \\ / : * ? " < > | 等特殊字符'
+  if (saveNameLength(stem) > SAVE_NAME_MAX_CHARS) return '存档名称最多32个字符（不含.db后缀）'
+  if (stem === currentName) return '新名称与当前名称相同'
+  return ''
+}
+
 export function saveFormPayload(name: string, controls: SaveOptions, preview: boolean, customEditing = false) {
   // Explicit control values are the entire request; no preset key or hidden defaults.
   const options = controls

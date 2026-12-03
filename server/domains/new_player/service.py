@@ -7,7 +7,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from server.storage.save_generator import CAPTURE_IMPORT_PROFILE
+
 PROFILE = "new_player_v1"
+CAPTURED_NEWBIE_REWARDS_KEY = "save.capture_newbie_rewards"
+CAPTURED_NEWBIE_CLOSED_TIME = 1
 
 
 @lru_cache(maxsize=1)
@@ -34,6 +38,71 @@ def enabled(db, uid):
     return values.get("save.profile") == PROFILE and str(
         values.get("save.owner_uid")
     ) == str(uid)
+
+
+def locked_captured_newbie_tasks(db, uid, rows, now):
+    cfg = config()
+    basic = cfg["noob"]["noob_task_type"]
+    tiers = cfg["noob"]["noob_advance_task_type"]
+    candidates = {
+        row["task_id"]: row.get("task_type")
+        for row in rows
+        if row.get("task_type") in (basic, *tiers)
+    }
+    if not candidates or db.get_system_config("save.profile") != CAPTURE_IMPORT_PROFILE:
+        return set()
+    locked = set()
+    if basic in candidates.values():
+        state = db.get("newbie_activity", uid) or {}
+        trigger, end = state.get("trigger_time") or 0, state.get("completed_time") or 0
+        if (
+            not db.get_system_config(CAPTURED_NEWBIE_REWARDS_KEY)
+            or not 0 < trigger <= now
+            or 0 < end <= now
+        ):
+            locked.update(tid for tid, kind in candidates.items() if kind == basic)
+    advanced = {tid: kind for tid, kind in candidates.items() if kind in tiers}
+    if not advanced:
+        return locked
+    level = int(db.get("users", uid)["level"])
+    marks = ",".join("?" for _ in tiers)
+    claimed = {
+        row["task_id"]: row["progress"]
+        for row in db.query(
+            f"""
+        SELECT task_id, progress FROM task WHERE uid=? AND task_type IN ({marks})
+        AND (claimed_ts>0 OR complete_flag=1)""",
+            (uid, *tiers),
+        )
+    }
+    eligible = set()
+    for kind, threshold in zip(
+        tiers, cfg["noob"]["noob_advance_task_open"], strict=True
+    ):
+        if level < threshold:
+            break
+        eligible.add(kind)
+        if any(
+            int(tid) not in claimed or (claimed[int(tid)] or 0) < task["need"]
+            for tid, task in cfg["tasks"].items()
+            if task["type"] == kind
+        ):
+            break
+    return locked | {tid for tid, kind in advanced.items() if kind not in eligible}
+
+
+def visible_captured_newbie_tasks(db, rows):
+    if db.get_system_config(
+        "save.profile"
+    ) != CAPTURE_IMPORT_PROFILE or db.get_system_config(CAPTURED_NEWBIE_REWARDS_KEY):
+        return rows
+    cfg = config()
+    basic = cfg["noob"]["noob_task_type"]
+    return [
+        row
+        for row in rows
+        if cfg["tasks"].get(str(row["task_id"]), {}).get("type") != basic
+    ]
 
 
 def game_day(timestamp):
@@ -486,18 +555,23 @@ def mythic_open(db, uid):
 
 
 def after_stage_clear(db, uid, stage_id, now=None):
-    if not enabled(db, uid):
-        return
-    now = int(time.time() if now is None else now)
+    fresh_save = enabled(db, uid)
     cfg = config()
     item = cfg["stages"].get(str(stage_id))
+    if not fresh_save and (
+        not item
+        or item["stage_type"] != 7
+        or db.get_system_config("save.profile") != CAPTURE_IMPORT_PROFILE
+    ):
+        return
     if item and item["stage_type"] == 7:
         previous = db.query(
             "SELECT stage FROM tower WHERE uid=? AND area=?", (uid, item["chapter_id"])
         )
         sections = cfg["chapters"][str(item["chapter_id"])]["stages"]
-        if not previous or sections.index(stage_id) > sections.index(
-            int(previous[0]["stage"])
+        previous_stage = int(previous[0]["stage"] or 0) if previous else 0
+        if previous_stage not in sections or sections.index(stage_id) > sections.index(
+            previous_stage
         ):
             db.upsert(
                 "tower",
@@ -505,6 +579,9 @@ def after_stage_clear(db, uid, stage_id, now=None):
                 dict(area=item["chapter_id"], stage=stage_id),
                 keys=("uid", "area"),
             )
+    if not fresh_save:
+        return
+    now = int(time.time() if now is None else now)
     if stage_id == cfg["settings"]["newbie_unlock_level_id"][0]:
         if db.get_system_config("save.noob_policy") == "completion":
             from server.storage.save_generator import NOOB_END_TS
@@ -534,8 +611,25 @@ OVERRIDE_COMMANDS = {
     44023,
     48003,
     55001,
-    62011,
 }
+
+
+def hero_trial_progress(db, uid):
+    initial = config()["hero_trial_initial"]
+    activity_id = initial["activity_id"]
+    row = db.get("hero_trial", uid, "AND activity_id=?", (activity_id,)) or {}
+    entries = json.loads(row.get("activity_info_json") or "[]")
+    valid = set(initial["trial_ids"])
+    if not isinstance(entries, list) or any(
+        not isinstance(entry, dict)
+        or type(entry.get("id")) is not int
+        or entry["id"] not in valid
+        or type(entry.get("challenge_state")) is not int
+        or entry["challenge_state"] not in (0, 1, 2)
+        for entry in entries
+    ):
+        raise ValueError("角色试用进度格式无效")
+    return {"activity_id": activity_id, "activity_info": entries}
 
 
 def payload(db, uid, cmd, *, res_version=None):
@@ -546,26 +640,11 @@ def payload(db, uid, cmd, *, res_version=None):
             db, uid, initial_version=max(config()["accumulate_sign_versions"])
         )
     if cmd == 11035:
-        initial = config()["hero_trial_initial"]
-        activity_id = initial["activity_id"]
-        row = db.get("hero_trial", uid, "AND activity_id=?", (activity_id,)) or {}
-        entries = json.loads(row.get("activity_info_json") or "[]")
-        valid = set(initial["trial_ids"])
-        if any(
-            entry.get("id") not in valid
-            or entry.get("challenge_state") not in (0, 1, 2)
-            for entry in entries
-        ):
-            raise ValueError("Invalid saved hero trial state")
-        return dict(activity_id=activity_id, activity_info=entries)
+        return hero_trial_progress(db, uid)
     if cmd == 48003:
-        from server.engine.schema_default import default_obj
+        from server.domains.challenges.matrix_login import user_snapshot
 
-        data = default_obj("sc_48003")
-        data["user_matrix"]["game_state"] = (db.get("matrix_user", uid) or {}).get(
-            "game_state"
-        ) or 1
-        return data
+        return user_snapshot(db, uid)
     if cmd == 55001:
         from server.domains.challenges.abyss import service
 
@@ -797,19 +876,6 @@ def payload(db, uid, cmd, *, res_version=None):
         from server.domains.challenges.mythic.cycle import final_payload
 
         return final_payload(db.get_mythic_final_progress(uid))
-    if cmd == 62011:
-        return dict(
-            end_timestamps=0,
-            return_vs_id=110,
-            return_level=1,
-            mul_times=1,
-            receive_sign_index=0,
-            received_sign_list=[],
-            left_day=0,
-            find_time=0,
-            open_draw_sign=False,
-            pic_sign=False,
-        )
     raise ValueError(f"Unsupported fresh-save override {cmd}")
 
 

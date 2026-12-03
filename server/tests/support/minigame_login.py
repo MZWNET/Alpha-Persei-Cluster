@@ -38,11 +38,11 @@ def flood(
         build_frame = staticmethod(generator.build_frame)
 
         @staticmethod
-        def gen_payload(cmd, uid, db, res_version=None):
+        def gen_payload(cmd, uid, db, res_version=None, **_login_args):
             calls.append(cmd)
             return (
                 generator.gen_payload(cmd, uid=uid, db=db, res_version=res_version)
-                if cmd in commands
+                if cmd in commands or cmd == 10201
                 else None
             )
 
@@ -102,7 +102,9 @@ def flood(
         patch.object(new_player_service, "enabled", return_value=fresh),
         patch.object(login, "reconcile_oath_rights_before_login", return_value=False),
         patch.object(versions, "get_current_version", return_value="229"),
-        patch.object(versions, "get_version_config", return_value={}),
+        patch.object(
+            versions, "get_version_config", return_value={"sign_activity_id": 4400101}
+        ),
     ):
         login.send_login_flood(sink, case.db, UID, Generator(), frame_delay=0)
     result = []

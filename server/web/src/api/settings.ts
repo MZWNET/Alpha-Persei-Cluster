@@ -66,6 +66,8 @@ export interface LaunchConfigData extends LaunchOptions {
   available_replays?: ReplayMaterialItem[]
   has_replay_material?: boolean
   detected_host_ip?: string
+  windows_client_paths?: boolean
+  detected_client_dir?: string
 }
 
 export async function fetchLaunchConfig(): Promise<ApiResponse<LaunchConfigData>> {

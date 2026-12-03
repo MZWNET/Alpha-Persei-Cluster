@@ -188,7 +188,7 @@ public static class AppConfigManager
         catch { }
     }
 
-    public static void SaveServerState(int pid, string serverDir)
+    public static void SaveServerState(int pid, string serverDir, DateTime processStartTime)
     {
         try
         {
@@ -196,14 +196,14 @@ public static class AppConfigManager
             {
                 ["pid"] = pid,
                 ["server_dir"] = serverDir,
-                ["start_time"] = DateTime.Now.ToString("o")
+                ["process_start_time"] = processStartTime.ToUniversalTime().ToString("o")
             };
             File.WriteAllText(StateFilePath, node.ToJsonString());
         }
         catch { }
     }
 
-    public static (int? pid, string? serverDir) LoadServerState()
+    public static (int? pid, string? serverDir, DateTimeOffset? processStartTime) LoadServerState()
     {
         try
         {
@@ -219,12 +219,14 @@ public static class AppConfigManager
                     using var doc = JsonDocument.Parse(json);
                     int? pid = doc.RootElement.TryGetProperty("pid", out var pe) ? pe.GetInt32() : null;
                     string? srvDir = doc.RootElement.TryGetProperty("server_dir", out var se) ? se.GetString() : null;
-                    if (pid.HasValue) return (pid, srvDir);
+                    DateTimeOffset? start = doc.RootElement.TryGetProperty("process_start_time", out var time)
+                        && time.ValueKind == JsonValueKind.String && time.TryGetDateTimeOffset(out var parsed) ? parsed : null;
+                    if (pid.HasValue && start.HasValue) return (pid, srvDir, start);
                 }
             }
         }
         catch { }
-        return (null, null);
+        return (null, null, null);
     }
 
     public static void ClearServerState()

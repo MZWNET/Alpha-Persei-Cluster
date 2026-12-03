@@ -4,10 +4,10 @@ import { RefreshCw, ShieldCheck } from '@lucide/solid'
 import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 import { getSelectedSave } from '../../api/client'
 import { applyGachaPreset, fetchGachaPools, setGachaPity, toggleGachaPool } from '../../api/gacha'
+import { useToast } from '../../components/feedback/Toast'
 import { IconBadge } from '../../components/layout/IconBadge'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Section } from '../../components/layout/Section'
-import { Alert } from '../../components/ui/Alert'
 import { Badge } from '../../components/ui/Badge'
 import { IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -37,15 +37,9 @@ import { PityEditor } from './PityEditor'
 import { PoolBrowser } from './PoolBrowser'
 import { VersionPresets } from './VersionPresets'
 
-interface ToastMessage {
-  tone: 'success' | 'error' | 'warning'
-  text: string
-}
-
-const toastDurationMs = 3500
-
 export default function GachaPanel() {
   const server = useServer()
+  const toast = useToast()
   const selectedSave = () => server.selectedSave()
 
   const [modelState, setModelState] = createSignal<{
@@ -77,7 +71,6 @@ export default function GachaPanel() {
   const [loading, setLoading] = createSignal(false)
   const [presetLoading, setPresetLoading] = createSignal(false)
   const [operatingPid, setOperatingPid] = createSignal<number | null>(null)
-  const [toastMsg, setToastMsg] = createSignal<ToastMessage | null>(null)
 
   const [pityStates, setPityStates] = createSignal<Record<string, PityGroupState>>({})
 
@@ -96,11 +89,6 @@ export default function GachaPanel() {
       is_up_guaranteed: 0,
       pity_cap: curCatMeta().pityCap,
     }
-
-  const showToast = (tone: ToastMessage['tone'], text: string) => {
-    setToastMsg({ tone, text })
-    window.setTimeout(setToastMsg, toastDurationMs, null)
-  }
 
   let gachaRequestSeq = 0
   const loadGachaData = async () => {
@@ -131,7 +119,7 @@ export default function GachaPanel() {
         }
       }
     } catch (err) {
-      if (seq === gachaRequestSeq) showToast('error', errorMessage(err, '获取卡池信息失败'))
+      if (seq === gachaRequestSeq) toast('danger', errorMessage(err, '获取卡池信息失败'))
     } finally {
       if (seq === gachaRequestSeq) setLoading(false)
     }
@@ -149,7 +137,7 @@ export default function GachaPanel() {
     if (targetEnabled) {
       const curPool = currentPools.find(p => p.id === poolId)
       if (curPool && isPoolLocked(curPool, isVer311())) {
-        showToast('warning', '当前处于 Build 229 兼容基线模式，禁止启用 Build 311 专属卡池！')
+        toast('warning', '当前处于 Build 229 兼容基线模式，禁止启用 Build 311 专属卡池！')
         return
       }
     }
@@ -160,7 +148,7 @@ export default function GachaPanel() {
       const curGroup = curPool?.type || curCatMeta().seriesKey
       const activeInGroup = currentPools.filter(p => p.type === curGroup && (p.enabled || p.active))
       if (activeInGroup.length <= 1) {
-        showToast('error', '开放卡池不可低于 1 个，客户端至少需要保留 1 个在架卡池以保障探测界面正常渲染！')
+        toast('danger', '开放卡池不可低于 1 个，客户端至少需要保留 1 个在架卡池以保障探测界面正常渲染！')
         return
       }
     }
@@ -170,13 +158,13 @@ export default function GachaPanel() {
     try {
       const res = await toggleGachaPool(poolId, targetEnabled)
       if (res.code === 0) {
-        showToast('success', `卡池 #${poolId} 已${targetEnabled ? '成功上架' : '已下架'}并同步活动`)
+        toast('success', `卡池 #${poolId} 已${targetEnabled ? '成功上架' : '已下架'}并同步活动`)
       } else {
-        showToast('error', res.msg || '切换卡池状态失败')
+        toast('danger', res.msg || '切换卡池状态失败')
         await loadGachaData()
       }
     } catch (err: unknown) {
-      showToast('error', `操作异常: ${err instanceof Error ? err.message : String(err)}`)
+      toast('danger', `操作异常: ${err instanceof Error ? err.message : String(err)}`)
       await loadGachaData()
     } finally {
       setOperatingPid(null)
@@ -193,7 +181,7 @@ export default function GachaPanel() {
         server.activeUid(),
       )
       if (res.code === 0) {
-        showToast('success', `${curCatMeta().title} 垫抽数已保存为 ${targetCount}`)
+        toast('success', `${curCatMeta().title} 垫抽数已保存为 ${targetCount}`)
         setPityStates(prev => ({
           ...prev,
           [curCatMeta().seriesKey]: {
@@ -207,10 +195,10 @@ export default function GachaPanel() {
           },
         }))
       } else {
-        showToast('error', res.msg || '保存垫抽数失败')
+        toast('danger', res.msg || '保存垫抽数失败')
       }
     } catch (err: unknown) {
-      showToast('error', `网络异常: ${err instanceof Error ? err.message : String(err)}`)
+      toast('danger', `网络异常: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
       setSavingPity(false)
     }
@@ -218,7 +206,7 @@ export default function GachaPanel() {
 
   const handleApplyPreset = async (presetKey: string) => {
     if (!isVer311() && presetKey === 'theme44_pioneer') {
-      showToast(
+      toast(
         'warning',
         '当前处于 Build 229 兼容基线模式，禁止应用 Build 311 专属先锋卡池预设！请先在版本管理中切换至 Build 311。',
       )
@@ -228,13 +216,13 @@ export default function GachaPanel() {
     try {
       const res = await applyGachaPreset(presetKey)
       if (res.code === 0) {
-        showToast('success', res.msg || `已成功应用预设 [${presetKey}]`)
+        toast('success', res.msg || `已成功应用预设 [${presetKey}]`)
         await loadGachaData()
       } else {
-        showToast('error', res.msg || '切换预设失败')
+        toast('danger', res.msg || '切换预设失败')
       }
     } catch (err: unknown) {
-      showToast('error', `网络异常: ${err instanceof Error ? err.message : String(err)}`)
+      toast('danger', `网络异常: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
       setPresetLoading(false)
     }
@@ -279,14 +267,6 @@ export default function GachaPanel() {
       />
 
       <DrawModelPanel save={selectedSave()} isOnline={server.isOnline()} onApplied={setModel} />
-
-      <Show when={toastMsg()}>
-        {toast => (
-          <Alert tone={toast().tone === 'success' ? 'success' : toast().tone === 'warning' ? 'warning' : 'danger'}>
-            {toast().text}
-          </Alert>
-        )}
-      </Show>
 
       <VersionPresets
         currentVersion={currentVersion()}

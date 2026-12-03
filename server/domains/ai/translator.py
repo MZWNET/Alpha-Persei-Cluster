@@ -34,6 +34,7 @@ import server.domains.ai.worldbook as ai_worldbook
 from server import SERVER_ROOT
 from server.domains.ai.calendar import get_calendar_events
 from server.domains.mail.service import MailService
+from server.engine.game_clock import ZONE
 from server.storage.account_db import ARCHIVE_MAP, HERO_TO_ARCHIVE, get_db
 
 logger = logging.getLogger("ai_translator")
@@ -91,7 +92,7 @@ def _birthday_mail_timing(event_info):
         except (ValueError, TypeError):
             return None
 
-    delivery = read_date("delivery_date") or datetime.date.today()
+    delivery = read_date("delivery_date") or datetime.datetime.now(ZONE).date()
     birthday = read_date("birthday_date")
     catchup = bool(event_info.get("is_catchup")) or bool(
         birthday and birthday < delivery
@@ -711,11 +712,20 @@ class AITranslator:
                 "error": "问候调度任务正在执行，请稍后重试",
             }
         try:
-            return self._check_daily_greetings(
-                uid, db=db, cur_date=cur_date, force=force
+            bound_db = self._get_db(db)
+            result = self._check_daily_greetings(
+                uid, db=bound_db, cur_date=cur_date, force=force
             )
         finally:
             self._dispatch_lock.release()
+        if result.get("dispatched_count", 0):
+            try:
+                from server.network.server import push_mail_notice
+
+                push_mail_notice(uid, expected_db=bound_db)
+            except Exception:
+                logger.exception("问候邮件已入库，在线摘要推送失败 uid=%s", uid)
+        return result
 
     def _check_daily_greetings(self, uid, db=None, cur_date=None, force=False):
         """
@@ -728,7 +738,9 @@ class AITranslator:
         6. 全流程记录与回执。
         """
         _db = self._get_db(db)
-        today_date = cur_date if cur_date is not None else datetime.date.today()
+        today_date = (
+            cur_date if cur_date is not None else datetime.datetime.now(ZONE).date()
+        )
         if isinstance(today_date, datetime.datetime):
             today_date = today_date.date()
         cal_data = get_calendar_events(today_date, uid=uid, db=_db)
@@ -848,19 +860,9 @@ class AITranslator:
 
         def _worker():
             try:
-                result = self.check_daily_greetings(
+                return self.check_daily_greetings(
                     uid, db=bound_db, cur_date=cur_date, force=False
                 )
-                if result.get("dispatched_count", 0):
-                    try:
-                        from server.network.server import push_mail_notice
-
-                        push_mail_notice(uid, expected_db=bound_db)
-                    except Exception as exc:
-                        logger.warning(
-                            "问候邮件已发送，但在线摘要推送失败 uid=%s: %s", uid, exc
-                        )
-                return result
             except Exception as e:
                 logger.warning(f"登录触发 AI 问候信件异常 (uid={uid}): {e}")
                 return None

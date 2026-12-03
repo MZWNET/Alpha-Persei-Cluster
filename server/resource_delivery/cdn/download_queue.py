@@ -7,6 +7,7 @@ file-level progress. No player database is opened by this module.
 
 import copy
 import json
+import os
 import threading
 import time
 import uuid
@@ -18,11 +19,13 @@ import server.resource_delivery.cdn.active_downloads as active
 import server.resource_delivery.cdn.integrity as integrity
 import server.resource_delivery.cdn.proxy as cdn_proxy
 import server.resource_delivery.cdn.transfer_control as transfers
+from server import state_or_shipped
 from server.resource_delivery.cdn.download_index import (
     MANIFEST_NAME,
     SCOPES,
     VOICE_LANGUAGES,
     IndexManager,
+    MissingVoiceManifests,
     freeze_source,
 )
 
@@ -136,6 +139,9 @@ class DownloadQueue:
         if kind == "voice" and not languages:
             raise ValueError("请选择至少一种语音")
         approved = data.get("download", kind == "manifest")
+        prepare_manifest = data.get("prepare_manifest", False)
+        if type(prepare_manifest) is not bool:
+            raise ValueError("清单补齐选项无效")
         for_distribution = data.get("for_distribution", False)
         if type(for_distribution) is not bool or (
             for_distribution and kind != "manifest"
@@ -143,6 +149,8 @@ class DownloadQueue:
             raise ValueError("只有清单任务可以登记分发方案")
         if type(approved) is not bool:
             raise ValueError("请选择分析或下载")
+        if for_distribution:
+            languages = list(VOICE_LANGUAGES)
         with self._condition:
             self._claim()
             if sum(j["state"] not in TERMINAL for j in self._jobs) >= 100:
@@ -158,14 +166,28 @@ class DownloadQueue:
                         data.get("filename"),
                         languages,
                     )
+                except MissingVoiceManifests:
+                    if not prepare_manifest or data.get("profile_id"):
+                        raise
+                    source = freeze_source(
+                        self.root, platform, filename=data["filename"]
+                    )
+                    source["pending_voice"] = True
                 except ValueError:
                     name = data.get("filename")
                     if (
-                        not data.get("prepare_manifest")
+                        not prepare_manifest
                         or data.get("profile_id")
                         or not isinstance(name, str)
                         or not MANIFEST_NAME.fullmatch(name)
                     ):
+                        raise
+                    path = state_or_shipped(
+                        integrity.safe_path(
+                            os.path.join(cdn_proxy.DEFAULT_STATIC_DIR, platform), name
+                        )
+                    )
+                    if os.path.lexists(path):
                         raise
                     source = dict(
                         platform=platform,
@@ -422,6 +444,8 @@ class DownloadQueue:
                 assets = []
                 for job in jobs:
                     integrity.checkpoint(session)
+                    if job["state"] != "indexing":
+                        continue
                     if job["kind"] == "manifest":
                         if not job["approved"]:
                             languages = (
@@ -446,7 +470,51 @@ class DownloadQueue:
                         except Exception as error:
                             job.update(state="failed", message=str(error))
                     else:
+                        if job["source"].get("pending_voice"):
+                            if not job["approved"]:
+                                job.update(
+                                    state="ready",
+                                    message="缺少配套语音清单，确认开始后将补齐索引并下载",
+                                )
+                                continue
+                            import server.resource_delivery.versions as versions
+
+                            try:
+                                filename = job["source"]["filename"]
+                                languages = job["voice_languages"]
+                                job["message"] = "正在补齐所选语种的清单"
+                                versions.prepare_voice_manifests(
+                                    job["platform"],
+                                    filename,
+                                    languages,
+                                    saved_main=True,
+                                )
+                                integrity.checkpoint(session)
+                                if job["state"] != "indexing":
+                                    continue
+                                source = freeze_source(
+                                    self.root,
+                                    job["platform"],
+                                    filename=filename,
+                                    languages=languages,
+                                )
+                                if source["sha256"] != job["source"]["sha256"]:
+                                    raise ValueError(
+                                        "任务对应的主清单已变化，请重新加入队列"
+                                    )
+                                job["source"] = source
+                            except integrity.Cancelled:
+                                raise
+                            except (OSError, ValueError) as error:
+                                job.update(state="failed", message=str(error))
+                                continue
                         if job["source"].get("pending_official"):
+                            if not job["approved"]:
+                                job.update(
+                                    state="ready",
+                                    message="主清单尚未保存，确认开始后将准备清单并下载",
+                                )
+                                continue
                             import server.resource_delivery.versions as versions
 
                             try:
@@ -613,7 +681,8 @@ class DownloadQueue:
                     job["platform"],
                     job["source"]["filename"],
                     languages,
-                    target_checked=for_distribution,
+                    target_checked=for_distribution
+                    or result.get("official_verified", False),
                 )
             integrity.checkpoint(session)
             with self._condition:
@@ -625,7 +694,13 @@ class DownloadQueue:
                         job["platform"], job["source"]["filename"]
                     )
                 downloaded = int(result["downloaded"]) + voice_done
-                message = "清单已保存" if downloaded else "清单已存在，已跳过"
+                message = (
+                    "主清单与所选语音清单已就绪"
+                    if languages
+                    else "主清单已保存"
+                    if downloaded
+                    else "主清单已存在，已跳过"
+                )
                 if for_distribution:
                     message = "分发方案已就绪，可手动应用"
                 job.update(

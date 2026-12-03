@@ -65,3 +65,10 @@ export async function deleteSave({ filename, uid }: Pick<SaveEntry, 'filename' |
     body: JSON.stringify({ filename, uid }),
   })
 }
+
+export async function renameSave({ filename, uid }: Pick<SaveEntry, 'filename' | 'uid'>, newName: string) {
+  return apiRequest<{ old_filename: string; filename: string; name: string; uid: number }>('/api/gm/saves/rename', {
+    method: 'POST',
+    body: JSON.stringify({ filename, uid, new_name: newName }),
+  })
+}

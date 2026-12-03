@@ -1,7 +1,8 @@
 import type { HeroEntry, HeroFullDetail, HeroServantDetail } from '../../../api/heroes'
 import { CheckCircle2, Info, Mail, Maximize2, Plus, Shield, ShieldOff, Sparkles } from '@lucide/solid'
-import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 import { resolveAssetUrl } from '../../../api/client'
+import { useToast } from '../../../components/feedback/Toast'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../lib/classes'
@@ -76,11 +77,7 @@ export function ServantTab(props: {
   detail: HeroFullDetail
   onPreview: (servant: { name: string; portrait: string; star?: number; desc?: string; race_name?: string }) => void
 }) {
-  const [feedback, setFeedback] = createSignal<string | null>(null)
-  let feedbackTimer: ReturnType<typeof setTimeout> | undefined
-
-  onSettled(() => () => clearTimeout(feedbackTimer))
-
+  const toast = useToast()
   const servant = () => props.detail.servant
   const isEquipped = () => Boolean(servant().equipped && servant().id > 0)
   const isUniversal = () => Boolean(isEquipped() && servant().is_universal)
@@ -112,9 +109,7 @@ export function ServantTab(props: {
     count: number
   }) => {
     if (!addToMailDraft(item)) return
-    setFeedback(`${item.name} × ${item.count} 已加入邮件待发！`)
-    clearTimeout(feedbackTimer)
-    feedbackTimer = setTimeout(setFeedback, 3000, null)
+    toast('success', `${item.name} × ${item.count} 已加入邮件待发！`)
   }
 
   const previewCurrent = () => {
@@ -199,12 +194,7 @@ export function ServantTab(props: {
             <Mail class="size-3.5 text-accent" />
             战备物资调配
           </span>
-          <Show when={feedback()} fallback={<span class="font-mono text-[10px] text-muted">{statusText()}</span>}>
-            <span class="flex items-center gap-1 text-[11px] font-bold text-success animate-pulse">
-              <CheckCircle2 class="size-3" />
-              {feedback()}
-            </span>
-          </Show>
+          <span class="font-mono text-[10px] text-muted">{statusText()}</span>
         </div>
 
         <Show

@@ -16,6 +16,7 @@ from urllib.parse import quote
 import server.domains.ai.api_profiles as profiles
 import server.domains.ai.bot_config as ai_bot_config
 import server.storage.gm_save_scope as gm_save_scope
+from server.domains.mail.service import MailService, read_mail_dispatch_history
 from server.storage.account_db import AccountDB
 
 UID = 261026130001
@@ -43,6 +44,43 @@ def config(name="第一出口", **kwargs):
         api_key="fixture-secret-alpha",
         **kwargs,
     )
+
+
+class MailAuditTests(unittest.TestCase):
+    def test_dispatch_history_is_isolated_by_save_and_uid(self):
+        db = fixture()
+        other = fixture()
+        self.addCleanup(db.close)
+        self.addCleanup(other.close)
+        db.upsert("users", UID + 1, dict(nick="另一玩家", level=70, extra="{}"))
+        mailer = MailService(db)
+        gm, created = mailer.send_audited_mail(
+            db, UID, "GM邮件", "正文", [{"item_id": 1, "count": 3}], "GM"
+        )
+        self.assertTrue(created)
+        ai, created = mailer.send_ai_chat_mail(
+            db, UID, CID, 123, "AI邮件", "正文", [], "海拉"
+        )
+        self.assertTrue(created)
+        repeated, created = mailer.send_ai_chat_mail(
+            db, UID, CID, 123, "重复", "正文", [], "海拉"
+        )
+        self.assertFalse(created)
+        self.assertEqual(repeated, ai)
+        mailer.send_audited_mail(db, UID + 1, "其他玩家", "正文", [], "GM")
+        self.assertEqual(
+            {row["mail_id"] for row in read_mail_dispatch_history(db, UID)},
+            {gm["mail_id"], ai["mail_id"]},
+        )
+        self.assertEqual(
+            [row["title"] for row in read_mail_dispatch_history(db, UID + 1)],
+            ["其他玩家"],
+        )
+        self.assertEqual(read_mail_dispatch_history(other, UID), [])
+        self.assertEqual(gm["attachments"], [{"id": 1, "number": 3, "name": ""}])
+        self.assertEqual(
+            len(db.query("SELECT mail_id FROM mail WHERE uid=?", (UID,))), 2
+        )
 
 
 class ProfileTests(unittest.TestCase):
@@ -212,6 +250,82 @@ class RequestTests(unittest.TestCase):
 
     def headers(self, name="中文A.db"):
         return {"X-Save-Name": quote(name)}
+
+    def test_rename_preserves_slot_and_sidecars(self):
+        source = self.root / "中文A.db"
+        self.manager._save_registry({4: source.name}, strict=True)
+        for suffix in ("-wal", "-shm", "-journal"):
+            source.with_name(source.name + suffix).write_bytes(suffix.encode())
+        with (
+            patch(
+                "server.storage.save_slot_manager.is_valid_save_db", return_value=True
+            ),
+            patch(
+                "server.storage.save_slot_manager.extract_save_metadata",
+                return_value=(UID, "中文A", 70),
+            ),
+            patch.object(AccountDB, "backup_save_file"),
+        ):
+            result = self.client.post(
+                "/api/gm/saves/rename",
+                headers=self.headers(),
+                json={"filename": source.name, "uid": UID, "new_name": "改名"},
+            ).get_json()
+        self.assertEqual(result["code"], 0)
+        self.assertEqual(result["data"]["filename"], "改名.db")
+        self.assertEqual(self.manager._load_registry(), {4: "改名.db"})
+        self.assertFalse(source.exists())
+        for suffix in ("-wal", "-shm", "-journal"):
+            self.assertEqual(
+                (self.root / ("改名.db" + suffix)).read_bytes(), suffix.encode()
+            )
+        self.assertEqual(
+            len(list((self.root / "archive" / "slot_registry").glob("*.json"))), 1
+        )
+
+    def test_rename_rejects_mounted_default_and_reserved_names(self):
+        import shutil
+
+        from server.storage.save_slot_manager import is_catalog_save_name
+
+        shutil.copy2(self.root / "中文A.db", self.root / "account.db")
+        for filename in ("EnglishB.db", "account.db"):
+            result = self.client.post(
+                "/api/gm/saves/rename",
+                json={"filename": filename, "uid": UID, "new_name": "改名"},
+            ).get_json()
+            self.assertNotEqual(result["code"], 0)
+        for name in (
+            "_internal.db",
+            ".hidden.db",
+            "test_save.db",
+            "save_bak_old.db",
+            "save_backup_old.db",
+            "save.sqlite",
+        ):
+            self.assertFalse(is_catalog_save_name(name))
+        self.assertTrue(is_catalog_save_name("中文.DB"))
+
+    def test_gm_backup_names_are_unique_within_second(self):
+        import server.admin.api as gm_api
+
+        with (
+            patch.object(gm_api, "STATE_ROOT", self.root),
+            patch.object(gm_api.time, "strftime", return_value="20261203_120000"),
+        ):
+            first = self.client.post(
+                "/api/gm/server/backup_db", headers=self.headers()
+            ).get_json()
+            second = self.client.post(
+                "/api/gm/server/backup_db", headers=self.headers()
+            ).get_json()
+        self.assertEqual(first["code"], 0)
+        self.assertEqual(second["code"], 0)
+        self.assertNotEqual(
+            first["data"]["backup_filename"], second["data"]["backup_filename"]
+        )
+        self.assertTrue(Path(first["data"]["backup_path"]).is_file())
+        self.assertTrue(Path(second["data"]["backup_path"]).is_file())
 
     def test_get_is_readonly_no_registry_or_schema_mutation(self):
         target = self.root / "中文A.db"

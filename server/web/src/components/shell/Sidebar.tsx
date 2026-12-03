@@ -1,7 +1,9 @@
 import type { OverviewStatusData } from '../../api/overview'
+import type { NavItem } from './navigation'
 import { Hexagon } from '@lucide/solid'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import { cn } from '../../lib/classes'
+import { loadMailDraft } from '../../lib/mailDraft'
 import { useServer } from '../../state/server'
 import { IconBadge } from '../layout/IconBadge'
 import { StatusDot } from '../layout/StatusDot'
@@ -22,6 +24,18 @@ export function Sidebar(props: { active: string; onSelectTab: (id: string) => vo
   const workspaceName = createMemo(
     () => server.managedSave()?.name || (server.saveCatalogLoading() ? '读取存档…' : '尚未选择存档'),
   )
+  const [mailDraftCount, setMailDraftCount] = createSignal(loadMailDraft().length)
+  const badgeFor = (item: NavItem) =>
+    item.id === 'mail' ? mailDraftCount() > 0 && String(mailDraftCount()) : item.badge
+
+  onSettled(() => {
+    const refresh = () => setMailDraftCount(loadMailDraft().length)
+    const events = ['mail-draft-updated', 'storage', 'focus']
+    for (const name of events) window.addEventListener(name, refresh)
+    return () => {
+      for (const name of events) window.removeEventListener(name, refresh)
+    }
+  })
 
   return (
     <aside class="sticky top-[4.5rem] flex w-[60px] shrink-0 flex-col gap-3 md:w-[232px]">
@@ -58,10 +72,12 @@ export function Sidebar(props: { active: string; onSelectTab: (id: string) => vo
               </Show>
               <item.icon class="size-4 shrink-0" strokeWidth={2} />
               <span class="hidden min-w-0 flex-1 truncate md:block">{item.label}</span>
-              <Show when={item.badge}>
-                <span class="hidden shrink-0 rounded-full bg-danger px-1.5 py-px text-[10px] leading-4 font-medium tabular-nums text-white md:block">
-                  {item.badge}
-                </span>
+              <Show when={badgeFor(item)}>
+                {badge => (
+                  <span class="hidden shrink-0 rounded-full bg-danger px-1.5 py-px text-[10px] leading-4 font-medium tabular-nums text-white md:block">
+                    {badge()}
+                  </span>
+                )}
               </Show>
             </button>
           )}
@@ -77,12 +93,12 @@ export function Sidebar(props: { active: string; onSelectTab: (id: string) => vo
           <div class="flex items-center justify-between gap-2">
             <dt class="text-xs text-muted">版本</dt>
             <dd class="font-mono text-xs tabular-nums">
-              {server.status()?.version || (server.isOnline() ? 'v5.2.1' : '—')}
+              {server.status()?.version ?? (server.isOnline() ? '未登记' : '—')}
             </dd>
           </div>
           <div class="flex items-center justify-between gap-2">
             <dt class="text-xs text-muted">在线玩家</dt>
-            <dd class="text-xs tabular-nums">{server.isOnline() ? (server.status()?.online_users ?? 1) : 0}</dd>
+            <dd class="text-xs tabular-nums">{server.isOnline() ? (server.status()?.online_users ?? '—') : 0}</dd>
           </div>
           <div class="flex items-center justify-between gap-2">
             <dt class="text-xs text-muted">运行时长</dt>

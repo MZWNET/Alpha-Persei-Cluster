@@ -7,34 +7,38 @@ import server.domains.summer.board.service as board
 from server.domains.minigames.hodur.service import require
 
 
+def _recorded_history(db):
+    from server.network.login import recorded_login_bodies
+
+    records = {}
+    for data in recorded_login_bodies(db, 51001):
+        for item in data.get("data_list", []):
+            records[item["id"]] = int(item["data"])
+    return records
+
+
 def history(db, uid, state=None):
     if state is None:
         _, state = board.read(db, uid)
-    # Other HistoryData keys were originally sent as a static login payload.
-    # Keep those keys while replacing every chess condition from durable facts.
-    records = {}
-    for row in db.query(
-        "SELECT payload,payload_json FROM login_push WHERE cmd=51001 ORDER BY seq"
-    ):
-        try:
-            data = json.loads(row["payload_json"] or "{}")
-        except (ValueError, TypeError):
-            continue
-        if not data and row.get("payload"):
-            from server.network.protocol.codec import decode
-
-            raw = bytes(row["payload"])
-            try:
-                data = decode(raw, "sc_51001") or {}
-            except Exception:
-                data = {}
-        for item in data.get("data_list", []):
-            records[item["id"]] = int(item["data"])
+    records = _recorded_history(db)
     for row in db.query(
         "SELECT key_id,data FROM history_cmd WHERE uid=? AND kind='history'", (uid,)
     ):
-        if str(row["key_id"]).isdigit() and str(row["data"]).isdigit():
-            records[int(row["key_id"])] = int(row["data"])
+        try:
+            key = int(row["key_id"])
+            value = row["data"]
+            if isinstance(value, str) and value.lstrip().startswith("{"):
+                value = json.loads(value).get("data")
+            if isinstance(value, str):
+                value = int(value)
+        except (ValueError, TypeError, RecursionError):
+            continue
+        if (
+            0 < key <= 0xFFFFFFFF
+            and type(value) is int
+            and 0 <= value <= 0xFFFFFFFFFFFFFFFF
+        ):
+            records[key] = value
     for cid, cfg in board.CFG["conditions"].items():
         records[int(cid)] = int(all(s in state["completed"] for s in cfg["params"]))
     return dict(data_list=[dict(id=i, data=d) for i, d in sorted(records.items())])

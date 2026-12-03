@@ -1,10 +1,11 @@
 import type { DBMailRecord, GMMailRecord } from '../../api/mail'
 import type { MailDraftAttachment } from '../../lib/mailDraft'
 import type { MailDetailData } from './MailDetailDialog'
-import { AlertCircle, Check, RefreshCw } from '@lucide/solid'
-import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
+import { RefreshCw } from '@lucide/solid'
+import { createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 import { isDisplayOnlyItem, isTrialSkinFilm } from '../../api/inventory'
 import { fetchMailHistory, sendGMMail } from '../../api/mail'
+import { useToast } from '../../components/feedback/Toast'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { itemById } from '../../data/itemCatalog'
@@ -18,11 +19,6 @@ import { DraftList } from './DraftList'
 import { MailDetailDialog } from './MailDetailDialog'
 import { MailHistory } from './MailHistory'
 import { validateBody, validateSender, validateTitle } from './validation'
-
-interface ToastState {
-  msg: string
-  tone: 'success' | 'danger'
-}
 
 const defaultSender = '隐科组总务部'
 const defaultTitle = '【隐科组】战备物资调配'
@@ -56,6 +52,7 @@ function demoDetailMail(): MailDetailData {
 
 export default function MailPanel() {
   const server = useServer()
+  const toast = useToast()
 
   const { ref: leftCardRef, height: leftCardHeight } = useElementSize<HTMLDivElement>()
 
@@ -71,8 +68,6 @@ export default function MailPanel() {
   const [dbMails, setDbMails] = createSignal<DBMailRecord[]>([])
   const [detailOpen, setDetailOpen] = createSignal(hasOpenDetailParam())
   const [selectedMail] = createSignal<MailDetailData | null>(hasOpenDetailParam() ? demoDetailMail() : null)
-  const [toast, setToast] = createSignal<ToastState | null>(null)
-
   // 监听窗口聚焦与草稿同步事件，跨面板无缝同步草稿
   onSettled(() => {
     const handleSync = () => {
@@ -111,8 +106,10 @@ export default function MailPanel() {
   }
 
   createEffect(
-    () => server.activeUid(),
-    uid => {
+    () => [server.activeUid(), server.selectedSave()] as const,
+    ([uid]) => {
+      setGmHistory([])
+      setDbMails([])
       void loadHistoryFor(uid)
     },
   )
@@ -208,17 +205,16 @@ export default function MailPanel() {
     const forbidden = checkedAttachments().find(a => isDisplayOnlyItem(a.id, itemById.get(a.id)?.type, a.name))
     if (forbidden) {
       const isFilm = isTrialSkinFilm(forbidden.id, forbidden.name)
-      setToast({
-        msg: isFilm
+      toast(
+        'danger',
+        isFilm
           ? `待发附件包含限时试衣底片「${forbidden.name}」(ID: ${forbidden.id})，系统禁止通过邮件发送！`
           : `待发附件包含仅供图鉴展示的「${forbidden.name}」(ID: ${forbidden.id})，无法通过邮件发送！`,
-        tone: 'danger',
-      })
+      )
       return
     }
 
     setIsSubmitting(true)
-    setToast(null)
 
     try {
       const payload = {
@@ -237,17 +233,17 @@ export default function MailPanel() {
       if (res.code === 0) {
         const pushed = (res.data as { pushed?: boolean } | undefined)?.pushed
         const pushNotice = pushed ? ' (已即时推送到在线客户端，红点已点亮)' : ''
-        setToast({
-          msg: `邮件已成功投递至 UID ${server.activeUid()}（发送 ${checkedAttachments().length} 项附件）${pushNotice}，已在审计日志中登记！`,
-          tone: 'success',
-        })
+        toast(
+          'success',
+          `邮件已成功投递至 UID ${server.activeUid()}（发送 ${checkedAttachments().length} 项附件）${pushNotice}，已在审计日志中登记！`,
+        )
         updateAttachments(attachments().filter(a => a.selected === false))
         void loadHistory()
       } else {
-        setToast({ msg: res.msg || '投递失败，请检查服务端日志', tone: 'danger' })
+        toast('danger', res.msg || '投递失败，请检查服务端日志')
       }
     } catch (err: unknown) {
-      setToast({ msg: errorMessage(err, '网络请求异常，未能送达'), tone: 'danger' })
+      toast('danger', errorMessage(err, '网络请求异常，未能送达'))
     } finally {
       setIsSubmitting(false)
     }
@@ -272,27 +268,6 @@ export default function MailPanel() {
         }
       />
 
-      <Show when={toast()}>
-        {toast => (
-          <div
-            class={cn(
-              'flex items-center justify-between rounded-xl px-4 py-3 text-sm font-medium shadow-sm transition-colors duration-[var(--duration-fast)]',
-              toast().tone === 'success'
-                ? 'border border-success/30 bg-success/15 text-success'
-                : 'border border-danger/30 bg-danger/15 text-danger',
-            )}
-          >
-            <div class="flex items-center gap-2">
-              {toast().tone === 'success' ? <Check class="size-4 shrink-0" /> : <AlertCircle class="size-4 shrink-0" />}
-              <span>{toast().msg}</span>
-            </div>
-            <Button size="sm" variant="ghost" class="h-6 px-2 text-xs" onClick={() => setToast(null)}>
-              关闭
-            </Button>
-          </div>
-        )}
-      </Show>
-
       <div class="grid min-w-0 items-start gap-6 lg:grid-cols-12">
         <div class="flex min-w-0 flex-col lg:col-span-7">
           <div ref={leftCardRef}>
@@ -307,7 +282,7 @@ export default function MailPanel() {
               onTitleInput={setTitle}
               onBodyInput={setBody}
               onAddAttachment={handleAddAttachment}
-              onForbidden={msg => setToast({ msg, tone: 'danger' })}
+              onForbidden={msg => toast('danger', msg)}
             />
           </div>
         </div>

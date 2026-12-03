@@ -1,16 +1,13 @@
-import type { EnqueuedDownload, ResourceDistributionData, ResourcePlatform } from '../../../api/resources'
-import type { JSX } from '@solidjs/web'
+import type { ResourceDistributionData, ResourcePlatform } from '../../../api/resources'
 import { createSignal } from 'solid-js'
-import { DistributionPresets } from './DistributionPresets'
 import { ManifestGenerator } from './ManifestGenerator'
 import { ManifestLibrary } from './ManifestLibrary'
 
 export function ResourceManifestManager(props: {
   data: ResourceDistributionData
   onSaved: (data: ResourceDistributionData) => void
-  onQueued: (result: EnqueuedDownload) => void
+  onQuickDownload: (platform: ResourcePlatform, id: string) => void
   disabled: boolean
-  downloadControls: JSX.Element
 }) {
   const [filter, setFilter] = createSignal<ResourcePlatform>('pc')
   const [generator, setGenerator] = createSignal(false)
@@ -27,19 +24,13 @@ export function ResourceManifestManager(props: {
 
   return (
     <>
-      <DistributionPresets
-        data={props.data}
-        onSaved={props.onSaved}
-        onQueued={props.onQueued}
-        disabled={props.disabled}
-        downloadControls={props.downloadControls}
-      />
       <ManifestLibrary
         data={props.data}
         filter={filter()}
         onFilterChange={setFilter}
         onSaved={props.onSaved}
         onGenerate={openGenerator}
+        onQuickDownload={props.onQuickDownload}
         disabled={props.disabled}
         onError={setLibraryError}
         onNotice={setLibraryNotice}

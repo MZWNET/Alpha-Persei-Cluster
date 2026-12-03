@@ -22,6 +22,7 @@ CATALOG = json.loads(
         / "activity_point_reward_cfg.json"
     ).read_text("utf-8")
 )
+EVENT_CLAIM_ACTIVITIES = frozenset((280004, 280005, 280006))
 
 
 def rewards_for(activity_id):
@@ -32,6 +33,53 @@ def rewards_for(activity_id):
         for rid, row in CATALOG.items()
         if row["activity_id"] == activity_id
     }
+
+
+def claimed_reward_ids(db, uid, activity_id):
+    rows = db.query(
+        "SELECT reward_id FROM activity_point_reward WHERE uid=? AND activity_id=? ORDER BY reward_id",
+        (uid, activity_id),
+    )
+    return [
+        row["reward_id"]
+        for row in rows
+        if CATALOG.get(str(row["reward_id"]), {}).get("activity_id") == activity_id
+    ]
+
+
+def recorded_event_claims(db, uid):
+    from server.engine.generator import uses_recorded_login
+    from server.network.login import recorded_login_bodies
+
+    if not uses_recorded_login(db, uid):
+        return set()
+    claimed = set()
+    for body in recorded_login_bodies(db, 85101):
+        ids = body.get("reward_list", [])
+        if isinstance(ids, list):
+            claimed.update(
+                rid
+                for rid in ids
+                if type(rid) is int
+                and CATALOG.get(str(rid), {}).get("activity_id")
+                in EVENT_CLAIM_ACTIVITIES
+            )
+    return claimed
+
+
+def event_claim_payload(db, uid):
+    rows = db.query(
+        "SELECT activity_id,reward_id FROM activity_point_reward WHERE uid=? AND activity_id IN (280004,280005,280006)",
+        (uid,),
+    )
+    ids = {
+        row["reward_id"]
+        for row in rows
+        if CATALOG.get(str(row["reward_id"]), {}).get("activity_id")
+        == row["activity_id"]
+    }
+    ids.update(recorded_event_claims(db, uid))
+    return {"reward_list": sorted(ids)}
 
 
 def require(ok, message):
@@ -88,6 +136,15 @@ def _claim(ctx, uid, reward_ids):
             "SELECT reward_id FROM activity_point_reward WHERE uid=?", (uid,)
         )
     }
+    if any(row["activity_id"] in EVENT_CLAIM_ACTIVITIES for _, row in selected):
+        claimed.update(recorded_event_claims(ctx.db, uid))
+    from server.domains.quanzhou.collection import (
+        CHILD_ACTIVITY,
+        legacy_booklet_claimed_ids,
+    )
+
+    if any(row["activity_id"] == CHILD_ACTIVITY for _, row in selected):
+        claimed.update(legacy_booklet_claimed_ids(ctx.db, uid))
     special = {}
     for activity, table, column in (
         (321201, "skuld_progress", "reward_list"),

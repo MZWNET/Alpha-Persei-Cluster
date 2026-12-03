@@ -160,7 +160,11 @@ class LoginTests(MemoryTests):
         with (
             patch.dict(sys.modules, stubs),
             patch.object(versions, "get_current_version", return_value="229"),
-            patch.object(versions, "get_version_config", return_value={}),
+            patch.object(
+                versions,
+                "get_version_config",
+                return_value={"sign_activity_id": 4400101},
+            ),
             patch.object(new_player_service, "enabled", return_value=fresh),
             patch.object(login, "load_login_push", return_value=rows),
             patch.object(
@@ -216,6 +220,16 @@ class LoginTests(MemoryTests):
         packets, _ = self.flood()
         self.assert_snapshot(packets, 2)
         self.assertEqual(self.op(89108)[0]["result"], 0)
+
+    def test_settlement_requires_replay_frame_policy(self):
+        self.battle()
+        before = self.stored()
+        policy = NS(allows=lambda cmd: cmd != 89109)
+        with self.assertRaisesRegex(RuntimeError, "requires sc_89109"):
+            recovery.prepare_login_frames(
+                [], self.db, UID, generator, policy, lambda *args: None
+            )
+        self.assertEqual(self.stored(), before)
 
     def test_round_settle_cold_uses_exact_saved_replay_and_can_settle(self):
         original = self.battle()

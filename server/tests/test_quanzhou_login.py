@@ -20,7 +20,7 @@ import server.resource_delivery.versions as versions
 from server.engine.core import OperationError
 from server.tests.support.memory import UID, MemoryTests
 
-OWNED = (79601, 28801, 28837, 86035)
+OWNED = (79601, 28801, 28837, 86035, 86037)
 
 
 class QuanzhouLoginTests(MemoryTests):
@@ -136,7 +136,11 @@ class QuanzhouLoginTests(MemoryTests):
         with (
             patch.dict(sys.modules, stubs),
             patch.object(versions, "get_current_version", return_value="229"),
-            patch.object(versions, "get_version_config", return_value={}),
+            patch.object(
+                versions,
+                "get_version_config",
+                return_value={"sign_activity_id": 4400101},
+            ),
             patch.object(new_player_service, "enabled", return_value=fresh),
             patch.object(login, "load_login_push", return_value=rows),
             patch.object(
@@ -176,6 +180,7 @@ class QuanzhouLoginTests(MemoryTests):
         values = {cmd: obj for cmd, obj, _ in packets}
         self.assertEqual(values[79601], dict(activity_id=323641))
         self.assertEqual(values[86035], dict(data={}))
+        self.assertEqual(values[86037].get("activity_id"), 323841)
         self.assertEqual(values[28837].get("sys_id_list", []), [])
         self.assertTrue(
             any(

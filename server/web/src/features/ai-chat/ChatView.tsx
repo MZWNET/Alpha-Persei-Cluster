@@ -1,5 +1,10 @@
 import type {
   CalendarData,
+  AIChatContextData,
+  AIChatUsage,
+  AIChatActivity,
+  ApiProfile,
+  ChatStickerItem,
   CharacterItem,
   ChatHistoryMessage,
   LeaderboardsData,
@@ -22,10 +27,11 @@ import { For, Show, createEffect, createSignal } from 'solid-js'
 import { StatCard } from '../../components/layout/StatCard'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Select } from '../../components/ui/Field'
+import { Field, SearchInput, Select } from '../../components/ui/Field'
 import { cn } from '../../lib/classes'
 import { CharacterAvatar, AdminAvatar } from './avatars'
 import { Leaderboards } from './Leaderboards'
+import { ThinkingSelect } from './ThinkingSelect'
 
 const greetingOptions = [
   { value: 'all', label: '全部触发 (节日+生日)' },
@@ -47,6 +53,20 @@ export function ChatView(props: {
   calendar: CalendarData
   model: string
   messages: ChatHistoryMessage[]
+  activity: AIChatActivity['characters']
+  routedProfile: ApiProfile | undefined
+  modelPool: Record<string, string[]>
+  onSwitchModel: (profile: ApiProfile, model: string) => void
+  stickers: ChatStickerItem[]
+  context: AIChatContextData | null
+  usage: AIChatUsage | null
+  isCompacting: boolean
+  thinking: boolean | null
+  thinkingSupported: boolean
+  onThinkingChange: (value: boolean | null) => void
+  onSticker: (sticker: ChatStickerItem) => void
+  onRefreshContext: () => void
+  onCompact: () => void
   inputText: string
   isSending: boolean
   isRefreshing: boolean
@@ -67,6 +87,8 @@ export function ChatView(props: {
   onApplyLeaderboardModel: (item: LeaderboardItem) => void
 }) {
   const [chatScrollRef, setChatScrollRef] = createSignal<HTMLDivElement | undefined>()
+  const [stickerOpen, setStickerOpen] = createSignal(false)
+  const [stickerSearch, setStickerSearch] = createSignal('')
 
   createEffect(
     () => [props.messages, props.isSending] as const,
@@ -212,10 +234,21 @@ export function ChatView(props: {
             {/* 名册滚动区 */}
             <div class="cp-scroll flex-1 overflow-y-auto p-3">
               <div class="space-y-2.5">
-                <For each={props.characters}>
+                <For
+                  each={[...props.characters].sort((a, b) => {
+                    const aActivity = props.activity.find(item => item.char_id === a.char_id)
+                    const bActivity = props.activity.find(item => item.char_id === b.char_id)
+                    return (
+                      Number((bActivity?.proactive_unread ?? 0) > 0) - Number((aActivity?.proactive_unread ?? 0) > 0) ||
+                      Math.max(b.last_time || 0, bActivity?.last_time || 0) -
+                        Math.max(a.last_time || 0, aActivity?.last_time || 0)
+                    )
+                  })}
+                >
                   {char => (
                     <CharacterCard
                       char={char}
+                      unread={props.activity.find(item => item.char_id === char.char_id)?.proactive_unread ?? 0}
                       selected={props.selectedChar?.char_id === char.char_id}
                       onSelect={() => props.onSelectChar(char)}
                       onOpenPersona={() => props.onOpenPersona(char)}
@@ -289,6 +322,19 @@ export function ChatView(props: {
                 </IconButton>
               </div>
             </div>
+            <Show when={props.routedProfile}>
+              {profile => (
+                <Field label="当前角色模型" class="px-3 py-2">
+                  <Select
+                    value={profile().model}
+                    options={[...new Set([profile().model, ...(props.modelPool[profile().provider] ?? [])])].map(
+                      model => ({ value: model, label: model }),
+                    )}
+                    onValueChange={model => props.onSwitchModel(profile(), model)}
+                  />
+                </Field>
+              )}
+            </Show>
 
             {/* 消息滚动流 */}
             <div ref={setChatScrollRef} class="cp-scroll flex-1 space-y-5 overflow-y-auto bg-background/35 p-4">
@@ -307,7 +353,9 @@ export function ChatView(props: {
                 }
               >
                 <For each={props.messages}>
-                  {msg => <ChatBubble msg={msg} char={props.selectedChar} model={props.model} />}
+                  {msg => (
+                    <ChatBubble msg={msg} char={props.selectedChar} model={props.model} stickers={props.stickers} />
+                  )}
                 </For>
               </Show>
 
@@ -352,14 +400,90 @@ export function ChatView(props: {
             </div>
 
             {/* 输入发送栏 */}
+            <details class="border-t border-separator bg-surface px-3 py-2 text-xs">
+              <summary class="cursor-pointer">
+                上下文用量{' '}
+                {props.context
+                  ? `${props.context.used_tokens.toLocaleString()} / ${props.context.context_window_tokens.toLocaleString()}`
+                  : '暂无数据'}
+              </summary>
+              <div class="space-y-2 pt-2">
+                <p>
+                  回复预留 {props.context?.reserved_output_tokens.toLocaleString() ?? '—'} ·{' '}
+                  {props.context?.has_summary ? '已含摘要' : '暂无摘要'}
+                </p>
+                <p>
+                  上次实际用量：输入 {props.usage?.input_tokens ?? '—'} · 输出 {props.usage?.output_tokens ?? '—'} ·
+                  思考 {props.usage?.reasoning_tokens ?? '—'}
+                </p>
+                <For each={props.context?.recent_events ?? []}>{event => <p>{event.name}</p>}</For>
+                <div class="flex gap-2">
+                  <Button size="sm" variant="secondary" onClick={props.onRefreshContext}>
+                    刷新
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={props.isCompacting || props.isSending}
+                    onClick={props.onCompact}
+                  >
+                    {props.isCompacting ? '压缩中…' : '压缩上下文'}
+                  </Button>
+                </div>
+              </div>
+            </details>
+            <Show when={stickerOpen()}>
+              <div class="space-y-2 border-t border-separator bg-surface p-3">
+                <Field label="搜索表情">
+                  <SearchInput
+                    value={stickerSearch()}
+                    onValueChange={setStickerSearch}
+                    placeholder="搜索表情或修正者"
+                  />
+                </Field>
+                <div class="grid max-h-48 grid-cols-4 gap-2 overflow-y-auto">
+                  <For
+                    each={props.stickers.filter(sticker =>
+                      `${sticker.name} ${sticker.hero_name ?? ''} ${sticker.emotion_tag ?? ''} ${sticker.id}`
+                        .toLowerCase()
+                        .includes(stickerSearch().trim().toLowerCase()),
+                    )}
+                    fallback={<p class="text-muted">暂无匹配表情</p>}
+                  >
+                    {sticker => (
+                      <button
+                        type="button"
+                        disabled={props.isSending || props.isCompacting}
+                        class="rounded-xl border border-separator p-2 text-xs hover:border-accent/50 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+                        onClick={() => {
+                          setStickerOpen(false)
+                          props.onSticker(sticker)
+                        }}
+                      >
+                        <img src={sticker.icon_url} alt="" loading="lazy" class="mx-auto size-12 object-contain" />
+                        <span>{sticker.name}</span>
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </Show>
             <div class="flex shrink-0 items-center gap-2 border-t border-separator bg-surface p-3">
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-expanded={stickerOpen()}
+                onClick={() => setStickerOpen(!stickerOpen())}
+              >
+                表情
+              </Button>
               <input
                 type="text"
                 placeholder={`与 ${props.selectedChar.char_name} 交流... (回车发送)`}
                 value={props.inputText}
                 onInput={e => props.onInput(e.currentTarget.value)}
                 onKeyDown={e => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                     e.preventDefault()
                     props.onSend()
                   }
@@ -367,6 +491,17 @@ export function ChatView(props: {
                 disabled={props.isSending}
                 class="flex-1 rounded-2xl border border-separator bg-background px-3.5 py-2 text-xs text-foreground shadow-none outline-none focus:border-accent"
               />
+              <Field label="本次思考模式">
+                <ThinkingSelect
+                  class="w-28"
+                  disabled={!props.thinkingSupported || props.isSending}
+                  value={props.thinking}
+                  defaultLabel="默认思考"
+                  enabledLabel="开启思考"
+                  disabledLabel="关闭思考"
+                  onChange={props.onThinkingChange}
+                />
+              </Field>
               <Button
                 size="sm"
                 class="h-8.5 rounded-xl px-3.5"
@@ -396,6 +531,7 @@ export function ChatView(props: {
 
 function CharacterCard(props: {
   char: CharacterItem
+  unread: number
   selected: boolean
   onSelect: () => void
   onOpenPersona: () => void
@@ -415,6 +551,9 @@ function CharacterCard(props: {
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <span class="truncate text-xs font-semibold">{props.char.char_name}</span>
+            <Show when={props.unread > 0}>
+              <span class="rounded-full bg-accent px-1.5 text-accent-foreground">{props.unread} 未读</span>
+            </Show>
             <span class="rounded-lg bg-muted/20 px-1.5 py-0.5 font-mono text-[10px] text-muted">
               {props.char.ip_location}
             </span>
@@ -451,8 +590,14 @@ function CharacterCard(props: {
   )
 }
 
-function ChatBubble(props: { msg: ChatHistoryMessage; char: CharacterItem; model: string }) {
+function ChatBubble(props: {
+  msg: ChatHistoryMessage
+  char: CharacterItem
+  model: string
+  stickers: ChatStickerItem[]
+}) {
   const isUser = () => props.msg.role === 'user'
+  const sticker = () => props.stickers.find(item => item.id === props.msg.sticker_id)
   const msgDateStr = () =>
     new Date(props.msg.timestamp * 1000).toLocaleTimeString([], {
       hour: '2-digit',
@@ -474,8 +619,34 @@ function ChatBubble(props: { msg: ChatHistoryMessage; char: CharacterItem; model
               <span class="font-mono">{msgDateStr()}</span>
             </div>
             <div class="rounded-2xl border border-separator/70 bg-surface px-4 py-3 text-xs leading-relaxed text-foreground shadow-none">
+              <Show when={props.msg.sticker_icon_url || sticker()?.icon_url}>
+                {url => (
+                  <img
+                    src={url()}
+                    alt={props.msg.sticker_name || sticker()?.name || '表情'}
+                    class="size-20 object-contain"
+                  />
+                )}
+              </Show>
               <p class="whitespace-pre-wrap select-text">{props.msg.content}</p>
             </div>
+            <For each={props.msg.mail_records ?? []}>
+              {mail => (
+                <div class="rounded-xl border border-separator bg-surface p-3 text-xs">
+                  <strong>
+                    已投递邮件：{mail.title} #{mail.mail_id}
+                  </strong>
+                  <p class="whitespace-pre-wrap">{mail.content}</p>
+                  <For each={mail.attachments}>
+                    {item => (
+                      <span class="mr-2">
+                        {item.name || item.id} × {item.number}
+                      </span>
+                    )}
+                  </For>
+                </div>
+              )}
+            </For>
             <div class="flex items-center gap-2 px-2 font-mono text-[10px] text-muted">
               <span>{props.msg.model || props.model}</span>
               <Show when={props.msg.latency_ms !== undefined}>
@@ -487,6 +658,25 @@ function ChatBubble(props: { msg: ChatHistoryMessage; char: CharacterItem; model
                   规则引擎降级
                 </span>
               </Show>
+              <Show when={props.msg.proactive_reason}>
+                <span>主动 · {props.msg.proactive_reason}</span>
+              </Show>
+              <Show when={props.msg.thinking_enabled !== undefined && props.msg.thinking_enabled !== null}>
+                <span>{props.msg.thinking_enabled ? '思考已开启' : '思考已关闭'}</span>
+              </Show>
+              <Show when={props.msg.vision_fallback}>
+                <span>图片失败转文字</span>
+              </Show>
+              <Show when={!props.msg.vision_fallback && props.msg.input_mode === 'vision'}>
+                <span>视觉识图</span>
+              </Show>
+              <For each={props.msg.tool_trace ?? []}>
+                {tool => (
+                  <span>
+                    {tool.ok ? '✓' : '×'} {tool.name}
+                  </span>
+                )}
+              </For>
             </div>
           </div>
         </div>
@@ -500,6 +690,15 @@ function ChatBubble(props: { msg: ChatHistoryMessage; char: CharacterItem; model
             <span class="font-mono">{msgDateStr()}</span>
           </div>
           <div class="rounded-2xl bg-accent px-4 py-2.5 text-xs leading-relaxed text-accent-foreground shadow-none">
+            <Show when={props.msg.sticker_icon_url || sticker()?.icon_url}>
+              {url => (
+                <img
+                  src={url()}
+                  alt={props.msg.sticker_name || sticker()?.name || '表情'}
+                  class="size-20 object-contain"
+                />
+              )}
+            </Show>
             <p class="whitespace-pre-wrap select-text">{props.msg.content}</p>
           </div>
         </div>

@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Net.Sockets;
 using Microsoft.Win32;
 using System.Text;
 using System.Text.Json;
@@ -31,8 +30,6 @@ public sealed class ServerSupervisor : IDisposable
 
     public event Action<string>? LogReceived;
     public event Action<bool>? StateChanged;
-
-    public static readonly int[] DefaultServerPorts = [8102, 8105, 443, 80, 6105];
 
     private ServerSupervisor()
     {
@@ -207,81 +204,42 @@ public sealed class ServerSupervisor : IDisposable
         {
             if (IsRunning) return true;
 
-            int targetPid = -1;
-            string? savedDir = null;
-
-            // 1. 尝试从上次保存的运行状态读取 PID
+            var recorded = AppConfigManager.LoadServerState();
+            string? serverDir = FindServerDir();
+            if (recorded.pid is not > 0) return false;
+            Process? proc = null;
             try
             {
-                var (sPid, sDir) = AppConfigManager.LoadServerState();
-                savedDir = sDir;
-                if (sPid.HasValue && sPid.Value > 0)
+                proc = Process.GetProcessById(recorded.pid.Value);
+                if (!MatchesRecordedOwner(proc, serverDir, recorded))
                 {
-                    var p = Process.GetProcessById(sPid.Value);
-                    if (!p.HasExited && p.ProcessName.Contains("python", StringComparison.OrdinalIgnoreCase))
-                    {
-                        targetPid = sPid.Value;
-                    }
+                    proc.Dispose();
+                    return false;
                 }
+                int targetPid = proc.Id;
+                _serverProcess = proc;
+                IsAttached = true;
+                LastResolvedServerDir = serverDir;
+                ConsoleBaseUri = GetConsoleBaseUri(serverDir!);
+
+                proc.EnableRaisingEvents = true;
+                proc.Exited += (_, _) =>
+                {
+                    LogReceived?.Invoke($"[ServerSupervisor] 接管的后台服务主进程 (PID: {targetPid}) 已退出。");
+                    AppConfigManager.ClearServerState();
+                    IsAttached = false;
+                    _serverProcess = null;
+                    StateChanged?.Invoke(false);
+                };
+
+                LogReceived?.Invoke($"[ServerSupervisor] 成功自动接管后台运行中的 Python 服务端 (PID: {targetPid})。");
+                StateChanged?.Invoke(true);
+                return true;
             }
-            catch { }
-
-            // 2. 若未命中状态文件，扫描服务核心端口 (8102 网关 / 8105 核心) 上的存活 Python 进程
-            if (targetPid <= 0)
+            catch (Exception ex)
             {
-                var pids = FindPidsOnPorts([8102, 8105]);
-                int currentPid = Process.GetCurrentProcess().Id;
-                foreach (int pid in pids)
-                {
-                    if (pid <= 4 || pid == currentPid) continue;
-                    try
-                    {
-                        var p = Process.GetProcessById(pid);
-                        if (!p.HasExited && p.ProcessName.Contains("python", StringComparison.OrdinalIgnoreCase))
-                        {
-                            targetPid = pid;
-                            break;
-                        }
-                    }
-                    catch { }
-                }
-            }
-
-            if (targetPid > 0)
-            {
-                try
-                {
-                    var proc = Process.GetProcessById(targetPid);
-                    _serverProcess = proc;
-                    IsAttached = true;
-                    if (!string.IsNullOrEmpty(savedDir) && Directory.Exists(savedDir))
-                    {
-                        LastResolvedServerDir = savedDir;
-                    }
-                    else
-                    {
-                        FindServerDir();
-                    }
-
-                    proc.EnableRaisingEvents = true;
-                    proc.Exited += (_, _) =>
-                    {
-                        LogReceived?.Invoke($"[ServerSupervisor] 接管的后台服务主进程 (PID: {targetPid}) 已退出。");
-                        AppConfigManager.ClearServerState();
-                        IsAttached = false;
-                        _serverProcess = null;
-                        StateChanged?.Invoke(false);
-                    };
-
-                    AppConfigManager.SaveServerState(targetPid, LastResolvedServerDir ?? "");
-                    LogReceived?.Invoke($"[ServerSupervisor] 成功自动接管后台运行中的 Python 服务端 (PID: {targetPid})。");
-                    StateChanged?.Invoke(true);
-                    return true;
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[TryAttachExistingServer Error] {ex.Message}");
-                }
+                proc?.Dispose();
+                Debug.WriteLine($"[TryAttachExistingServer Error] {ex.Message}");
             }
 
             return false;
@@ -298,7 +256,7 @@ public sealed class ServerSupervisor : IDisposable
             if (_serverProcess != null && !_serverProcess.HasExited)
             {
                 int pid = _serverProcess.Id;
-                AppConfigManager.SaveServerState(pid, LastResolvedServerDir ?? "");
+                AppConfigManager.SaveServerState(pid, LastResolvedServerDir ?? "", _serverProcess.StartTime);
                 LogReceived?.Invoke($"[ServerSupervisor] 用户选择在后台保留服务，正在解除与进程 (PID: {pid}) 的界面托管...");
 
                 try
@@ -313,28 +271,60 @@ public sealed class ServerSupervisor : IDisposable
         }
     }
 
-    /// <summary>
-    /// 精准检测并强杀占用指定端口的残留孤儿/守护进程（彻底治愈端口占用死锁）
-    /// </summary>
-    public int KillPortHolders(IEnumerable<int>? ports = null, bool ownedOnly = false)
+    private void KillOwnedPortHolders()
     {
-        ports ??= DefaultServerPorts;
-        var portSet = new HashSet<int>(ports);
-        var pids = FindPidsOnPorts(portSet);
-
-        int killedCount = 0;
-        int currentPid = Process.GetCurrentProcess().Id;
-
-        foreach (int pid in pids)
+        (int Pid, string Protocol, int Port)[] bindings;
+        try
         {
-            if (pid <= 4 || pid == currentPid) continue;
-
+            bindings = ScanListeners(ServerPortPlan.Read(FindServerDir()));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+                                   or InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception)
+        {
+            LogReceived?.Invoke($"[PortManager] 端口扫描失败，已跳过残留进程清理: {ex.Message}");
+            return;
+        }
+        foreach (int pid in bindings.Select(binding => binding.Pid).Distinct())
+        {
+            if (pid <= 4 || pid == Environment.ProcessId) continue;
             try
             {
-                var proc = Process.GetProcessById(pid);
-                if (ownedOnly && _jobObject?.Contains(proc) != true) continue;
-                string procName = proc.ProcessName;
-                LogReceived?.Invoke($"[PortManager] 正在终止占用服务端口的进程: {procName} (PID: {pid})...");
+                using var proc = Process.GetProcessById(pid);
+                if (_jobObject?.Contains(proc) != true) continue;
+                LogReceived?.Invoke($"[PortManager] 正在终止占用服务端口的进程: {proc.ProcessName} (PID: {pid})...");
+                proc.Kill(entireProcessTree: true);
+                proc.WaitForExit(1500);
+                LogReceived?.Invoke($"[PortManager] 进程 (PID: {pid}) 已终止，端口占用已释放。");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[KillOwnedPortHolders] PID {pid} 清理跳过: {ex.Message}");
+            }
+        }
+    }
+
+    public int RecoverRecordedServer()
+    {
+        string? serverDir = FindServerDir();
+        var bindings = ScanListeners(ServerPortPlan.Read(serverDir));
+        bool isRunning = IsRunning;
+        var recorded = AppConfigManager.LoadServerState();
+        int killedCount = 0;
+        foreach (int pid in bindings.Select(binding => binding.Pid).Distinct())
+        {
+            string endpoints = string.Join(", ", bindings.Where(binding => binding.Pid == pid).Select(binding => $"{binding.Protocol} {binding.Port}"));
+            if (pid <= 4 || pid == Environment.ProcessId)
+            {
+                LogReceived?.Invoke($"[PortManager] {endpoints} 被进程 (PID: {pid}) 占用。");
+                continue;
+            }
+            try
+            {
+                using var proc = Process.GetProcessById(pid);
+                LogReceived?.Invoke($"[PortManager] {endpoints} 被 {proc.ProcessName} (PID: {pid}) 占用。");
+                _ = proc.SafeHandle; // Pin the process so Kill cannot target a reused PID
+                if (isRunning || !MatchesRecordedOwner(proc, serverDir, recorded)) continue;
+                LogReceived?.Invoke($"[PortManager] 正在终止占用服务端口的进程: {proc.ProcessName} (PID: {pid})...");
                 proc.Kill(entireProcessTree: true);
                 proc.WaitForExit(1500);
                 killedCount++;
@@ -342,60 +332,43 @@ public sealed class ServerSupervisor : IDisposable
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[KillPortHolders] PID {pid} 清理跳过: {ex.Message}");
+                Debug.WriteLine($"[RecoverRecordedServer] PID {pid} 清理跳过: {ex.Message}");
             }
         }
-
         return killedCount;
     }
 
-    public static List<int> FindPidsOnPorts(HashSet<int> ports)
+    private static bool MatchesRecordedOwner(Process process, string? serverDir,
+        (int? pid, string? serverDir, DateTimeOffset? processStartTime) recorded)
     {
-        var pids = new HashSet<int>();
-        try
+        return process.Id > 4 && process.Id != Environment.ProcessId && !process.HasExited &&
+            recorded.pid == process.Id && recorded.processStartTime is { } time &&
+            process.StartTime.ToUniversalTime() == time.UtcDateTime &&
+            (process.ProcessName.Equals("python", StringComparison.OrdinalIgnoreCase) ||
+             process.ProcessName.Equals("pythonw", StringComparison.OrdinalIgnoreCase)) &&
+            !string.IsNullOrEmpty(serverDir) && !string.IsNullOrEmpty(recorded.serverDir) &&
+            string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(serverDir)),
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(recorded.serverDir)), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static (int Pid, string Protocol, int Port)[] ScanListeners(ServerPortPlan plan)
+    {
+        using var scanner = Process.Start(new ProcessStartInfo
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "netstat",
-                Arguments = "-ano",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            using var proc = Process.Start(psi);
-            if (proc != null)
-            {
-                string output = proc.StandardOutput.ReadToEnd();
-                proc.WaitForExit(2000);
-                var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var line in lines)
-                {
-                    var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    // TCP / UDP 格式: Protocol LocalAddr ForeignAddr [State] PID
-                    if (parts.Length >= 4 && (parts[0].Equals("TCP", StringComparison.OrdinalIgnoreCase) || parts[0].Equals("UDP", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        string localAddr = parts[1];
-                        int colonIndex = localAddr.LastIndexOf(':');
-                        if (colonIndex >= 0 && int.TryParse(localAddr[(colonIndex + 1)..], out int port))
-                        {
-                            if (ports.Contains(port))
-                            {
-                                string pidStr = parts[^1];
-                                if (int.TryParse(pidStr, out int pid) && pid > 0)
-                                {
-                                    pids.Add(pid);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        catch (Exception ex)
+            FileName = Path.Combine(Environment.SystemDirectory, "netstat.exe"),
+            Arguments = "-ano",
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        }) ?? throw new InvalidOperationException("无法启动端口扫描。");
+        Task<string> output = scanner.StandardOutput.ReadToEndAsync();
+        if (!scanner.WaitForExit(4000))
         {
-            Debug.WriteLine($"[FindPidsOnPorts Exception] {ex.Message}");
+            scanner.Kill();
+            throw new TimeoutException("端口扫描超时，请重试。");
         }
-        return pids.ToList();
+        if (scanner.ExitCode != 0) throw new InvalidOperationException("端口扫描失败，请重试。");
+        return plan.ParseListeners(output.GetAwaiter().GetResult());
     }
 
     public Task<bool> StartServerAsync(IEnumerable<string>? arguments = null) =>
@@ -403,27 +376,14 @@ public sealed class ServerSupervisor : IDisposable
 
     private static Uri GetConsoleBaseUri(string serverDir)
     {
-        int httpPort = 80, httpsPort = 443;
-        string host = "127.0.0.1";
         try
         {
-            var path = Path.Combine(serverDir, "data", "launch_overrides.json");
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
-            if (document.RootElement.TryGetProperty("overrides", out var values))
-            {
-                if (values.TryGetProperty("http_port", out var http) && http.TryGetInt32(out var httpValue))
-                    httpPort = httpValue;
-                if (values.TryGetProperty("https_port", out var https) && https.TryGetInt32(out var httpsValue))
-                    httpsPort = httpsValue;
-                if (values.TryGetProperty("web_bind", out var bind) &&
-                    IPAddress.TryParse(bind.GetString(), out var address) &&
-                    address.AddressFamily == AddressFamily.InterNetwork && !address.Equals(IPAddress.Any))
-                    host = address.ToString();
-            }
-            return new UriBuilder(httpPort == 0 ? "https" : "http", host, httpPort == 0 ? httpsPort : httpPort).Uri;
+            var plan = ServerPortPlan.Read(serverDir);
+            string host = plan.WebBind.Equals(IPAddress.Any) ? "127.0.0.1" : plan.WebBind.ToString();
+            return new UriBuilder(plan.Http == 0 ? "https" : "http", host, plan.Http == 0 ? plan.Https : plan.Http).Uri;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
-                                   or InvalidOperationException or ArgumentException)
+                                   or InvalidOperationException or ArgumentException or InvalidDataException)
         {
             return new Uri("http://127.0.0.1");
         }
@@ -441,7 +401,7 @@ public sealed class ServerSupervisor : IDisposable
             // 启动前先执行一次端口卫士守护，防止老残留进程霸占端口引发死锁
             if (cleanOldPorts)
             {
-                KillPortHolders(ownedOnly: true);
+                KillOwnedPortHolders();
             }
 
             string pythonExe = FindPythonPath();
@@ -497,7 +457,7 @@ public sealed class ServerSupervisor : IDisposable
                 if (started)
                 {
                     IsAttached = false;
-                    AppConfigManager.SaveServerState(_serverProcess.Id, srvDir);
+                    AppConfigManager.SaveServerState(_serverProcess.Id, srvDir, _serverProcess.StartTime);
 
                     // 绑定到 Windows Job Object
                     _jobObject?.AddProcess(_serverProcess);
@@ -553,7 +513,7 @@ public sealed class ServerSupervisor : IDisposable
                 }
 
                 // 联动「端口管理」清理本面板作业内残留的孤儿进程
-                KillPortHolders(ownedOnly: true);
+                KillOwnedPortHolders();
             }
 
             StateChanged?.Invoke(false);

@@ -2,9 +2,11 @@
 
 ## 选择分发方案
 
-在 Web 控制面板的资源分发页分别设置 PC、Android 和 iOS 的清单与保险方案。每个渠道独立保存选择，应用渠道选择后才生效。
+Web 控制面板的资源分发页分为「渠道分发」「资源下载」「清单与更新」三个页签（[`ResourcesPanel`](../server/web/src/features/resources/ResourcesPanel.tsx)）。在「渠道分发」中分别设置 PC、Android 和 iOS 的清单与保险方案，每个渠道独立保存选择，应用渠道选择后才生效。
 
-生成兼容副本时，选择同渠道已核验的原生 BASE，填写目标安装包版本、资源版本和名称，先预览再生成。派生副本复用 BASE 的语音内容，不能再次作为 BASE；生成副本不会自动改变渠道选择。副本可移除或恢复。
+各渠道默认选项 `auto` 会选用同渠道最新已就绪的原生清单。在 Windows 服务端上，「启动配置」提供「PC 游戏安装目录」设置及快捷方式探测/目录校验（[`versions.find_client_installations()`](../server/resource_delivery/versions.py)、[`LaunchForm`](../server/web/src/features/launch-settings/LaunchForm.tsx)）；当本机 PC 客户端连接服务端时，若该目录中的 `AssetHash_Info.bytes` 摘要与已登记的原生 PC 清单匹配，`auto` 会优先选用匹配的原生 PC 清单（[`manifests._selection()`](../server/resource_delivery/manifests.py)）。
+
+在「清单与更新」中生成兼容副本时，选择同渠道已核验的原生 BASE，填写目标安装包版本、资源版本和名称，先预览再生成。派生副本复用 BASE 的语音内容，不能再次作为 BASE；生成副本不会自动改变渠道选择。副本可移入回收区或恢复，回收区中的派生副本可进一步确认「彻底删除」以清理对应的生成目录与回收记录（[`manifests.delete_manifest()`](../server/resource_delivery/manifests.py)）。仓库同时内置了恢复的 iOS 229（`native-ios-29e8f745e8ec`）与 PC 227（`native-pc-4af2a0111d06`）等原生清单快照（登记清单见 [`native_manifest_sources.json`](../server/resource_delivery/data/native_manifest_sources.json)）。
 
 以下事实直接从代码读取，不在文档中复制版本或文件名清单：
 
@@ -21,13 +23,13 @@
 
 ## 主动下载
 
-在“主动下载管理”中选择渠道、清单和范围：
+在「资源下载」页签的“主动下载管理”中选择渠道、清单和范围：
 
 - **必须**：主清单中的非延迟资源。
 - **扩展**：清单声明的延迟资源。
 - **全部**：所选资源与附加语音的完整范围。
 
-“分析并加入队列”只准备任务，确认开始后才会下载。队列支持暂停、继续、取消、重试、排序、调整并行任务数和文件并发数。客户端被动回源优先，主动任务让出传输后，会根据已验证缓存恢复。只有通过完整性校验的文件才进入可复用缓存。
+“分析并加入队列”只准备任务，确认开始后才会下载。主清单入队时会自动检查并补全缺失的语音清单索引（[`download_index.voice_manifest_status()`](../server/resource_delivery/cdn/download_index.py)、[`download_queue`](../server/resource_delivery/cdn/download_queue.py)）。队列支持暂停、继续、取消、重试、排序、调整并行任务数和文件并发数。客户端被动回源优先，主动任务让出传输后，会根据已验证缓存恢复。只有通过完整性校验的文件才进入可复用缓存，下载与回源通过资源目录下的 `.cdn-asset-locks.v1.lock` 协调并发写入（[`integrity.py`](../server/resource_delivery/cdn/integrity.py)）。
 
 被动回源模式由服务启动参数或控制面板显式设置，模式含义见 [Linux 指南](linux.md#启动与检查)。
 

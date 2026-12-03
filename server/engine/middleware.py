@@ -164,6 +164,7 @@ class HandlerCtx:
         self.send_push = None
         self.client_platform = None
         self.resource_version = None
+        self.regression_activity_loaded = False
         self.cfg = cfg or {}
         self.db = db
         self.generator = generator  # lib/generator 模块（结算推送 15009/17009）
@@ -3352,7 +3353,13 @@ def h_54030(req, ctx):
             )
         except OperationError as exc:
             return CSResponse([DownFrame(54031, b"\x08" + _varint(exc.code))])
+    from server.domains.chapters.stage import StageService
     from server.domains.new_player.service import enabled, stage_available
+
+    if not StageService.get_instance(db=ctx.db).resource_stage_available(
+        req.uid, info["dest"]
+    ):
+        raise ValueError("关卡尚未解锁")
 
     if (
         not pt_scroll_battle
@@ -4146,8 +4153,13 @@ def _sweep_settlement(req, ctx):
 
     info = _parse_battle_common(req, ctx)
     from server.domains.activities.pt_scroll import reserved as pt_reserved
+    from server.domains.chapters.stage import StageService
     from server.domains.new_player.service import enabled, stage_available
 
+    if not StageService.get_instance(db=ctx.db).resource_stage_available(
+        req.uid, info["dest"]
+    ):
+        raise ValueError("关卡尚未解锁")
     if not pt_reserved(info["type"], info["dest"]) and enabled(ctx.db, req.uid):
         if not stage_available(ctx.db, req.uid, int(info.get("dest") or 0)):
             raise ValueError("关卡尚未解锁")

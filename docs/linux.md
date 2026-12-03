@@ -56,6 +56,28 @@ CDN 的 `off`、`relay` 和 `cache` 分别表示关闭被动回源、只穿透�
 sh scripts/server.sh help
 ```
 
+## 官服登录采集与转档
+
+`python -m server.main capture`（实现位于 [`server/capture/cli.py`](../server/capture/cli.py) 与 [`server/tools/capture/convert.py`](../server/tools/capture/convert.py)）用于采集一次官服游戏 TCP 登录或导入已有抓包文件并转档为本地存档：
+
+```sh
+# 手动 TCP 中转（客户端需连接本机监听地址）
+python -m server.main capture <上游地址> <上游端口> --listen-host 127.0.0.1 --listen-port 18105
+
+# 导入已有 .bin 或 .backhome.bin 文件（需指定未占用的本地 UID）
+python -m server.main capture --import-file <文件.bin> --uid <本地UID>
+```
+
+常用可选参数：
+
+- `--name` / `--uid`：指定生成存档的名称与本地 UID；实时采集省略 `--uid` 时沿用抓包中的官服 UID。
+- `--with-backhome`：仅用于实时采集，在收到登录结束帧 `10201` 后保持连接进入后宅，合并 `58003` 数据后再转档。
+- `--master`：指定只读参考库，默认使用数据目录下的 `account.db`。
+- `--capture-file`：指定尚未使用的 `.bin` 保存路径，默认保存在数据目录的 `logs/captures/` 下。
+- `--auto-tcp`：仅用于 Windows 管理员终端，自动识别本机 PC 客户端游戏 TCP。
+
+完整参数通过 `python -m server.main capture --help` 查看。
+
 ## 客户端证书
 
 证书材料由普通服务首次启动或 Linux/Nginx 部署流程在本机生成，不随源码或发行包提供，默认保存在 `server/network/data/`。在仓库或发行包根目录，可手动检查、生成或更新证书：

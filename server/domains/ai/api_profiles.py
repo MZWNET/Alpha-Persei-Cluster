@@ -46,6 +46,11 @@ def _runtime(profile):
         key: profile[key] for key in ("type", "base_url", "model", "api_key")
     }
     cfg["api_profile_id"] = profile["id"]
+    cfg["context_window_tokens"] = profile.get(
+        "context_window_tokens", cfg["context_window_tokens"]
+    )
+    cfg["supports_vision"] = profile.get("supports_vision") is True
+    cfg["thinking_enabled"] = profile.get("thinking_enabled")
     return cfg
 
 
@@ -93,7 +98,13 @@ def view(db):
 
 
 def _normalize(data, previous=None):
-    from server.domains.ai.bot_config import get_default_config, is_masked_key
+    from server.domains.ai.bot_config import (
+        MAX_CONTEXT_WINDOW_TOKENS,
+        MAX_MODEL_TIMEOUT_SECONDS,
+        THINKING_CONTROL_TYPES,
+        get_default_config,
+        is_masked_key,
+    )
 
     defaults = get_default_config()
     provider = data.get(
@@ -136,6 +147,25 @@ def _normalize(data, previous=None):
         or any(c in profile["model"] for c in "\r\n\t")
     ):
         raise ValueError("模型调用名须为1—160字符的单行文本")
+    same_model = previous and all(
+        profile[field] == previous[field]
+        for field in ("provider", "type", "base_url", "model")
+    )
+    supports_vision = data.get(
+        "supports_vision",
+        previous.get("supports_vision", False) if same_model else False,
+    )
+    if type(supports_vision) is not bool:
+        raise ValueError("supports_vision 须为布尔值")
+    profile["supports_vision"] = supports_vision
+    thinking_enabled = data.get(
+        "thinking_enabled", previous.get("thinking_enabled") if same_model else None
+    )
+    if thinking_enabled is not None and type(thinking_enabled) is not bool:
+        raise ValueError("thinking_enabled 须为布尔值或 null")
+    if thinking_enabled is not None and profile["type"] not in THINKING_CONTROL_TYPES:
+        raise ValueError("当前 API 协议不支持按请求切换思考")
+    profile["thinking_enabled"] = thinking_enabled
     if (
         not isinstance(profile["name"], str)
         or not 1 <= len(profile["name"].strip()) <= 64
@@ -146,7 +176,7 @@ def _normalize(data, previous=None):
         ("temperature", 0, 2, False),
         ("max_tokens", 100, 8192, True),
         ("max_history_turns", 1, 50, True),
-        ("timeout_seconds", 1, 120, True),
+        ("context_window_tokens", 2048, MAX_CONTEXT_WINDOW_TOKENS, True),
     ):
         val = data.get(field, (previous or {}).get(field, defaults[field]))
         if (
@@ -158,6 +188,17 @@ def _normalize(data, previous=None):
         ):
             raise ValueError(field + "超出允许范围")
         profile[field] = int(val) if integer else val
+    timeout = data.get(
+        "timeout_seconds",
+        (previous or {}).get("timeout_seconds", defaults["timeout_seconds"]),
+    )
+    if type(timeout) is not int or timeout < 1:
+        raise ValueError("模型等待时间必须是正整数秒")
+    if timeout > MAX_MODEL_TIMEOUT_SECONDS:
+        raise ValueError("模型等待时间超出当前运行环境可表示的范围")
+    profile["timeout_seconds"] = timeout
+    if profile["max_tokens"] >= profile["context_window_tokens"]:
+        raise ValueError("回复长度上限必须小于上下文窗口预算")
     profile["system_prefix"] = data.get(
         "system_prefix",
         (previous or {}).get("system_prefix", defaults["system_prefix"]),

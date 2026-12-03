@@ -2,17 +2,36 @@
 
 import json
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import server.domains.rogueteam.flow as flow
 import server.domains.rogueteam.login as recovery
 import server.domains.rogueteam.service as rogue
+import server.engine.generator as generator
+import server.network.protocol.codec as codec
 from server.engine.core import OperationError
 from server.tests.support.memory import UID
 from server.tests.support.rogue import RogueLoginFixture
 
 
 class RogueLoginTests(RogueLoginFixture):
+    def test_played_run_keeps_tutorial_complete_after_exit(self):
+        self.start()
+        self.set(in_game=0)
+        before = self.state()
+        policy = SimpleNamespace(allows=lambda cmd: cmd == 88029)
+        frames = [(0, 10201, generator.build_frame(10201, b"")[:11], b"", 0, None)]
+        result, payloads = recovery.prepare_login_frames(
+            frames, self.db, UID, generator, policy
+        )
+        self.assertEqual([row[1] for row in result], [88029, 10201])
+        self.assertEqual(
+            codec.decode(payloads[88029], "sc_88029"),
+            dict(template_id=100001, finish_guide=1),
+        )
+        self.assertEqual(self.state(), before)
+
     def test_idle_removes_all_duplicate_old_run_packets_before_login_complete(self):
         before = self.state()
         packets = self.flood()

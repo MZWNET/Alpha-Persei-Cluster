@@ -2,7 +2,7 @@ import type { SaveEntry, SaveOptions } from '../../api/saves'
 import type { SavePreviewData } from './SavePreview'
 import { Plus, RefreshCw } from '@lucide/solid'
 import { createSignal, Show } from 'solid-js'
-import { createSave, deleteSave } from '../../api/saves'
+import { createSave, deleteSave, renameSave } from '../../api/saves'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -11,7 +11,7 @@ import { applySavePreset, changeSaveOptions, matchSavePreset, saveFormError, sav
 import { useServer } from '../../state/server'
 import { SaveCatalog } from './SaveCatalog'
 import { SaveForm } from './SaveForm'
-import { DeleteSaveDialog, SavePreview } from './SavePreview'
+import { DeleteSaveDialog, RenameSaveDialog, SavePreview } from './SavePreview'
 
 const initialOptions: SaveOptions = {
   level: 1,
@@ -33,6 +33,9 @@ export default function SavesPanel() {
   const [removing, setRemoving] = createSignal<SaveEntry | null>(null)
   const [deleting, setDeleting] = createSignal(false)
   const [deleteError, setDeleteError] = createSignal('')
+  const [renaming, setRenaming] = createSignal<SaveEntry | null>(null)
+  const [newName, setNewName] = createSignal('')
+  const [renameError, setRenameError] = createSignal('')
 
   const preset = () => matchSavePreset(options(), server.savePresets(), explicitCustom())
   const customEditing = () => preset() === 'custom'
@@ -96,6 +99,25 @@ export default function SavesPanel() {
     }
   }
 
+  const rename = async (stem: string) => {
+    const target = renaming()
+    if (!target || busy()) return
+    setBusy(true)
+    setRenameError('')
+    try {
+      const { data } = await renameSave(target, stem)
+      const selected = server.selectedSave() === target.filename
+      setRenaming(null)
+      await server.refreshSaves()
+      if (selected) server.selectSave(data.filename)
+      setMessage(`已将「${target.name}」重命名为「${data.name}」。`)
+    } catch (error) {
+      setRenameError(errorMessage(error, '存档重命名失败'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div class="space-y-5">
       <PageHeader
@@ -126,10 +148,24 @@ export default function SavesPanel() {
         deleting={deleting()}
         catalogLoading={server.saveCatalogLoading()}
         onSelect={filename => server.selectSave(filename)}
+        onRequestRename={save => {
+          setRenameError('')
+          setNewName(save.name)
+          setRenaming(save)
+        }}
         onRequestDelete={save => {
           setDeleteError('')
           setRemoving(save)
         }}
+      />
+      <RenameSaveDialog
+        renaming={renaming()}
+        draft={newName()}
+        busy={busy()}
+        renameError={renameError()}
+        onDraftChange={setNewName}
+        onClose={() => setRenaming(null)}
+        onConfirm={stem => void rename(stem)}
       />
       <DeleteSaveDialog
         removing={removing()}

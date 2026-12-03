@@ -9,6 +9,7 @@ import logging
 import time
 from typing import Any
 
+from server.domains.regression.service import active_task_ids, is_session_task
 from server.engine.event_bus import Events, bus
 from server.engine.lazy_timer import get_daily_5am_ts
 from server.engine.middleware import DownFrame
@@ -105,7 +106,8 @@ def _task_condition_candidates(
         f"""
         SELECT c.task_id, t.task_id as in_task, COALESCE(t.progress, 0) as progress, 
                COALESCE(c.need, 1) as need, c.additional_parameter, c.task_type,
-               COALESCE(t.claimed_ts, 0) as claimed_ts, COALESCE(t.complete_flag, 0) as complete_flag
+               COALESCE(t.claimed_ts, 0) as claimed_ts, COALESCE(t.complete_flag, 0) as complete_flag,
+               COALESCE(t.expired_ts, 0) as expired_ts
         FROM task_cfg c
         LEFT JOIN task t ON t.task_id = c.task_id AND t.uid = ?
         WHERE COALESCE(c.condition, 0) = ? 
@@ -119,6 +121,7 @@ def _task_condition_candidates(
           AND COALESCE(t.complete_flag, 0) = 0
           AND (
               c.task_type IN (5, 6, 7, 8, 901, 902, 903, 1101, 3001, 3002)
+              OR (c.task_type IN (207,209,210,211) AND t.expired_ts > 0)
               OR (c.task_id BETWEEN 10000 AND 10015)
               OR NOT EXISTS (
                   SELECT 1 FROM claim_ledger cl 
@@ -170,10 +173,20 @@ def _trigger_task_condition(
     if not rows:
         return []
 
+    now_ts = int(time.time())
+    active_return_tasks = (
+        active_task_ids(db.get("regression", uid), now_ts)
+        if any(is_session_task(row["task_id"], row["task_type"]) for row in rows)
+        else frozenset()
+    )
     changed = []
     seen_tasks = set()
     for r in rows:
         tid = r["task_id"]
+        if is_session_task(tid, r["task_type"]) and (
+            tid not in active_return_tasks or r["expired_ts"] <= now_ts
+        ):
+            continue
         if tid in seen_tasks:
             continue
         seen_tasks.add(tid)
@@ -365,6 +378,28 @@ def on_stamina_cost(ctx, uid, amount=1, **kwargs):
         return
     c = _trigger_task_condition(ctx.db, uid, condition=350, delta=amount, param=4)
     _push_task_diff(ctx, uid, c)
+
+
+@bus.subscribe(Events.DRAW_PERFORM)
+def on_return_draw(ctx, uid, draw_count=0, **kwargs):
+    if draw_count > 0:
+        changes = _trigger_task_condition(
+            ctx.db, uid, condition=700, delta=draw_count, task_type_filter=207
+        )
+        _push_task_diff(ctx, uid, changes)
+
+
+@bus.subscribe(Events.DAILY_RESET_5AM)
+def on_return_sign_day(ctx, uid, cycle_start_ts, now_ts=None, **kwargs):
+    from server.domains.regression.service import credit_frame, credit_sign_day
+
+    now = int(time.time() if now_ts is None else now_ts)
+    if not credit_sign_day(ctx.db, uid, now, cycle_start_ts) or not getattr(
+        ctx, "regression_activity_loaded", False
+    ):
+        return
+    encoder = getattr(ctx, "codec_encode", None) or encode
+    ctx.append_frame(credit_frame(ctx.db, uid, now, encoder))
 
 
 @bus.subscribe(Events.GOLD_COST)

@@ -407,6 +407,23 @@ class PackageContractTests(unittest.TestCase):
         )
         self.assertNotIn("server/data/account_test.db", inventory["files"])
 
+    def test_portable_stage_rejects_incomplete_shell_or_python(self):
+        shell = self.root / "shell"
+        python = self.root / "python"
+        shell.mkdir()
+        python.mkdir()
+        for name in pc.WINDOWS_SHELL_FILES:
+            path = shell / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"fixture")
+        with patch.object(full, "EMBEDDED_PYTHON_DIR", python):
+            with self.assertRaisesRegex(pc.PackageContractError, "python.exe"):
+                full.stage_shell_and_runtime(self.root / "portable", shell)
+            (python / "python.exe").write_bytes(b"fixture")
+            (shell / "MainPage.xbf").unlink()
+            with self.assertRaisesRegex(pc.PackageContractError, "MainPage.xbf"):
+                full.stage_shell_and_runtime(self.root / "portable", shell)
+
     def test_installer_template_must_include_nested_runtime_resources(self):
         template = full.TEMPLATE_ISS_FILE.read_text(encoding="utf-8")
         pc.validate_installer_template(template)

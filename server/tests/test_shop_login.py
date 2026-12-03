@@ -16,57 +16,37 @@ CURRENCY_ID = 31
 class ShopLoginTests(MemoryTests):
     def setUp(self):
         super().setUp()
-        for attr in ("_instance", "_SHOP_CFG_BASE_TEMPLATE", "_SHOP_BASE_TEMPLATE"):
-            isolated = patch.object(ShopService, attr, None)
-            isolated.start()
-            self.addCleanup(isolated.stop)
+        isolated = patch.object(ShopService, "_instance", None)
+        isolated.start()
+        self.addCleanup(isolated.stop)
 
         cfg_goods = [{"goods_id": gid} for gid in (*MISSING_GOODS, VALID_GOODS)]
         state_goods = [
             {"goods_id": gid, "buy_times": 0, "next_refresh_timestamp": 0}
             for gid in (*MISSING_GOODS, VALID_GOODS)
         ]
-        self.db.execute(
-            "INSERT INTO login_push(cmd, header, payload) VALUES(?,?,?)",
-            (
-                20007,
-                b"",
-                codec.encode(
-                    "sc_20007",
+        baseline = patch(
+            "server.domains.commerce.shop._load_shop_baseline",
+            return_value={
+                "shop_item_cfg_list": [{"shop_id": SHOP_ID, "goods_list": cfg_goods}],
+                "shop_item_list": [
                     {
-                        "shop_item_cfg_list": [
-                            {"shop_id": SHOP_ID, "goods_list": cfg_goods}
-                        ]
+                        "shop_id": SHOP_ID,
+                        "refresh_times": 0,
+                        "goods_list": state_goods,
+                        "is_need_tag": 0,
                     },
-                ),
-            ),
-        )
-        self.db.execute(
-            "INSERT INTO login_push(cmd, header, payload) VALUES(?,?,?)",
-            (
-                20009,
-                b"",
-                codec.encode(
-                    "sc_20009",
                     {
-                        "shop_item_list": [
-                            {
-                                "shop_id": SHOP_ID,
-                                "refresh_times": 0,
-                                "goods_list": state_goods,
-                                "is_need_tag": 0,
-                            },
-                            {
-                                "shop_id": CONTRACT_SHOP_ID,
-                                "refresh_times": 0,
-                                "goods_list": [],
-                                "is_need_tag": 0,
-                            },
-                        ]
+                        "shop_id": CONTRACT_SHOP_ID,
+                        "refresh_times": 0,
+                        "goods_list": [],
+                        "is_need_tag": 0,
                     },
-                ),
-            ),
+                ],
+            },
         )
+        baseline.start()
+        self.addCleanup(baseline.stop)
         for gid in (*MISSING_GOODS, VALID_GOODS):
             self.db.execute(
                 "INSERT INTO shop_goods(goods_id, shop_id, item_id, cost_type, cost_id, cost, limit_num) "

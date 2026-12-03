@@ -11,6 +11,7 @@ def catalog(manager=None):
     from server.storage.save_slot_manager import (
         extract_save_metadata,
         get_slot_manager,
+        is_catalog_save_name,
         is_valid_save_db,
         slot_id_to_port,
     )
@@ -24,13 +25,7 @@ def catalog(manager=None):
         slots = {name: sid for sid, name in registry.items()}
         active = manager.get_active_db()
         for path in sorted(manager.server_dir.glob("*.db")):
-            name = path.name.lower()
-            if (
-                path.is_symlink()
-                or name.startswith(("_", ".", "test_"))
-                or "_bak_" in name
-                or "_backup_" in name
-            ):
+            if path.is_symlink() or not is_catalog_save_name(path.name):
                 continue
             if not is_valid_save_db(str(path)):
                 continue
@@ -169,6 +164,25 @@ def delete(data):
         raise ValueError("存档不存在或已变更，请刷新存档列表")
     destination = manager.delete_save(manager.server_dir / filename, selected["uid"])
     return dict(filename=filename, destination=destination)
+
+
+def rename(data):
+    from server.storage.save_slot_manager import get_slot_manager, is_catalog_save_name
+
+    if not isinstance(data, dict) or type(data.get("uid")) is not int:
+        raise ValueError("请提供要重命名的存档名称和 UID")
+    filename = data.get("filename")
+    if (
+        not isinstance(filename, str)
+        or not is_catalog_save_name(filename)
+        or any(c in filename for c in ("/", "\\", ":", "\x00"))
+        or Path(filename).name != filename
+    ):
+        raise ValueError("存档文件名无效，请刷新存档列表")
+    manager = get_slot_manager()
+    return manager.rename_save(
+        manager.server_dir / filename, data["uid"], data.get("new_name")
+    )
 
 
 def create(data):

@@ -2,6 +2,11 @@ import type {
   ApiProfile,
   ApiProfiles,
   AIChatConfigData,
+  AIChatContextData,
+  AIChatUsage,
+  AIChatActivity,
+  AIChatReplyData,
+  ChatStickerItem,
   CalendarData,
   CharacterItem,
   ChatHistoryMessage,
@@ -9,24 +14,33 @@ import type {
   LeaderboardsData,
 } from '../../api/aiChat'
 import type { ConnectionResult, TestChatReply } from './ConfigView'
-import { AlertTriangle, Bot, CheckCircle2, SlidersHorizontal } from '@lucide/solid'
+import { Bot, SlidersHorizontal } from '@lucide/solid'
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 import {
   clearAIChatHistory,
+  compactAIChatContext,
   fetchAIChatCalendar,
+  fetchAIChatActivity,
   fetchAIChatCharacters,
   fetchAIChatConfig,
+  fetchAIChatContext,
+  fetchAIChatStickers,
+  fetchApiModels,
   fetchAIChatHistory,
   fetchAIChatLeaderboards,
   fetchApiProfiles,
   refreshAIChatLeaderboards,
+  markAIChatActivityRead,
   sendAIChatMessage,
+  sendAIChatSticker,
+  testAIChatPlainReply,
   testAIChatConnection,
   triggerAIChatGreeting,
   updateAIChatGreetingSettings,
   updateAIChatPersona,
   updateApiProfiles,
 } from '../../api/aiChat'
+import { useToast } from '../../components/feedback/Toast'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
@@ -37,11 +51,6 @@ import { ChatView } from './ChatView'
 import { ConfigView } from './ConfigView'
 import { PersonaDialog } from './PersonaDialog'
 import { providerPresets } from './providerPresets'
-
-interface Toast {
-  text: string
-  type?: 'success' | 'warning'
-}
 
 function readParams(): URLSearchParams {
   const searchStr = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : window.location.search
@@ -54,6 +63,7 @@ function readParams(): URLSearchParams {
 
 export default function AIChatPanel() {
   const server = useServer()
+  const toast = useToast()
 
   // 顶层分段工作台 Tab 状态 ('chat' | 'config')
   const [activeTab, setActiveTab] = createSignal<'chat' | 'config'>(() => {
@@ -78,11 +88,17 @@ export default function AIChatPanel() {
   const [modelConfig, setModelConfig] = createSignal<AIChatConfigData | null>(null)
   const [loadError, setLoadError] = createSignal('')
   const [messages, setMessages] = createSignal<ChatHistoryMessage[]>([])
+  const [stickers, setStickers] = createSignal<ChatStickerItem[]>([])
+  const [context, setContext] = createSignal<AIChatContextData | null>(null)
+  const [usage, setUsage] = createSignal<AIChatUsage | null>(null)
+  const [activity, setActivity] = createSignal<AIChatActivity['characters']>([])
+  const [isCompacting, setIsCompacting] = createSignal(false)
+  const [chatThinking, setChatThinking] = createSignal<boolean | null>(null)
+  const [testThinking, setTestThinking] = createSignal<boolean | null>(null)
   const [inputText, setInputText] = createSignal('')
   const [isSending, setIsSending] = createSignal(false)
   const [isRefreshing, setIsRefreshing] = createSignal(false)
   const [isTriggeringGreeting, setIsTriggeringGreeting] = createSignal(false)
-  const [toastMsg, setToastMsg] = createSignal<Toast | null>(null)
 
   // 模态弹窗状态（保留人设调优弹窗，配置弹窗已全面升级为原生 Tab）
   const [isPersonaModalOpen, setIsPersonaModalOpen] = createSignal(() => {
@@ -125,6 +141,27 @@ export default function AIChatPanel() {
   const [editTemp, setEditTemp] = createSignal('')
   const [editMaxHistoryTurns, setEditMaxHistoryTurns] = createSignal('')
   const [editSystemPrefix, setEditSystemPrefix] = createSignal('')
+  const [editType, setEditType] = createSignal('openai')
+  const [editContextWindow, setEditContextWindow] = createSignal('16384')
+  const [editSupportsVision, setEditSupportsVision] = createSignal(false)
+  const [editThinking, setEditThinking] = createSignal<boolean | null>(null)
+  const [modelPool, setModelPool] = createSignal<Record<string, string[]>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('aichat_model_pool') || '{}') as Record<string, string[]>
+    } catch {
+      return {}
+    }
+  })
+  const [isSyncingModels, setIsSyncingModels] = createSignal(false)
+  const poolModels = () =>
+    modelPool()[editProvider()] ?? providerPresets.find(p => p.id === editProvider())?.candidateModels ?? []
+  const updatePool = (provider: string, models: string[]) => {
+    setModelPool(previous => {
+      const next = { ...previous, [provider]: [...new Set(models)] }
+      localStorage.setItem('aichat_model_pool', JSON.stringify(next))
+      return next
+    })
+  }
 
   // 第三方客观大模型能力排行榜状态
   const [leaderboardsData, setLeaderboardsData] = createSignal<LeaderboardsData | null>(null)
@@ -142,18 +179,41 @@ export default function AIChatPanel() {
   const [editGreetingMsg, setEditGreetingMsg] = createSignal('')
   const [editSystemPrompt, setEditSystemPrompt] = createSignal('')
 
-  let toastTimer: number | undefined
-  onSettled(() => () => window.clearTimeout(toastTimer))
+  const captureScope = () => {
+    const uid = server.activeUid()
+    const save = server.selectedSave()
+    return { uid, isCurrent: () => server.activeUid() === uid && server.selectedSave() === save }
+  }
 
-  const showToast = (text: string, type: 'success' | 'warning' = 'success') => {
-    setToastMsg({ text, type })
-    window.clearTimeout(toastTimer)
-    toastTimer = window.setTimeout(setToastMsg, 3500, null)
+  const routedProfile = (charId: number) => {
+    const profiles = apiProfiles()
+    return profiles.profiles.find(profile => profile.id === (profiles.routes[String(charId)] || profiles.active_id))
+  }
+  const selectedRoutedProfile = createMemo(() => {
+    const char = selectedChar()
+    return char ? routedProfile(char.char_id) : undefined
+  })
+
+  const replyMessage = (data: AIChatReplyData, charId: number): ChatHistoryMessage => {
+    const { reply, mail_records, tool_trace, ...metadata } = data
+    return {
+      ...metadata,
+      ...(mail_records !== undefined ? { mail_records } : {}),
+      ...(tool_trace !== undefined ? { tool_trace } : {}),
+      id: Date.now() + 1,
+      char_id: charId,
+      role: 'assistant',
+      content: reply || data.content || '',
+      timestamp: Math.floor(Date.now() / 1000),
+      model: data.model || modelConfig()?.model || '',
+    }
   }
 
   const loadHistory = async (charId: number) => {
+    const { uid, isCurrent } = captureScope()
     try {
-      const res = await fetchAIChatHistory(charId, 50, server.activeUid())
+      const res = await fetchAIChatHistory(charId, 50, uid)
+      if (!isCurrent() || selectedChar()?.char_id !== charId) return
       let list: ChatHistoryMessage[] | undefined
       if (res?.data && typeof res.data === 'object') {
         if ('messages' in res.data && Array.isArray(res.data.messages)) {
@@ -164,18 +224,65 @@ export default function AIChatPanel() {
       }
       if (res.code === 0 && Array.isArray(list)) {
         setMessages(list)
+        const through = Math.max(0, ...list.map(message => message.proactive_message_id ?? 0))
+        if (through) {
+          void markAIChatActivityRead(charId, through, uid)
+            .then(marked => {
+              if (isCurrent()) setActivity(marked.data.characters)
+            })
+            .catch(error => toast('warning', errorMessage(error, '更新已读状态失败')))
+        }
       }
     } catch (error) {
       setMessages([])
-      showToast(errorMessage(error, '读取服务端会话历史失败'), 'warning')
+      toast('warning', errorMessage(error, '读取服务端会话历史失败'))
+    }
+  }
+
+  const loadContext = async (charId: number) => {
+    const { uid, isCurrent } = captureScope()
+    try {
+      const res = await fetchAIChatContext(charId, uid)
+      if (isCurrent() && selectedChar()?.char_id === charId) setContext(res.data)
+    } catch (error) {
+      toast('warning', errorMessage(error, '读取上下文失败'))
+    }
+  }
+
+  const handleCompact = async () => {
+    const char = selectedChar()
+    if (!char || isCompacting() || isSending()) return
+    const { uid, isCurrent } = captureScope()
+    setIsCompacting(true)
+    try {
+      const res = await compactAIChatContext(char.char_id, uid)
+      if (isCurrent() && selectedChar()?.char_id === char.char_id) {
+        setContext(res.data)
+        toast('success', '上下文压缩完成')
+      }
+    } catch (error) {
+      toast('warning', errorMessage(error, '上下文压缩失败'))
+    } finally {
+      setIsCompacting(false)
     }
   }
 
   // 数据加载
   const loadAllData = async () => {
+    const { uid, isCurrent } = captureScope()
     setIsRefreshing(true)
     setLoadError('')
     try {
+      void fetchAIChatActivity(uid)
+        .then(res => {
+          if (isCurrent()) setActivity(res.data.characters)
+        })
+        .catch(error => toast('warning', errorMessage(error, '读取会话动态失败')))
+      void fetchAIChatStickers(uid)
+        .then(res => {
+          if (isCurrent()) setStickers(res.data.stickers)
+        })
+        .catch(error => toast('warning', errorMessage(error, '读取表情失败')))
       // 加载排行榜数据
       fetchAIChatLeaderboards()
         .then(lbRes => {
@@ -186,10 +293,11 @@ export default function AIChatPanel() {
         })
 
       const [charRes, calRes, cfgRes] = await Promise.allSettled([
-        fetchAIChatCharacters(server.activeUid()),
-        fetchAIChatCalendar(server.activeUid()),
+        fetchAIChatCharacters(uid),
+        fetchAIChatCalendar(uid),
         fetchAIChatConfig(),
       ])
+      if (!isCurrent()) return
       const failures = [charRes, calRes, cfgRes].flatMap(result =>
         result.status === 'rejected'
           ? [errorMessage(result.reason, '读取聊天数据失败')]
@@ -241,9 +349,14 @@ export default function AIChatPanel() {
         setEditTemp(String(d.temperature || 0.7))
         setEditMaxHistoryTurns(String(d.max_history_turns || 10))
         setEditSystemPrefix(d.system_prefix || '')
+        setEditType(providerPresets.find(p => p.id === targetProvider)?.type || 'openai')
+        setEditContextWindow(String(d.context_window_tokens ?? 16384))
+        setEditSupportsVision(d.supports_vision === true)
+        setEditThinking(d.thinking_enabled ?? null)
       }
 
       const apis = await fetchApiProfiles()
+      if (!isCurrent()) return
       if (apis.code !== 0 || !apis.data || !Array.isArray(apis.data.profiles)) {
         throw new Error(apis.msg || '读取存档API配置失败')
       }
@@ -251,35 +364,46 @@ export default function AIChatPanel() {
       setApiProfiles(apis.data)
       setSelectedApi(apis.data.active_id)
       setApiName(apis.data.profiles.find(p => p.id === apis.data.active_id)?.name || '默认API')
+      const activeProfile = apis.data.profiles.find(p => p.id === apis.data.active_id)
+      if (activeProfile) chooseApi(activeProfile)
       setEditApiKey('')
 
       const current = selectedChar()
-      if (current) void loadHistory(current.char_id)
+      if (current) {
+        const profile = routedProfile(current.char_id)
+        setChatThinking(profile?.type === 'openai' ? (profile.thinking_enabled ?? null) : null)
+        void loadHistory(current.char_id)
+        void loadContext(current.char_id)
+      }
     } catch (error) {
       const message = errorMessage(error, '无法读取当前存档的API配置，请刷新重试')
       setApiLoadError(message)
       setLoadError(prev => [prev, message].filter(Boolean).join('；'))
     } finally {
-      setIsRefreshing(false)
+      if (isCurrent()) setIsRefreshing(false)
     }
   }
 
-  createEffect(
-    () => server.activeUid(),
-    () => {
-      void loadAllData()
-    },
-  )
-
   const handleSelectChar = (char: CharacterItem) => {
     setSelectedChar(char)
+    setContext(null)
+    setUsage(null)
+    const profile = routedProfile(char.char_id)
+    setChatThinking(profile?.type === 'openai' ? (profile.thinking_enabled ?? null) : null)
     void loadHistory(char.char_id)
+    void loadContext(char.char_id)
   }
 
   const handleSend = async (customContent?: string) => {
     const textToSend = customContent || inputText().trim()
+    if (textToSend === '/compact') {
+      setInputText('')
+      void handleCompact()
+      return
+    }
     const char = selectedChar()
-    if (!textToSend || isSending() || !char) return
+    if (!textToSend || isSending() || isCompacting() || !char) return
+    const { uid, isCurrent } = captureScope()
 
     const tempUserMsg: ChatHistoryMessage = {
       id: Date.now(),
@@ -294,24 +418,51 @@ export default function AIChatPanel() {
     setIsSending(true)
 
     try {
-      const res = await sendAIChatMessage(char.char_id, textToSend, server.activeUid())
+      const res = await sendAIChatMessage(char.char_id, textToSend, uid, chatThinking())
+      if (!isCurrent() || selectedChar()?.char_id !== char.char_id) return
       if (res.code === 0 && res.data) {
-        const assistantMsg: ChatHistoryMessage = {
-          id: Date.now() + 1,
-          char_id: char.char_id,
-          role: 'assistant',
-          content: res.data.reply || res.data.content || '',
-          timestamp: Math.floor(Date.now() / 1000),
-          model: res.data.model || modelConfig()?.model || '',
-          ...(res.data.latency_ms !== undefined ? { latency_ms: res.data.latency_ms } : {}),
-          ...(res.data.is_fallback !== undefined ? { is_fallback: res.data.is_fallback } : {}),
-        }
+        const assistantMsg = replyMessage(res.data, char.char_id)
         setMessages(prev => [...prev, assistantMsg])
+        setUsage(res.data.usage ?? null)
+        void loadContext(char.char_id)
       } else {
-        showToast(res.msg || '大模型回复生成失败，请检查端点配置', 'warning')
+        toast('warning', res.msg || '大模型回复生成失败，请检查端点配置')
       }
     } catch (error) {
-      showToast(errorMessage(error, '网络连接超时，大模型未响应'), 'warning')
+      toast('warning', errorMessage(error, '网络连接超时，大模型未响应'))
+    } finally {
+      setIsSending(false)
+    }
+  }
+
+  const handleSticker = async (sticker: ChatStickerItem) => {
+    const char = selectedChar()
+    if (!char || isSending() || isCompacting()) return
+    const { uid, isCurrent } = captureScope()
+    setIsSending(true)
+    try {
+      const res = await sendAIChatSticker(char.char_id, sticker.id, uid, chatThinking())
+      if (isCurrent() && selectedChar()?.char_id === char.char_id) {
+        setMessages(previous => [
+          ...previous,
+          {
+            id: Date.now(),
+            char_id: char.char_id,
+            role: 'user',
+            content: `[表情: ${sticker.name}]`,
+            message_type: 2,
+            sticker_id: sticker.id,
+            sticker_name: sticker.name,
+            sticker_icon_url: sticker.icon_url,
+            timestamp: Math.floor(Date.now() / 1000),
+          },
+          replyMessage(res.data, char.char_id),
+        ])
+        setUsage(res.data.usage ?? null)
+        void loadContext(char.char_id)
+      }
+    } catch (error) {
+      toast('warning', errorMessage(error, '发送表情失败'))
     } finally {
       setIsSending(false)
     }
@@ -326,13 +477,13 @@ export default function AIChatPanel() {
       if (res.code === 0) {
         setMessages([])
         setIsClearModalOpen(false)
-        showToast(`已成功清空与【${char.char_name}】的服务端会话记忆`)
+        toast('success', `已成功清空与【${char.char_name}】的服务端会话记忆`)
         void loadAllData()
       } else {
-        showToast(res.msg || '清空历史失败', 'warning')
+        toast('warning', res.msg || '清空历史失败')
       }
     } catch (error) {
-      showToast(errorMessage(error, '清空历史失败'), 'warning')
+      toast('warning', errorMessage(error, '清空历史失败'))
     } finally {
       setIsClearing(false)
     }
@@ -343,10 +494,10 @@ export default function AIChatPanel() {
       const res = await updateAIChatGreetingSettings(charId, mode, server.activeUid())
       if (res.code === 0) {
         setCharacters(prev => prev.map(c => (c.char_id === charId ? { ...c, greeting_mode: mode } : c)))
-        showToast('问候触发策略已更新')
+        toast('success', '问候触发策略已更新')
       }
     } catch (error) {
-      showToast(errorMessage(error, '更新问候策略失败'), 'warning')
+      toast('warning', errorMessage(error, '更新问候策略失败'))
     }
   }
 
@@ -403,10 +554,10 @@ export default function AIChatPanel() {
           })
         }
         setIsPersonaModalOpen(false)
-        showToast(`修正者「${editCharName()}」人设已更新`)
+        toast('success', `修正者「${editCharName()}」人设已更新`)
       }
     } catch (error) {
-      showToast(errorMessage(error, '保存修正者人设失败'), 'warning')
+      toast('warning', errorMessage(error, '保存修正者人设失败'))
     }
   }
 
@@ -421,12 +572,12 @@ export default function AIChatPanel() {
         if (typeof value === 'number') mailsCount = value
       }
       if (res.code === 0 && data) {
-        showToast(`全服问候派发成功！生成 ${mailsCount} 封专属节日/生日信件并送达收件箱`, 'success')
+        toast('success', `全服问候派发成功！生成 ${mailsCount} 封专属节日/生日信件并送达收件箱`)
       } else {
-        showToast(res.msg || '问候触发未产生新邮件（可能今日已下发或无符合条件角色）', 'warning')
+        toast('warning', res.msg || '问候触发未产生新邮件（可能今日已下发或无符合条件角色）')
       }
     } catch (error) {
-      showToast(errorMessage(error, '触发节日问候调度异常'), 'warning')
+      toast('warning', errorMessage(error, '触发节日问候调度异常'))
     } finally {
       setIsTriggeringGreeting(false)
     }
@@ -436,6 +587,9 @@ export default function AIChatPanel() {
   const handleSelectPreset = (preset: (typeof providerPresets)[number]) => {
     if (preset.id !== editProvider()) setEditApiKey('')
     setEditProvider(preset.id)
+    setEditType(preset.type)
+    setEditSupportsVision(false)
+    setEditThinking(null)
     if (preset.defaultBaseUrl) {
       setEditBaseUrl(preset.defaultBaseUrl)
     }
@@ -454,7 +608,7 @@ export default function AIChatPanel() {
       saved.base_url !== editBaseUrl() ||
       editApiKey().trim()
     ) {
-      showToast('请先保存当前API配置，再测试连接', 'warning')
+      toast('warning', '请先保存当前API配置，再测试连接')
       return
     }
     setIsTestingConn(true)
@@ -471,17 +625,17 @@ export default function AIChatPanel() {
           ...(res.data.provider !== undefined ? { provider: res.data.provider } : {}),
         })
         if (res.data.success) {
-          showToast(`端点探测成功，响应耗时 ${res.data.latency_ms} ms`)
+          toast('success', `端点探测成功，响应耗时 ${res.data.latency_ms} ms`)
         } else {
-          showToast(`端点诊断未通过: ${res.data.error || '无法连通'}`, 'warning')
+          toast('warning', `端点诊断未通过: ${res.data.error || '无法连通'}`)
         }
       } else {
         setConnResult({ success: false, msg: res.msg || '连通性测试未响应' })
-        showToast(res.msg || '连通性测试未响应', 'warning')
+        toast('warning', res.msg || '连通性测试未响应')
       }
     } catch (error) {
       setConnResult({ success: false, msg: errorMessage(error, '网络请求失败') })
-      showToast('网络请求异常，无法完成诊断', 'warning')
+      toast('warning', '网络请求异常，无法完成诊断')
     } finally {
       setIsTestingConn(false)
     }
@@ -496,19 +650,19 @@ export default function AIChatPanel() {
         setLeaderboardsData(res.data.data)
         setLeaderboardErrors(res.data.errors || [])
         if (!res.data.success) {
-          showToast('本次未获取到新数据，保留原有缓存', 'warning')
+          toast('warning', '本次未获取到新数据，保留原有缓存')
         } else if (res.data.errors?.length) {
-          showToast(`已更新 ${res.data.updated_sources} 个来源，部分来源未完成`, 'warning')
+          toast('warning', `已更新 ${res.data.updated_sources} 个来源，部分来源未完成`)
         } else {
-          showToast(`已更新 ${res.data.updated_sources} 个来源`, 'success')
+          toast('success', `已更新 ${res.data.updated_sources} 个来源`)
         }
       } else {
         setLeaderboardErrors([res.msg || '排行榜刷新失败'])
-        showToast(res.msg || '排行榜刷新失败', 'warning')
+        toast('warning', res.msg || '排行榜刷新失败')
       }
     } catch {
       setLeaderboardErrors(['请求失败，当前展示内容保持不变'])
-      showToast('请求失败，当前展示内容保持不变', 'warning')
+      toast('warning', '请求失败，当前展示内容保持不变')
     } finally {
       setIsRefreshingLeaderboard(false)
     }
@@ -521,11 +675,15 @@ export default function AIChatPanel() {
 
     setEditProvider(prov)
     const targetPreset = providerPresets.find(p => p.id === prov)
+    setEditType(targetPreset?.type || 'openai')
+    setEditSupportsVision(false)
+    setEditThinking(null)
     if (targetPreset?.defaultBaseUrl) {
       setEditBaseUrl(targetPreset.defaultBaseUrl)
     }
     const targetModel = item.model.toLowerCase() === 'ox-alpha' ? 'glm-5.3-flash' : item.model
     setEditModel(targetModel)
+    updatePool(prov, [...(modelPool()[prov] ?? targetPreset?.candidateModels ?? []), targetModel])
 
     // 锚点平滑滚动至上方推理引擎工作台
     const anchor = document.getElementById('llm-config-section')
@@ -534,32 +692,28 @@ export default function AIChatPanel() {
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
-    showToast(`已装配 [${item.model}]，厂商与端点已自动对齐！`, 'success')
+    toast('success', `已装配 [${item.model}]，厂商与端点已自动对齐！`)
   }
 
   const handleTestChatSend = async () => {
-    const char = selectedChar()
-    if (!char) {
-      showToast('没有可用的修正者', 'warning')
-      return
-    }
-    const q = testChatInput().trim() || '海拉，能收到我的联络信号吗？'
+    const q = testChatInput().trim()
+    if (!selectedApi() || !q || isTestChatSending()) return
     setIsTestChatSending(true)
     try {
-      const res = await sendAIChatMessage(char.char_id, q, server.activeUid())
+      const res = await testAIChatPlainReply(selectedApi(), q, testThinking())
       if (res.code === 0 && res.data) {
         setTestChatReply({
           query: q,
-          reply: res.data.reply || res.data.content || '（已收到信号）',
+          reply: res.data.reply,
           ...(res.data.latency_ms !== undefined ? { latency_ms: res.data.latency_ms } : {}),
         })
         setTestChatInput('')
-        showToast('试聊回复成功生成！')
+        toast('success', '试聊回复成功生成！')
       } else {
-        showToast(res.msg || '试聊请求失败', 'warning')
+        toast('warning', res.msg || '试聊请求失败')
       }
     } catch (error) {
-      showToast(errorMessage(error, '试聊请求异常'), 'warning')
+      toast('warning', errorMessage(error, '试聊请求异常'))
     } finally {
       setIsTestChatSending(false)
     }
@@ -568,19 +722,32 @@ export default function AIChatPanel() {
   // 保存模型配置
   const handleSaveModelAction = async () => {
     if (apiBusy()) return
+    const contextWindow = Number(editContextWindow())
+    if (!Number.isSafeInteger(contextWindow) || contextWindow < 2048 || contextWindow > 2000000) {
+      toast('warning', '上下文窗口须为 2,048 至 2,000,000 的整数')
+      return
+    }
+    const timeout = Number(editTimeout())
+    if (!/^\d+$/.test(editTimeout().trim()) || !Number.isSafeInteger(timeout) || timeout < 1) {
+      toast('warning', '模型等待时间须为正整数秒')
+      return
+    }
     setApiBusy(true)
     try {
       const payload: Record<string, unknown> = {
         name: apiName(),
         ...(selectedApi() ? { id: selectedApi() } : {}),
         provider: editProvider(),
-        type: providerPresets.find(p => p.id === editProvider())?.type || 'openai',
+        type: editType(),
         model: editModel(),
         base_url: editBaseUrl(),
-        timeout_seconds: Number.parseInt(editTimeout()) || 30,
+        timeout_seconds: timeout,
         max_tokens: Number.parseInt(editMaxTokens()) || 1024,
         temperature: Number(editTemp()),
         max_history_turns: Number.parseInt(editMaxHistoryTurns()) || 10,
+        context_window_tokens: contextWindow,
+        supports_vision: editSupportsVision(),
+        thinking_enabled: editType() === 'openai' ? editThinking() : null,
         system_prefix: editSystemPrefix(),
       }
       if (editApiKey().trim()) {
@@ -600,17 +767,18 @@ export default function AIChatPanel() {
         if (current) setModelConfig(current)
       }
       if (res.code === 0) {
+        updatePool(editProvider(), [...poolModels(), editModel()])
         setEditApiKey('')
-        showToast('API配置已保存到当前存档')
+        toast('success', 'API配置已保存到当前存档')
       }
     } catch (error) {
-      showToast(errorMessage(error, '大模型参数保存失败'), 'warning')
+      toast('warning', errorMessage(error, '大模型参数保存失败'))
     } finally {
       setApiBusy(false)
     }
   }
 
-  const chooseApi = (profile?: ApiProfile) => {
+  function chooseApi(profile?: ApiProfile) {
     setConnResult(null)
     setTestChatReply(null)
     setSelectedApi(profile?.id || '')
@@ -624,6 +792,32 @@ export default function AIChatPanel() {
     setEditTemp(String(profile?.temperature ?? 0.7))
     setEditMaxHistoryTurns(String(profile?.max_history_turns ?? 10))
     setEditSystemPrefix(profile?.system_prefix ?? modelConfig()?.system_prefix ?? '')
+    setEditType(profile?.type || providerPresets.find(p => p.id === profile?.provider)?.type || 'openai')
+    setEditContextWindow(String(profile?.context_window_tokens ?? 16384))
+    setEditSupportsVision(profile?.supports_vision === true)
+    setEditThinking(profile?.thinking_enabled ?? null)
+    setTestThinking(profile?.thinking_enabled ?? null)
+  }
+
+  const handleSyncModels = async () => {
+    const saved = apiProfiles().profiles.find(p => p.id === selectedApi())
+    if (!saved || saved.provider !== editProvider() || saved.base_url !== editBaseUrl() || editApiKey().trim()) {
+      toast('warning', '请先保存当前 API 配置')
+      return
+    }
+    const save = server.selectedSave()
+    setIsSyncingModels(true)
+    try {
+      const res = await fetchApiModels(saved.id)
+      if (server.selectedSave() === save) {
+        updatePool(res.data.provider, [...poolModels(), ...res.data.models])
+        toast('success', `已同步 ${res.data.models.length} 个模型`)
+      }
+    } catch (error) {
+      toast('warning', errorMessage(error, '读取模型列表失败'))
+    } finally {
+      setIsSyncingModels(false)
+    }
   }
 
   const apiAction = async (payload: Record<string, unknown>) => {
@@ -640,9 +834,9 @@ export default function AIChatPanel() {
       const current = res.data.profiles.find(p => p.id === res.data.active_id)
       if (current) setModelConfig(current)
       if (payload['action'] === 'remove' || payload['action'] === 'activate') chooseApi(current)
-      showToast(payload['action'] === 'activate' ? '当前存档默认API已切换，立即生效' : '当前存档API设置已更新')
+      toast('success', payload['action'] === 'activate' ? '当前存档默认API已切换，立即生效' : '当前存档API设置已更新')
     } catch (error) {
-      showToast(errorMessage(error, 'API选择未保存'), 'warning')
+      toast('warning', errorMessage(error, 'API选择未保存'))
     } finally {
       setApiBusy(false)
     }
@@ -654,6 +848,33 @@ export default function AIChatPanel() {
   )
   const editingConfig = createMemo(() => apiProfiles().profiles.find(p => p.id === selectedApi()))
   const activeApiConfig = createMemo(() => apiProfiles().profiles.find(p => p.id === apiProfiles().active_id))
+
+  createEffect(
+    () => [server.activeUid(), server.selectedSave()] as const,
+    () => {
+      setMessages([])
+      setContext(null)
+      setUsage(null)
+      setStickers([])
+      setActivity([])
+      void loadAllData()
+    },
+  )
+
+  onSettled(() => {
+    const timer = window.setInterval(() => {
+      const { uid, isCurrent } = captureScope()
+      void fetchAIChatActivity(uid)
+        .then(res => {
+          if (!isCurrent()) return
+          setActivity(res.data.characters)
+          const current = res.data.characters.find(item => item.char_id === selectedChar()?.char_id)
+          if (activeTab() === 'chat' && current && current.proactive_unread > 0) void loadHistory(current.char_id)
+        })
+        .catch(error => toast('warning', errorMessage(error, '读取会话动态失败')))
+    }, 30000)
+    return () => window.clearInterval(timer)
+  })
 
   // 数据源兜底：加载完成后若当前来源不存在则回落到第一个来源
   createEffect(
@@ -731,35 +952,6 @@ export default function AIChatPanel() {
         }
       />
 
-      {/* Toast 交互提示框 */}
-      <Show when={toastMsg()}>
-        <div
-          class={cn(
-            'animate-in fade-in flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-medium shadow-sm slide-in-from-top-2',
-            toastMsg()!.type === 'warning'
-              ? 'border border-warning/40 bg-warning-soft text-warning-soft-foreground'
-              : 'border border-success/40 bg-success-soft text-success-soft-foreground',
-          )}
-        >
-          <div class="flex items-center gap-2">
-            <Show
-              when={toastMsg()!.type === 'warning'}
-              fallback={<CheckCircle2 class="size-4 shrink-0 text-success" />}
-            >
-              <AlertTriangle class="size-4 shrink-0 text-warning" />
-            </Show>
-            <span>{toastMsg()!.text}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setToastMsg(null)}
-            class="ml-4 cursor-pointer text-xs text-muted hover:text-foreground"
-          >
-            ✕
-          </button>
-        </div>
-      </Show>
-
       <Show when={loadError()}>
         {error => (
           <div class="rounded-xl border border-warning/40 bg-warning-soft p-4 text-warning-soft-foreground">
@@ -782,6 +974,38 @@ export default function AIChatPanel() {
             calendar={calendar()!}
             model={modelConfig()?.model || ''}
             messages={messages()}
+            activity={activity()}
+            routedProfile={selectedRoutedProfile()}
+            modelPool={modelPool()}
+            onSwitchModel={(profile, model) => {
+              if (model !== profile.model) {
+                updatePool(profile.provider, [...(modelPool()[profile.provider] ?? []), profile.model, model])
+                if (selectedApi() === profile.id) {
+                  setEditModel(model)
+                  setEditSupportsVision(false)
+                  setEditThinking(null)
+                }
+                setChatThinking(null)
+                void apiAction({
+                  action: 'save',
+                  id: profile.id,
+                  provider: profile.provider,
+                  model,
+                  supports_vision: false,
+                  thinking_enabled: null,
+                })
+              }
+            }}
+            stickers={stickers()}
+            context={context()}
+            usage={usage()}
+            isCompacting={isCompacting()}
+            thinking={chatThinking()}
+            thinkingSupported={(selectedRoutedProfile()?.type || 'openai') === 'openai'}
+            onThinkingChange={setChatThinking}
+            onSticker={sticker => void handleSticker(sticker)}
+            onRefreshContext={() => void loadContext(selectedChar()!.char_id)}
+            onCompact={() => void handleCompact()}
             inputText={inputText()}
             isSending={isSending()}
             isRefreshing={isRefreshing()}
@@ -832,6 +1056,31 @@ export default function AIChatPanel() {
           editTemp={editTemp()}
           editMaxHistoryTurns={editMaxHistoryTurns()}
           editSystemPrefix={editSystemPrefix()}
+          editType={editType()}
+          editContextWindow={editContextWindow()}
+          editSupportsVision={editSupportsVision()}
+          editThinking={editThinking()}
+          testThinking={testThinking()}
+          modelPool={poolModels()}
+          isSyncingModels={isSyncingModels()}
+          onTypeInput={value => {
+            setEditType(value)
+            setEditSupportsVision(false)
+            setEditThinking(null)
+          }}
+          onContextWindowInput={setEditContextWindow}
+          onSupportsVisionInput={setEditSupportsVision}
+          onThinkingInput={setEditThinking}
+          onTestThinkingInput={setTestThinking}
+          onSyncModels={() => void handleSyncModels()}
+          onAddModel={model => updatePool(editProvider(), [...poolModels(), model])}
+          onRemoveModel={model =>
+            updatePool(
+              editProvider(),
+              poolModels().filter(item => item !== model),
+            )
+          }
+          onResetModels={() => updatePool(editProvider(), activePreset().candidateModels)}
           selectedChar={selectedChar()}
           onSelectApi={chooseApi}
           onApiNameInput={setApiName}
@@ -849,8 +1098,20 @@ export default function AIChatPanel() {
           onApiKeyInput={setEditApiKey}
           onToggleShowApiKey={() => setShowApiKey(!showApiKey())}
           onSelectPreset={handleSelectPreset}
-          onBaseUrlInput={setEditBaseUrl}
-          onModelInput={setEditModel}
+          onBaseUrlInput={value => {
+            if (value !== editBaseUrl()) {
+              setEditSupportsVision(false)
+              setEditThinking(null)
+            }
+            setEditBaseUrl(value)
+          }}
+          onModelInput={value => {
+            if (value !== editModel()) {
+              setEditSupportsVision(false)
+              setEditThinking(null)
+            }
+            setEditModel(value)
+          }}
           onTimeoutInput={setEditTimeout}
           onMaxTokensInput={setEditMaxTokens}
           onTempInput={setEditTemp}

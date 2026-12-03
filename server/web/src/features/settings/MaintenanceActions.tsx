@@ -1,7 +1,7 @@
-import type { ShowSettingsToast } from './SettingsPanel'
 import { Database, Zap } from '@lucide/solid'
 import { createEffect, createSignal, Show } from 'solid-js'
 import { backupDatabase, hotReloadServer, toggleCapture } from '../../api/settings'
+import { useToast } from '../../components/feedback/Toast'
 import { DataList, DataRow } from '../../components/layout/DataList'
 import { Section } from '../../components/layout/Section'
 import { Button } from '../../components/ui/Button'
@@ -16,8 +16,9 @@ interface CaptureData {
   cdn_mode: CaptureMode
 }
 
-export function MaintenanceActions(props: { showToast: ShowSettingsToast }) {
+export function MaintenanceActions() {
   const server = useServer()
+  const toast = useToast()
   const [backupLoading, setBackupLoading] = createSignal(false)
   const [hotReloadLoading, setHotReloadLoading] = createSignal(false)
   const [captureLoading, setCaptureLoading] = createSignal(false)
@@ -42,12 +43,12 @@ export function MaintenanceActions(props: { showToast: ShowSettingsToast }) {
       if (result.code === 0 && result.data) {
         const data = result.data as { backup_filename: string }
         setLastBackupInfo(data.backup_filename)
-        props.showToast('success', `数据库快照备份成功: ${data.backup_filename}`)
+        toast('success', `数据库快照备份成功: ${data.backup_filename}`)
       } else {
-        props.showToast('danger', result.msg || '备份数据库快照失败')
+        toast('danger', result.msg || '备份数据库快照失败')
       }
     } catch (cause) {
-      props.showToast('danger', errorMessage(cause, '备份网络请求异常'))
+      toast('danger', errorMessage(cause, '备份网络请求异常'))
     } finally {
       setBackupLoading(false)
     }
@@ -60,12 +61,12 @@ export function MaintenanceActions(props: { showToast: ShowSettingsToast }) {
       if (result.code === 0) {
         const data = result.data as { reloaded_modules?: string[] } | undefined
         const modules = data?.reloaded_modules?.join(', ') || '核心服务'
-        props.showToast('success', `服务配置热重载完成: [${modules}]`)
+        toast('success', `服务配置热重载完成: [${modules}]`)
       } else {
-        props.showToast('danger', result.msg || '热重载服务配置失败')
+        toast('danger', result.msg || '热重载服务配置失败')
       }
     } catch (cause) {
-      props.showToast('danger', errorMessage(cause, '热重载网络请求异常'))
+      toast('danger', errorMessage(cause, '热重载网络请求异常'))
     } finally {
       setHotReloadLoading(false)
     }
@@ -78,13 +79,13 @@ export function MaintenanceActions(props: { showToast: ShowSettingsToast }) {
       if (result.code === 0) {
         const data = result.data as CaptureData
         setCaptureData(data)
-        props.showToast('success', `动态抓包已${data.capture_enabled ? '开启' : '关闭'}`)
+        toast('success', `动态抓包已${data.capture_enabled ? '开启' : '关闭'}`)
         await server.refreshStatus()
       } else {
-        props.showToast('danger', result.msg || '切换抓包状态失败')
+        toast('danger', result.msg || '切换抓包状态失败')
       }
     } catch (cause) {
-      props.showToast('danger', errorMessage(cause, '抓包网络请求异常'))
+      toast('danger', errorMessage(cause, '抓包网络请求异常'))
     } finally {
       setCaptureLoading(false)
     }

@@ -1,6 +1,7 @@
 import type { LucideIcon } from '@lucide/solid'
 import type { Component } from 'solid-js'
 import {
+  Award,
   Bot,
   Boxes,
   Database,
@@ -16,6 +17,7 @@ import {
 import AccountsPanel from '../../features/accounts/AccountsPanel'
 import AgreementPanel from '../../features/agreement/AgreementPanel'
 import AIChatPanel from '../../features/ai-chat/AIChatPanel'
+import BattlePassPanel from '../../features/battlepass/BattlePassPanel'
 import GachaPanel from '../../features/gacha/GachaPanel'
 import HeroesPanel from '../../features/heroes/HeroesPanel'
 import InventoryPanel from '../../features/inventory/InventoryPanel'
@@ -45,9 +47,10 @@ export const navItems: NavItem[] = [
   { id: 'saves', label: '存档管理', icon: Database, Panel: SavesPanel, badge: 'NEW' },
   { id: 'heroes', label: '角色状态', icon: Swords, Panel: HeroesPanel },
   { id: 'inventory', label: '资源背包', icon: Boxes, Panel: InventoryPanel },
-  { id: 'mail', label: '邮件系统', icon: Mail, Panel: MailPanel, badge: '1' },
+  { id: 'mail', label: '邮件系统', icon: Mail, Panel: MailPanel },
   { id: 'gacha', label: '卡池管理', icon: Sliders, Panel: GachaPanel },
   { id: 'shop', label: '商店系统', icon: ShoppingBag, Panel: ShopPanel },
+  { id: 'battlepass', label: '战令信息', icon: Award, Panel: BattlePassPanel },
   { id: 'aichat', label: 'AI修正者聊天', icon: Bot, Panel: AIChatPanel, badge: 'NEW' },
   { id: 'settings', label: '其他设置', icon: Settings, Panel: SettingsPanel, groupStart: true },
   { id: 'agreement', label: '关于', icon: Info, Panel: AgreementPanel },

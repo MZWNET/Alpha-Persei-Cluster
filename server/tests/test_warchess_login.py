@@ -105,7 +105,11 @@ class WarChessLoginTests(MemoryTests):
         with (
             patch.dict(sys.modules, stubs),
             patch.object(versions, "get_current_version", return_value="229"),
-            patch.object(versions, "get_version_config", return_value={}),
+            patch.object(
+                versions,
+                "get_version_config",
+                return_value={"sign_activity_id": 4400101},
+            ),
             patch.object(new_player_service, "enabled", return_value=fresh),
             patch.object(login, "load_login_push", return_value=rows),
             patch.object(

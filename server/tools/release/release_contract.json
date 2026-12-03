@@ -96,6 +96,22 @@
       ]
     },
     {
+      "source": "server/capture",
+      "target": "server/capture",
+      "recursive": false,
+      "patterns": [
+        "*.py"
+      ]
+    },
+    {
+      "source": "server/tools/capture",
+      "target": "server/tools/capture",
+      "recursive": false,
+      "patterns": [
+        "*.py"
+      ]
+    },
+    {
       "source": "server/data",
       "target": "server/data",
       "recursive": true,
@@ -346,7 +362,21 @@
     "server/resources/ios/voice_hash_ja_30700321.bytes": 1,
     "server/resources/ios/voice_hash_zh_30700321.bytes": 1,
     "server/resources/android/voice_hash_ja_30700321.bytes": 1,
-    "server/resources/android/voice_hash_zh_30700321.bytes": 1
+    "server/resources/android/voice_hash_zh_30700321.bytes": 1,
+    "server/resources/pc/assethash_307_334_*.bytes": 1,
+    "server/resources/ios/assethash_307_334_*.bytes": 1,
+    "server/resources/android/assethash_307_334_*.bytes": 1,
+    "server/resources/pc/voice_package_list_307_334.bytes": 1,
+    "server/resources/ios/voice_package_list_307_334.bytes": 1,
+    "server/resources/android/voice_package_list_307_334.bytes": 1,
+    "server/resources/pc/voice_hash_ja_30700334.bytes": 1,
+    "server/resources/pc/voice_hash_zh_30700334.bytes": 1,
+    "server/resources/ios/voice_hash_ja_30700334.bytes": 1,
+    "server/resources/ios/voice_hash_zh_30700334.bytes": 1,
+    "server/resources/android/voice_hash_ja_30700334.bytes": 1,
+    "server/resources/android/voice_hash_zh_30700334.bytes": 1,
+    "server/resources/pc/native/native-pc-4af2a0111d06/assethash_307_227_*.bytes": 1,
+    "server/resources/ios/native/native-ios-29e8f745e8ec/assethash_307_229_*.bytes": 1
   },
   "optional_dependencies": {
     "slot_registry.json": "本机存档与端口登记，发布包首次启动时按自身存档生成，不分发开发机登记。",

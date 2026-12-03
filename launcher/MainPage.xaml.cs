@@ -67,6 +67,7 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
+        CaptureMode.SelectionChanged += OnCaptureModeSelectionChanged;
 
         // 1. 初始化 100ms 批量节流定时器（防范高频日志刷新冲垮 UI）
         _logBatchTimer.Interval = TimeSpan.FromMilliseconds(100);
@@ -80,6 +81,7 @@ public sealed partial class MainPage : Page
 
         ServerSupervisor.Instance.LogReceived += OnLogReceived;
         ServerSupervisor.Instance.StateChanged += OnServerStateChanged;
+        CaptureSupervisor.Instance.StateChanged += OnCaptureStateChanged;
 
         Loaded += MainPage_Loaded;
     }
@@ -132,6 +134,7 @@ public sealed partial class MainPage : Page
             DashboardView.Visibility = tag == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
             ConsoleView.Visibility = tag == "Console" ? Visibility.Visible : Visibility.Collapsed;
             TerminalView.Visibility = tag == "Terminal" ? Visibility.Visible : Visibility.Collapsed;
+            CaptureView.Visibility = tag == "Capture" ? Visibility.Visible : Visibility.Collapsed;
             SettingsView.Visibility = tag == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
             if (tag == "Console")
@@ -144,6 +147,57 @@ public sealed partial class MainPage : Page
     private void OnGoSettingsClick(object sender, RoutedEventArgs e)
     {
         NavView.SelectedItem = NavItemSettings;
+    }
+
+    private void OnCaptureModeSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var relay = CaptureMode.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        CaptureUpstreamHost.Visibility = relay;
+        CaptureUpstreamPort.Visibility = relay;
+        CaptureListenHost.Visibility = relay;
+        CaptureListenPort.Visibility = relay;
+        CaptureImportPath.Visibility = CaptureMode.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
+        CaptureBackhome.Visibility = CaptureMode.SelectedIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnCaptureStartClick(object sender, RoutedEventArgs e)
+    {
+        int mode = CaptureMode.SelectedIndex;
+        int.TryParse(CaptureUpstreamPort.Text, out int upstreamPort);
+        int.TryParse(CaptureListenPort.Text, out int listenPort);
+        long? uid = null;
+        if (!string.IsNullOrWhiteSpace(CaptureUid.Text))
+        {
+            if (!long.TryParse(CaptureUid.Text, out long parsedUid))
+            {
+                CaptureStatus.Text = "请输入有效的本地 UID";
+                return;
+            }
+            uid = parsedUid;
+        }
+        var options = new CaptureStartOptions(CaptureUpstreamHost.Text, upstreamPort, CaptureListenHost.Text, listenPort,
+            CaptureBackhome.IsChecked == true, CaptureName.Text, uid, mode == 0,
+            mode == 2 ? CaptureImportPath.Text.Trim() : null);
+        var result = CaptureSupervisor.Instance.StartCapture(options);
+        if (!result.Started) CaptureStatus.Text = result.Reason;
+    }
+
+    private async void OnCaptureStopClick(object sender, RoutedEventArgs e)
+    {
+        CaptureStopButton.IsEnabled = false;
+        var result = await CaptureSupervisor.Instance.StopCaptureAsync();
+        if (!result) CaptureStatus.Text = "无法停止采集进程";
+    }
+
+    private void OnCaptureStateChanged(CaptureState snapshot)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            CaptureStartButton.IsEnabled = !snapshot.Running;
+            CaptureStopButton.IsEnabled = snapshot.Running;
+            CaptureStatus.Text = snapshot.Message;
+            CaptureLogs.Text = string.Join(Environment.NewLine, snapshot.Logs);
+        });
     }
 
     #endregion
@@ -207,19 +261,19 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void OnKillPortsClick(object sender, RoutedEventArgs e)
+    private async void OnKillPortsClick(object sender, RoutedEventArgs e)
     {
         BtnKillPorts.IsEnabled = false;
         try
         {
-            int killed = ServerSupervisor.Instance.KillPortHolders();
+            int killed = await Task.Run(() => ServerSupervisor.Instance.RecoverRecordedServer());
             if (killed > 0)
             {
                 OnLogReceived($"[PortManager] 成功释放 {killed} 个占用服务端口的残留进程。");
             }
             else
             {
-                OnLogReceived("[PortManager] 端口巡检完毕，服务端口均处于空闲状态。");
+                OnLogReceived("[PortManager] 未发现可回收的已登记服务进程，请查看端口占用日志。");
             }
         }
         catch (Exception ex)

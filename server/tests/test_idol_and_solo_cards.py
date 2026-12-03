@@ -2,7 +2,9 @@ from unittest.mock import patch
 
 import server.domains.autochess.service as autochess
 import server.engine.core as core
+import server.engine.generator as generator
 import server.network.multiplayer_policy as policy
+import server.network.protocol.codec as codec
 from server.domains.backhome.service import BackHomeService
 from server.tests.support.memory import UID, MemoryTests
 
@@ -24,9 +26,61 @@ class IdolAndSoloCardTests(MemoryTests):
             BackHomeService.get_instance()._pending_cricket_battles.pop, UID, None
         )
 
+    def test_dance_view_and_pvp_stage_survive_login_projection(self):
+        self.db.execute(
+            "INSERT INTO idol_pvp_stage(uid,stage_id,refresh_timestamp) VALUES(?,?,?)",
+            (UID, 10015, 12345),
+        )
+        for action_id in (42, 42, 43):
+            response = self.core.dispatch(
+                core.CoreRequest(
+                    58196,
+                    codec.encode("cs_58196", {"type": 2, "id": action_id}),
+                    uid=UID,
+                ),
+                self.conn,
+            )
+            self.assertFalse(response.reply)
+        collection = codec.decode(
+            generator.gen_payload(58203, uid=UID, db=self.db), "sc_58203"
+        )
+        self.assertEqual(
+            next(
+                item["viewed_id_list"]
+                for item in collection["collection_list"]
+                if item["type"] == 2
+            ),
+            [42, 43],
+        )
+        stage = codec.decode(
+            generator.gen_payload(58173, uid=UID, db=self.db), "sc_58173"
+        )
+        overview = codec.decode(
+            generator.gen_payload(58169, uid=UID, db=self.db), "sc_58169"
+        )
+        self.assertEqual(
+            stage["pvp_stage_info"], {"stage_id": 10015, "refresh_timestamp": 12345}
+        )
+        self.assertEqual(overview["pvp_stage_info"], stage["pvp_stage_info"])
+
+    def test_dorm_notices_restore_saved_parameters(self):
+        self.db.execute(
+            "INSERT INTO dorm_information(uid,info_id,param_idx,param) VALUES(?,?,?,?)",
+            (UID, 2001, 2, 123),
+        )
+        payload = codec.decode(
+            generator.gen_payload(58063, uid=UID, db=self.db), "sc_58063"
+        )
+        notices = {
+            item["id"]: item["content_params"] for item in payload["content_list"]
+        }
+        self.assertEqual(notices[2001], [-1, 123, -1, -1, -1])
+        self.assertEqual(notices[1001], [-1] * 7)
+
     def test_idol_selection_and_stage_103_result(self):
         self.assertFalse(policy.blocks_command(58176))
         self.assertFalse(policy.blocks_command(58178))
+        self.assertFalse(policy.blocks_command(58058))
         for cmd, field, sc in (
             (58176, "attack_hero_id_list", 58177),
             (58178, "defend_hero_id_list", 58179),

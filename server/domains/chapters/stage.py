@@ -24,6 +24,7 @@ from functools import lru_cache
 from typing import Any
 
 from server import SERVER_ROOT
+from server.storage.save_generator import CAPTURE_IMPORT_PROFILE
 
 logger = logging.getLogger("stage_service")
 
@@ -31,14 +32,12 @@ META_PATH = os.path.join(SERVER_ROOT, "data", "progression", "stage_meta.json")
 
 
 @lru_cache(maxsize=1)
-def resource_stage_ids():
-    """sc_25009 的关卡集合：有掉落配置的日常本/刻印本/联合特勤（201-203）"""
-    cfg = json.loads(
-        (SERVER_ROOT / "data" / "progression" / "daily_stage_drop_cfg.json").read_text(
-            "utf-8"
-        )
-    )
-    return frozenset(sid for sid in map(int, cfg) if 2010000 <= sid <= 2039999)
+def resource_stage_unlock():
+    with open(
+        os.path.join(os.path.dirname(__file__), "resource_stage_unlock.json"),
+        encoding="utf-8",
+    ) as source:
+        return {int(stage_id): rules for stage_id, rules in json.load(source).items()}
 
 
 class StageService:
@@ -169,13 +168,18 @@ class StageService:
         sid = int(stage_id)
         from server.domains.new_player.service import enabled, stage_available
 
-        if enabled(self.db, uid):
-            if not self.db._in_txn():
-                with self.db.transaction():
-                    return self.pass_stage(uid, sid, win_stars=win_stars, times=times)
-            if not stage_available(self.db, uid, sid):
-                raise ValueError("关卡尚未解锁")
         meta_info = self.stages.get(str(sid)) or self.stages.get(sid) or {}
+        fresh = enabled(self.db, uid)
+        chapter = self.chapters.get(str(meta_info.get("chapter_id")), {})
+        captured_tower = (
+            chapter.get("type") == 7
+            and self.db.get_system_config("save.profile") == CAPTURE_IMPORT_PROFILE
+        )
+        if (fresh or captured_tower) and not self.db._in_txn():
+            with self.db.transaction():
+                return self.pass_stage(uid, sid, win_stars=win_stars, times=times)
+        if fresh and not stage_available(self.db, uid, sid):
+            raise ValueError("关卡尚未解锁")
         cat = meta_info.get("category", "")
         max_star = meta_info.get("max_star", 3)
         table = "stage_sub" if cat in ("SUB_PLOT", "CHESS_STORY") else "chapter"
@@ -415,24 +419,33 @@ class StageService:
         return out_list
 
     def get_resource_downframe_list(self, uid):
-        """
-        生成 sc_25009 (daily_battle_list) 专属数据帧。
-        日常本/刻印本/联合特勤（201xxxx, 202xxxx, 203xxxx）全量下发，缺行输出零进度
-        """
         if not self.db:
             return []
-        stage_ids = resource_stage_ids()
-        progress = dict.fromkeys(stage_ids, 0)
         rows = self.db.query(
-            f"SELECT id, clear_times FROM chapter WHERE uid=? AND id IN ({','.join('?' * len(stage_ids))})",
-            (uid, *sorted(stage_ids)),
+            "SELECT id, clear_times FROM chapter WHERE uid=? AND id BETWEEN 2010000 AND 2039999 AND clear_times>0",
+            (uid,),
         )
-        progress.update(
-            {int(r["id"]): int(r["clear_times"] or 0) for r in (rows or [])}
-        )
+        progress = {int(row["id"]): int(row["clear_times"]) for row in rows}
+        account = self.db.get("users", uid)
+        if account:
+            from server.domains.inventory.service import InventoryService
+
+            level = InventoryService.calc_player_level(account["exp"])
+            for stage_id, rules in resource_stage_unlock().items():
+                if level >= rules["level"] and all(
+                    progress.get(pre, 0) > 0 for pre in rules.get("requires", ())
+                ):
+                    progress.setdefault(stage_id, 0)
         return [
             {"id": sid, "clear_times": times} for sid, times in sorted(progress.items())
         ]
+
+    def resource_stage_available(self, uid, stage_id):
+        if not 2010000 <= stage_id <= 2039999:
+            return True
+        return any(
+            stage["id"] == stage_id for stage in self.get_resource_downframe_list(uid)
+        )
 
     def get_story_unlock_list(self, uid):
         """生成 sc_12001 (story_list) 剧情观看已解锁列表。"""

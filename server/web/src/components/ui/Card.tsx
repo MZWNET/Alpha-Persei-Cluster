@@ -8,7 +8,7 @@ export function Card(props: ParentProps<{ class?: string; onClick?: () => void; 
       onClick={() => props.onClick?.()}
       style={props.style}
       class={cn(
-        'rounded-xl border border-separator bg-surface transition-colors duration-[var(--duration-fast)]',
+        'skin-card rounded-xl border border-separator bg-surface transition-colors duration-[var(--duration-fast)]',
         props.class,
       )}
     >

@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import server.domains.minigames.points as point
+import server.domains.summer.board.service as board
 import server.engine.core as core
 import server.engine.generator as generator
 import server.network.multiplayer_policy as multiplayer_policy
@@ -15,6 +16,51 @@ from server.tests.support.minigame_items import ITEM_TYPES
 
 
 class PointRewardTests(MemoryTests):
+    def test_board_hint_flags_persist_and_reject_invalid_values(self):
+        for value in (1, 0):
+            response = self.core.dispatch(
+                core.CoreRequest(
+                    85106,
+                    codec.encode(
+                        "cs_85106", {"id": 4, "opt": {"key": 1, "value": value}}
+                    ),
+                    uid=UID,
+                ),
+                self.conn,
+            )
+            self.assertFalse(response.reply)
+        self.core.dispatch(
+            core.CoreRequest(
+                85106,
+                codec.encode("cs_85106", {"id": 4, "opt": {"key": 1, "value": 3}}),
+                uid=UID,
+            ),
+            self.conn,
+        )
+        self.assertEqual(
+            board.hint_payload(self.db, UID),
+            {"opt_list": [{"id": 4, "opt": [{"key": 1, "value": 0}]}]},
+        )
+
+    def test_archive_read_state_is_persisted_and_locked_archive_rejected(self):
+        self.db.execute(
+            "INSERT INTO stage_archive_collect(uid,archive_id,name,view_flag) VALUES(?,?,?,0)",
+            (UID, 999999, "test"),
+        )
+        unread = codec.decode(
+            generator.gen_payload(24045, uid=UID, db=self.db), "sc_24045"
+        )
+        self.assertIn(999999, unread["plot_list"])
+        packet, _ = self.call(24040, {"archive_id": 999999}, 24041)
+        self.assertEqual(packet["result"], 0)
+        unread = codec.decode(
+            generator.gen_payload(24045, uid=UID, db=self.db), "sc_24045"
+        )
+        self.assertNotIn(999999, unread.get("plot_list", []))
+        self.assertNotEqual(
+            self.call(24040, {"archive_id": 999998}, 24041)[0]["result"], 0
+        )
+
     def setUp(self):
         super().setUp()
         clock = patch("time.time", return_value=NOW)
@@ -92,6 +138,102 @@ class PointRewardTests(MemoryTests):
                 self.assertNotEqual(packet["result"], 0)
                 self.assertEqual(self.state(), before)
                 self.assertNotIn(17023, response.scs)
+
+    def test_legacy_event_receipt_blocks_regrant_and_is_account_scoped(self):
+        reward_id = 24190001
+        cfg = point.CATALOG[str(reward_id)]
+        self.grant(cfg["need_item_id"], cfg["need"])
+        for seq, cmd, body in (
+            (1, 85101, {"reward_list": [reward_id, 363970101]}),
+            (2, 10201, {}),
+            (3, 85101, {"reward_list": [24190002]}),
+        ):
+            self.db.execute(
+                "INSERT INTO login_push(seq,cmd,header,payload) VALUES(?,?,?,?)",
+                (
+                    seq,
+                    cmd,
+                    generator.build_frame(cmd, b"")[:11],
+                    codec.encode(f"sc_{cmd}", body),
+                ),
+            )
+        with patch.object(generator, "LEGACY_UID", UID):
+            self.assertEqual(
+                point.event_claim_payload(self.db, UID), {"reward_list": [reward_id]}
+            )
+            self.assertEqual(
+                point.event_claim_payload(self.db, UID + 1), {"reward_list": []}
+            )
+            before = self.state()
+            self.assertNotEqual(self.claim([reward_id])[0]["result"], 0)
+            self.assertEqual(self.state(), before)
+            self.db.set_system_config("save.profile", "capture_import_v1")
+            self.assertEqual(self.claim([reward_id])[0]["result"], 0)
+            self.assertEqual(
+                point.event_claim_payload(self.db, UID), {"reward_list": [reward_id]}
+            )
+            self.assertNotEqual(self.claim([reward_id])[0]["result"], 0)
+
+    def test_resident_point_rows_are_rebuilt_after_their_stage_state(self):
+        import server.network.login as login
+
+        def row(cmd, body=None):
+            payload = codec.encode(f"sc_{cmd}", body) if body is not None else b""
+            return (1, cmd, generator.build_frame(cmd, payload)[:11], payload, 0, None)
+
+        other = row(60201, dict(activity_id=322921, point=52))
+        frames = [
+            row(60201, dict(activity_id=323801, point=18, reward_list=[32380101])),
+            other,
+            row(60201, dict(activity_id=3639701, point=100)),
+            row(60201, dict(activity_id=0)),
+            row(68171, {}),
+            row(68181, {}),
+            row(10201, {}),
+        ]
+        rebuilt = login.resident_point_frames(frames, generator, lambda cmd: True)
+        self.assertEqual(
+            [r[1] for r in rebuilt], [60201, 68171, 60201, 68181, 60201, 10201]
+        )
+        self.assertEqual(rebuilt[0], other)
+        self.assertEqual(
+            [json.loads(rebuilt[i][5]) for i in (2, 4)],
+            [dict(activity_id=323801), dict(activity_id=3639701)],
+        )
+
+    def test_quanzhou_booklet_merges_legacy_and_current_receipts(self):
+        from server.domains.quanzhou.collection import CHILD_ACTIVITY
+
+        old_id, new_id = 32364101, 32364102
+        self.visible.append(
+            dict(
+                activity_id=CHILD_ACTIVITY, state=1, start_time=1, stop_time=NOW + 86400
+            )
+        )
+        self.db.execute("INSERT OR REPLACE INTO item_catalog(id,type) VALUES(77,1)")
+        for item_id, _ in point.CATALOG[str(new_id)]["reward"]:
+            if item_id not in (1, 2):
+                self.db.execute(
+                    "INSERT OR REPLACE INTO item_catalog(id,type) VALUES(?,?)",
+                    (item_id, ITEM_TYPES[item_id][0]),
+                )
+        self.grant(77, 2)
+        self.db.execute(
+            "INSERT INTO quanzhou_level_progress(uid,activity_id,level,reward_id_list) VALUES(?,?,?,?)",
+            (UID, CHILD_ACTIVITY, 10, json.dumps([old_id])),
+        )
+        before = self.state()
+        self.assertNotEqual(self.claim([old_id, new_id])[0]["result"], 0)
+        self.assertEqual(self.state(), before)
+        self.assertEqual(self.claim([new_id])[0]["result"], 0)
+        self.assertNotEqual(self.claim([new_id])[0]["result"], 0)
+        state = codec.decode(
+            generator.gen_payload(86037, uid=UID, db=self.db), "sc_86037"
+        )
+        self.assertEqual(
+            state,
+            dict(activity_id=CHILD_ACTIVITY, point=2, reward_list=[old_id, new_id]),
+        )
 
     def test_currency_threshold_is_authoritative_and_is_not_spent(self):
         self.score(3639701, 100)

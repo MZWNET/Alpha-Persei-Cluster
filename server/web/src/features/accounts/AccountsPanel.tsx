@@ -9,6 +9,8 @@ import {
   modifyAccountPeripheral,
 } from '../../api/account'
 import { DEFAULT_ACCOUNT_UID } from '../../api/client'
+import { useConfirm } from '../../components/feedback/ConfirmDialog'
+import { useToast } from '../../components/feedback/Toast'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { StatCard } from '../../components/layout/StatCard'
 import { Button } from '../../components/ui/Button'
@@ -23,10 +25,11 @@ import { StickerWallSection } from './StickerWall'
 
 export default function AccountsPanel() {
   const { activeUid, isOnline } = useServer()
+  const confirm = useConfirm()
+  const toast = useToast()
 
   const [profile, setProfile] = createSignal<AccountProfileData | null>(null)
   const [profileLoading, setProfileLoading] = createSignal(false)
-  const [actionMsg, setActionMsg] = createSignal<string | null>(null)
   const [avatarOpen, setAvatarOpen] = createSignal(false)
   const [avatarSubmitting, setAvatarSubmitting] = createSignal(false)
   const [avatarError, setAvatarError] = createSignal<string | null>(null)
@@ -39,7 +42,6 @@ export default function AccountsPanel() {
 
   let profileRequest = 0
   let birthdayRequest = 0
-  let toastTimer: ReturnType<typeof setTimeout> | undefined
 
   const wallsList = () => resolveStickerWalls(profile())
 
@@ -112,22 +114,15 @@ export default function AccountsPanel() {
     return () => {
       profileRequest += 1
       birthdayRequest += 1
-      clearTimeout(toastTimer)
     }
   })
-
-  const showToast = (msg: string) => {
-    setActionMsg(msg)
-    clearTimeout(toastTimer)
-    toastTimer = setTimeout(setActionMsg, 3500, null)
-  }
 
   const saveNick = async (nick: string): Promise<boolean> => {
     if (!nick.trim()) return false
     const targetUid = activeUid() || DEFAULT_ACCOUNT_UID
     try {
       await modifyAccountBasic({ uid: targetUid, nick: nick.trim() })
-      showToast(`昵称已成功修改为「${nick.trim()}」`)
+      toast('success', `昵称已成功修改为「${nick.trim()}」`)
       await loadProfile(targetUid)
       return true
     } catch (e) {
@@ -140,7 +135,7 @@ export default function AccountsPanel() {
     const targetUid = activeUid() || DEFAULT_ACCOUNT_UID
     try {
       await modifyAccountPeripheral({ uid: targetUid, sign: sign.trim() })
-      showToast('个性签名已更新')
+      toast('success', '个性签名已更新')
       await loadProfile(targetUid)
       return true
     } catch (e) {
@@ -151,6 +146,13 @@ export default function AccountsPanel() {
 
   const saveBirthday = async (month: number, day: number): Promise<boolean> => {
     const targetUid = accountUid()
+    if (
+      month === 0 &&
+      !(await confirm({ title: '清除账号生日确认', message: `确定要清除 UID ${targetUid} 当前登记的生日信息吗？` }))
+    ) {
+      return false
+    }
+    if (accountUid() !== targetUid) return false
     const requestId = ++birthdayRequest
     const isCurrent = () => requestId === birthdayRequest && accountUid() === targetUid
     setBirthdaySaving(true)
@@ -158,7 +160,7 @@ export default function AccountsPanel() {
     try {
       await modifyAccountBirthday({ uid: targetUid, month, day })
       if (!isCurrent()) return false
-      showToast(month === 0 ? '生日已清除，重新登录游戏后可再次设置' : '生日已更新，重新登录游戏后生效')
+      toast('success', month === 0 ? '生日已清除，重新登录游戏后可再次设置' : '生日已更新，重新登录游戏后生效')
       await loadProfile(targetUid)
       return true
     } catch (e) {
@@ -178,7 +180,7 @@ export default function AccountsPanel() {
     try {
       await modifyAccountPeripheral({ uid: targetUid, avatar_id: avatarItem.id })
       setAvatarOpen(false)
-      showToast(`头像已更换为「${avatarItem.name}」`)
+      toast('success', `头像已更换为「${avatarItem.name}」`)
       await loadProfile(targetUid)
     } catch (e) {
       setAvatarError(`修改头像失败: ${errorMessage(e)}`)
@@ -214,7 +216,6 @@ export default function AccountsPanel() {
         profileLoading={profileLoading()}
         activeUid={activeUid()}
         isOnline={isOnline()}
-        actionMsg={actionMsg()}
         actionError={actionError()}
         onSaveNick={saveNick}
         onSaveSign={saveSign}
