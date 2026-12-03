@@ -379,6 +379,8 @@
     "server/resources/ios/native/native-ios-29e8f745e8ec/assethash_307_229_*.bytes": 1
   },
   "optional_dependencies": {
+    ".backhome.bin": "登录采集运行时按名称生成的后宅合并归档后缀，不是发布输入。",
+    ".report.json": "登录转档运行时按名称生成的报告后缀，不是发布输入。",
     "slot_registry.json": "本机存档与端口登记，发布包首次启动时按自身存档生成，不分发开发机登记。",
     "launch_overrides.json": "Web 面板保存的本机启动参数，不随发行包分发。",
     "linux_config.json": "Linux 首次安装时生成的本机私有配置和控制台密码摘要，禁止随发布包分发。",
