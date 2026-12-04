@@ -607,6 +607,7 @@ def main(argv=None, *, launcher_arg_count=None):
         slot_mgr.registered_save_paths if slot_mgr else lambda: (),
         curr_ver,
         log,
+        include_channel_versions=True,
     )
 
     def _shutdown_server(signum=None):

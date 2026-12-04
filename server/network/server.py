@@ -526,6 +526,7 @@ class GameHandler(socketserver.StreamRequestHandler):
             while True:
                 try:
                     data = self.request.recv(65536)
+                    received_ns = time.perf_counter_ns()
                     if data:
                         traffic_tracker.record_bytes(len(data))
                 except TimeoutError:
@@ -561,20 +562,30 @@ class GameHandler(socketserver.StreamRequestHandler):
                         )
                         continue
                     frames_in.append(up)
+                heartbeat_ns = None
                 if frames_in:
+                    commands = [up["cmd"] for up in frames_in]
                     self.server.core.log(
                         f"[TCP:{self.server.game_port}] 本次切帧 {len(frames_in)} 个 buf剩={len(fp.buf)}B "
-                        f"cmds={[u['cmd'] for u in frames_in]}",
+                        f"cmds={commands}",
                         "DEBUG",
                     )
                     # 注入客户端活跃心跳脉冲（滑动时间窗口记录在线时长）
                     if conn.uid and conn.resource_version:
+                        heartbeat_started_ns = (
+                            time.perf_counter_ns() if 10200 in commands else None
+                        )
                         try:
                             from server.engine.lazy_timer import lazy_timer
 
                             lazy_timer.pulse_heartbeat(conn.to_handler_ctx(), conn.uid)
                         except Exception:
                             pass
+                        finally:
+                            if heartbeat_started_ns is not None:
+                                heartbeat_ns = (
+                                    time.perf_counter_ns() - heartbeat_started_ns
+                                )
                 for up in frames_in:
                     cmd = up["cmd"]
                     # 登录洪流（10200 触发）——DB 驱动（login_push 表 + generator 动态帧）
@@ -593,6 +604,8 @@ class GameHandler(socketserver.StreamRequestHandler):
                             prewarm=self.server.login_prewarm,
                             handler_ctx=conn.to_handler_ctx(),
                             shuffle_frames=self.server.shuffle_login_frames,
+                            received_ns=received_ns,
+                            heartbeat_ns=heartbeat_ns,
                         )
                         if not sent:
                             return
