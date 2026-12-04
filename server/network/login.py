@@ -311,6 +311,7 @@ def _send_login_flood(
     received_ns,
     heartbeat_ns,
 ):
+    log = log or (lambda *a, **k: None)
     started_ns = performance.started_ns
     measure = performance.measure
     frames = load_login_push(db)
