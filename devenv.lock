@@ -3,11 +3,11 @@
     "devenv": {
       "locked": {
         "dir": "src/modules",
-        "lastModified": 1796671241,
-        "narHash": "sha256-S/5a7JO99Ia6oDVOheKFc9KEqXxjdeBlRUIfCHiqCQA=",
+        "lastModified": 1796760515,
+        "narHash": "sha256-0oieTMDSXX2PMUDqaLJUK81+pwHOn9GfcYHRm1cshEU=",
         "owner": "cachix",
         "repo": "devenv",
-        "rev": "1f56c854d5e93a2cd89ad6bcf224eb78e0936cba",
+        "rev": "f8f65b8fd3e0a493a8071b495d72dae2ffedefc9",
         "type": "github"
       },
       "original": {
@@ -40,11 +40,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796454578,
-        "narHash": "sha256-CoOqIRKZaKSzVGgnTG+hchztAe9wDooCwjSEnVPdIFs=",
+        "lastModified": 1796694249,
+        "narHash": "sha256-chKuBIIVZ5Rca8UaV1exYLsVLFvyG5YODBoVUmI8Fg8=",
         "owner": "so1ve",
         "repo": "js-toolchain-overlay",
-        "rev": "ecbb418b902e0913c4cf78a33a3a7a47b87908dd",
+        "rev": "082168a8b65d825b18f1540c9f874a00761b7d22",
         "type": "github"
       },
       "original": {
