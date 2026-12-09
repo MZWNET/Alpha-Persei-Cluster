@@ -836,28 +836,167 @@ class ShopService:
             )
         return {cid: total}
 
-    def buy_goods(self, ctx, uid, shop_id, buy_goods_list, buy_source=0):
-        """直接服务调用也与Core一样，保证费用、赠品、履约和限购同一事务。"""
+    def _run_in_shop_tx(self, ctx, fn):
         db = getattr(ctx, "db", None) or self.db
         if db is None or self.db is not db:
             raise OperationError(9, "商店数据库上下文不一致")
         checkpoint = checkpoint_notifications(ctx)
         try:
             with db.transaction():
-                return self._buy_goods(ctx, uid, shop_id, buy_goods_list, buy_source)
+                return fn()
         except BaseException:
             restore_notifications(ctx, checkpoint)
             raise
 
-    def _buy_goods(self, ctx, uid, shop_id, buy_goods_list, buy_source=0):
-        """
-        商城物品购买统一引擎：
-        1. 严格校验阶梯前置 (pre_goods_id)、限购与库存；
-        2. 委托 InventoryService 扣减货币并原子入库发奖（含礼包自动解包、换装与场景自动识别）；
-        3. 状态落库 store_purchase；
-        4. 广播 Events.SHOP_BUY 驱动任务（条件600）及图鉴联动；
-        5. 构建下行包列表（sc_20013, sc_14007, sc_32009 等）。
-        """
+    def buy_goods(self, ctx, uid, shop_id, buy_goods_list, buy_source=0):
+        return self._run_in_shop_tx(
+            ctx,
+            lambda: self._buy_goods(ctx, uid, shop_id, buy_goods_list, buy_source),
+        )
+
+    def fulfill_rmb_goods(self, ctx, uid, shop_id, buy_id, buy_num=1, tickets=None):
+        sid = int(shop_id or 0)
+        gid = int(buy_id or 0)
+        batch = self._run_in_shop_tx(
+            ctx,
+            lambda: self._process_purchase_batch(
+                ctx,
+                uid,
+                sid,
+                [{"buy_id": gid, "buy_num": max(1, int(buy_num or 1))}],
+                rmb_order=True,
+                tickets=tickets,
+            ),
+        )
+
+        self._emit_shop_buy_events(
+            ctx, uid, batch["purchase_counts"], batch["furniture_counts"]
+        )
+
+        extra_frames = []
+        equip_frame = self._build_equip_frame(batch["granted_equips"])
+        if equip_frame is not None:
+            extra_frames.append(equip_frame)
+
+        for touched_sid in batch["touched_shops"]:
+            shelf = self.get_single_shop_payload(uid, touched_sid)
+            p20005 = encode("sc_20005", shelf)
+            if p20005:
+                extra_frames.append(DownFrame(20005, p20005))
+
+        extra_frames.extend(
+            self._build_post_purchase_frames(
+                uid, batch["touched_heroes"], batch["touched_scene"]
+            )
+        )
+        return {
+            "rewards": [
+                {"id": int(item["item_id"]), "num": int(item["item_num"])}
+                for item in batch["give_items"]
+            ],
+            "extra_frames": extra_frames,
+        }
+
+    def _find_rmb_goods_cfg(self, goods_id, shop_id):
+        cfg = self._find_goods_cfg(goods_id, shop_id)
+        if cfg is not None:
+            return cfg
+        gid = int(goods_id)
+        sid = int(shop_id or 0)
+        for shop in self._get_shop_cfg_base_template():
+            entry_sid = int(shop.get("shop_id") or 0)
+            if sid and entry_sid != sid:
+                continue
+            for goods in shop.get("goods_list", []):
+                if int(goods["goods_id"]) == gid:
+                    enriched: dict[str, Any] = {**goods, "shop_id": entry_sid}
+                    enriched["detail_json"] = json.dumps(enriched)
+                    return enriched
+        return None
+
+    @staticmethod
+    def _next_refresh_timestamp(goods_cfg, refresh_cycle, now, tomorrow_5am):
+        if goods_cfg.get("_skin_draw_ticket"):
+            return 0
+        if refresh_cycle == 4:
+            return tomorrow_5am
+        if refresh_cycle == 3:
+            return get_weekly_mon_5am_ts(now) + 604800
+        if refresh_cycle == 2:
+            return get_next_monthly_5am_ts(now)
+        if refresh_cycle > 0:
+            return now + refresh_cycle * 86400
+        return 0
+
+    def _grant_skin_reward(
+        self, uid, skin_id, amount, skin_map, now, grant_fn, touched_heroes, give_items
+    ):
+        already_owned = bool(
+            self.db
+            and self.db.query(
+                "SELECT 1 FROM player_skin_unlocked WHERE uid=? AND skin_id=?",
+                (uid, skin_id),
+            )
+        )
+        if already_owned:
+            # Duplicate skins convert to 1000 shifted stars (ID 1)
+            grant_fn([(1, 1000 * amount)], source="skin_duplicate_breakdown")
+            give_items.append({"item_id": 1, "item_num": 1000 * amount})
+            return
+        if self.db:
+            self.db.upsert(
+                "player_skin_unlocked",
+                uid,
+                {"skin_id": skin_id, "unlock_ts": now, "update_ts": now},
+                keys=("uid", "skin_id"),
+            )
+        hid = skin_map.get(skin_id)
+        if hid:
+            touched_heroes.add(hid)
+        give_items.append({"item_id": skin_id, "item_num": amount})
+
+    def _grant_scene_reward(self, uid, scene_id, amount, now, grant_fn, give_items):
+        already_owned = bool(
+            self.db
+            and self.db.query(
+                "SELECT 1 FROM user_scene WHERE uid=? AND scene_id=?",
+                (uid, scene_id),
+            )
+        )
+        if already_owned:
+            # Duplicate scenes convert to 500 shifted stars (ID 1)
+            grant_fn([(1, 500 * amount)], source="scene_duplicate_breakdown")
+            give_items.append({"item_id": 1, "item_num": 500 * amount})
+            return False
+        if self.db:
+            self.db.upsert(
+                "user_scene",
+                uid,
+                {
+                    "scene_id": scene_id,
+                    "lasted_time": 0,
+                    "obtain_time": now,
+                    "update_ts": now,
+                },
+                keys=("uid", "scene_id"),
+            )
+        give_items.append({"item_id": scene_id, "item_num": amount})
+        return True
+
+    @staticmethod
+    def _deduct_tickets(ctx, uid, tickets, cost_items):
+        for ticket in tickets or ():
+            info = ticket.get("item_info") or ticket
+            tid = int(info.get("id") or 0)
+            tnum = int(info.get("num") or 0)
+            if tid > 0 and tnum > 0:
+                if not InventoryService.cost_item(ctx, uid, tid, tnum):
+                    raise OperationError(12, f"货币/材料 {tid} 不足（需要 {tnum}）")
+                cost_items.append({"item_id": tid, "item_num": tnum})
+
+    def _process_purchase_batch(
+        self, ctx, uid, shop_id, buy_goods_list, *, rmb_order=False, tickets=None
+    ):
         sid = int(shop_id or 0)
         if not buy_goods_list:
             raise OperationError(5, "购买列表为空")
@@ -878,12 +1017,18 @@ class ShopService:
         furniture_counts = {}
         pre_purchase_counts = {}
         timed_goods = set()
+        touched_shops = []
         has_ticket_purchase = False
 
         def grant_shop_items(item_list, source):
             summary = InventoryService.grant_items(ctx, uid, item_list, source=source)
             granted_equips.extend(summary.get("equips") or [])
             return summary
+
+        if rmb_order and tickets:
+            self._deduct_tickets(ctx, uid, tickets, cost_items)
+
+        find_cfg = self._find_rmb_goods_cfg if rmb_order else self._find_goods_cfg
 
         for b in buy_goods_list:
             gid = int(b.get("buy_id") or b.get("goods_id") or 0)
@@ -893,12 +1038,14 @@ class ShopService:
                 continue
 
             grant_start = len(give_items)
-            g = self._find_goods_cfg(gid, sid)
+            g = find_cfg(gid, sid)
             if not g:
                 raise OperationError(406, f"商品 {gid} 未配置或不在货架")
             has_ticket_purchase = has_ticket_purchase or bool(
                 g.get("_skin_draw_ticket")
             )
+            owner_shop = int(g.get("shop_id") or 0)
+            item_sid = owner_shop or sid
 
             dj = {}
             if isinstance(g.get("detail_json"), str):
@@ -907,7 +1054,6 @@ class ShopService:
             elif isinstance(g.get("detail"), dict):
                 dj = g["detail"]
 
-            # 1. 校验前置阶梯商品 pre_goods_id
             raw_pre = dj.get("pre_goods_id")
             pre_ids = []
             if isinstance(raw_pre, list):
@@ -919,7 +1065,7 @@ class ShopService:
                 pre_ids = [int(x) for x in nums if int(x) > 0]
 
             for pre_id in pre_ids:
-                pre_g = self._find_goods_cfg(pre_id, sid)
+                pre_g = find_cfg(pre_id, item_sid)
                 if pre_g:
                     pre_limit = pre_g.get("limit_num")
                     if pre_limit is not None and pre_limit > 0:
@@ -930,7 +1076,6 @@ class ShopService:
                                 f"前置商品 {pre_id} 尚未售罄（已购 {pre_bought}/{pre_limit}），无法购买当前档位",
                             )
 
-            # 2. 校验限购
             limit_num = int(
                 g.get("limit_num") if g.get("limit_num") is not None else -1
             )
@@ -939,11 +1084,10 @@ class ShopService:
             if limit_num > 0 and (bought + buy_num > limit_num):
                 raise OperationError(2, f"商品 {gid} 限购 {limit_num}（已购 {bought}）")
 
-            # 直购换装商店（Shop 16）防重复购买与已拥有校验
-            if sid == 16:
+            if item_sid == 16:
                 item_target = int(g.get("item_id") or 0)
                 give_target = int(g.get("give_id") or 0)
-                desc_target = int(dj.get("description") or 0)
+                desc_target = int(dj.get("description") or g.get("description") or 0)
                 voc_id = item_target or give_target or desc_target
                 tmap = self._get_ticket_skin_map()
                 sk_id = tmap.get(voc_id)
@@ -971,60 +1115,59 @@ class ShopService:
                             402, "仓库已持有该换装兑换券，不可重复购买"
                         )
 
-            # 3. 计算价格与扣款
-            client_cost_items = (
-                [] if g.get("_skin_draw_ticket") else (b.get("cost_items") or [])
-            )
-
-            def charge(breakdown):
-                for cid, amount in breakdown.items():
-                    if not InventoryService.cost_item(ctx, uid, cid, amount):
-                        raise OperationError(
-                            12, f"货币/材料 {cid} 不足（需要 {amount}）"
-                        )
-                    cost_items.append({"item_id": cid, "item_num": amount})
-
-            if client_cost_items:
-                for c in client_cost_items:
-                    cid = int(c.get("id") or 0)
-                    cnum = int(c.get("num") or 0)
-                    if cid and cnum > 0:
-                        charge(
-                            flower_cost_breakdown(ctx, uid, cnum)
-                            if cid in FLOWER_CURRENCY_IDS
-                            else {cid: cnum}
-                        )
-            else:
-                use_cheap = (
-                    (btype == 1 and g.get("cheap_cost"))
-                    or (
-                        int(g.get("cost") or 0) == 0
-                        and int(g.get("cheap_cost") or 0) > 0
-                    )
-                    or (
-                        int(g.get("discount") or 0) != 0
-                        and int(g.get("cheap_cost") or 0) > 0
-                    )
+            if not rmb_order:
+                client_cost_items = (
+                    [] if g.get("_skin_draw_ticket") else (b.get("cost_items") or [])
                 )
-                if use_cheap:
-                    cost_id = g.get("cheap_cost_id") or g.get("cost_id")
-                    unit = g.get("cheap_cost")
+
+                def charge(breakdown):
+                    for cid, amount in breakdown.items():
+                        if not InventoryService.cost_item(ctx, uid, cid, amount):
+                            raise OperationError(
+                                12, f"货币/材料 {cid} 不足（需要 {amount}）"
+                            )
+                        cost_items.append({"item_id": cid, "item_num": amount})
+
+                if client_cost_items:
+                    for c in client_cost_items:
+                        cid = int(c.get("id") or 0)
+                        cnum = int(c.get("num") or 0)
+                        if cid and cnum > 0:
+                            charge(
+                                flower_cost_breakdown(ctx, uid, cnum)
+                                if cid in FLOWER_CURRENCY_IDS
+                                else {cid: cnum}
+                            )
                 else:
-                    cost_id = g.get("cost_id")
-                    unit = g.get("cost")
-
-                total_cost = int(unit or 0) * buy_num
-                charge(
-                    self._cost_breakdown(
-                        ctx, uid, cost_id, total_cost, g.get("cost_type")
+                    use_cheap = (
+                        (btype == 1 and g.get("cheap_cost"))
+                        or (
+                            int(g.get("cost") or 0) == 0
+                            and int(g.get("cheap_cost") or 0) > 0
+                        )
+                        or (
+                            int(g.get("discount") or 0) != 0
+                            and int(g.get("cheap_cost") or 0) > 0
+                        )
                     )
-                )
+                    if use_cheap:
+                        cost_id = g.get("cheap_cost_id") or g.get("cost_id")
+                        unit = g.get("cheap_cost")
+                    else:
+                        cost_id = g.get("cost_id")
+                        unit = g.get("cost")
 
-            # 4. 获得道具解析并入库发奖
+                    total_cost = int(unit or 0) * buy_num
+                    charge(
+                        self._cost_breakdown(
+                            ctx, uid, cost_id, total_cost, g.get("cost_type")
+                        )
+                    )
+
             give_unit = int(dj.get("give") or g.get("give_num") or 1)
             give_num = give_unit * buy_num
             item_target = int(g.get("item_id") or 0)
-            desc_target = int(dj.get("description") or 0)
+            desc_target = int(dj.get("description") or g.get("description") or 0)
             give_target = int(dj.get("give_id") or g.get("give_id") or 0)
 
             pack_contents = (
@@ -1048,7 +1191,6 @@ class ShopService:
                 or self._resolve_skin_id(desc_target)
             )
 
-            # 周期连续时间礼包 (sub_type 505 / 509) 独立领域服务解耦
             pg_svc = PeriodicGiftService.get_instance(self.db)
             periodic_cfg = (
                 pg_svc.get_gift_cfg(desc_target)
@@ -1057,17 +1199,13 @@ class ShopService:
             )
 
             if periodic_cfg and int(periodic_cfg.get("sub_type") or 0) in (505, 509):
-                # 【架构重构：废弃原有 recharge_packs.json 一次性全量直充 7/14 天材料的旧代码】
-                # 旧逻辑注释存照：
-                # pack_contents = packs.get(str(desc_target)) -> 7/14 天材料直接全量进背包
-                # 新方案：仅发放 param[1] 立即赠品（若有），后续每日配额走系统邮件派发
                 imme_items = periodic_cfg.get("imme_items") or []
                 for rw_id, rw_cnt in imme_items:
                     total_give = int(rw_cnt) * buy_num
                     grant_shop_items([(rw_id, total_give)], source="periodic_gift_imme")
                     give_items.append({"item_id": rw_id, "item_num": total_give})
 
-                # 订阅及首日邮件是必要交付，必须向购买事务传播失败。
+                # Subscription and day-1 mail are required delivery; fail transaction if undelivered
                 actual_desc_id = int(
                     periodic_cfg.get("id") or desc_target or item_target or gid
                 )
@@ -1076,7 +1214,6 @@ class ShopService:
                     is not True
                 ):
                     raise OperationError(9, "周期礼包必要履约失败")
-                # 只通知可选观察者；旧激活订阅已解除，不能再次创建订阅。
                 bus.emit(
                     Events.PERIODIC_GIFT_BUY,
                     ctx,
@@ -1086,164 +1223,51 @@ class ShopService:
                     buy_num=buy_num,
                 )
             elif pack_contents:
-                # 礼包自动解包（优先按组合礼包定义拆包发放）
                 for rw_id, rw_cnt in pack_contents:
                     total_give = int(rw_cnt) * buy_num
                     target_sk = self._resolve_skin_id(rw_id)
                     if target_sk:
-                        hid = skin_map.get(target_sk)
-                        already_owned = False
-                        if self.db:
-                            existing = self.db.query(
-                                "SELECT 1 FROM player_skin_unlocked WHERE uid=? AND skin_id=?",
-                                (uid, target_sk),
-                            )
-                            already_owned = bool(existing)
-                        if already_owned:
-                            # 礼包内重复皮肤自动分解为 1000 移转之辉 (ID 1)
-                            grant_shop_items(
-                                [(1, 1000 * total_give)],
-                                source="skin_duplicate_breakdown",
-                            )
-                            give_items.append(
-                                {"item_id": 1, "item_num": 1000 * total_give}
-                            )
-                        else:
-                            if self.db:
-                                self.db.upsert(
-                                    "player_skin_unlocked",
-                                    uid,
-                                    {
-                                        "skin_id": target_sk,
-                                        "unlock_ts": now,
-                                        "update_ts": now,
-                                    },
-                                    keys=("uid", "skin_id"),
-                                )
-                            if hid:
-                                touched_heroes.add(hid)
-                            give_items.append(
-                                {"item_id": target_sk, "item_num": total_give}
-                            )
+                        self._grant_skin_reward(
+                            uid,
+                            target_sk,
+                            total_give,
+                            skin_map,
+                            now,
+                            grant_shop_items,
+                            touched_heroes,
+                            give_items,
+                        )
                     elif 6000 <= rw_id <= 6999:
-                        already_owned = False
-                        if self.db:
-                            existing = self.db.query(
-                                "SELECT 1 FROM user_scene WHERE uid=? AND scene_id=?",
-                                (uid, rw_id),
-                            )
-                            already_owned = bool(existing)
-                        if already_owned:
-                            # 礼包内重复场景自动分解为 500 移转之辉 (ID 1)
-                            grant_shop_items(
-                                [(1, 500 * total_give)],
-                                source="scene_duplicate_breakdown",
-                            )
-                            give_items.append(
-                                {"item_id": 1, "item_num": 500 * total_give}
-                            )
-                        else:
-                            if self.db:
-                                self.db.upsert(
-                                    "user_scene",
-                                    uid,
-                                    {
-                                        "scene_id": rw_id,
-                                        "lasted_time": 0,
-                                        "obtain_time": now,
-                                        "update_ts": now,
-                                    },
-                                    keys=("uid", "scene_id"),
-                                )
+                        if self._grant_scene_reward(
+                            uid, rw_id, total_give, now, grant_shop_items, give_items
+                        ):
                             touched_scene = True
-                            give_items.append(
-                                {"item_id": rw_id, "item_num": total_give}
-                            )
                     else:
                         grant_shop_items([(rw_id, total_give)], source="shop_buy")
                         give_items.append({"item_id": rw_id, "item_num": total_give})
             elif target_scene:
-                # 单独场景解锁与重复获取分解检测
-                already_owned = False
-                if self.db:
-                    existing = self.db.query(
-                        "SELECT 1 FROM user_scene WHERE uid=? AND scene_id=?",
-                        (uid, target_scene),
-                    )
-                    already_owned = bool(existing)
-                if already_owned:
-                    # 重复场景自动分解为 500 移转之辉 (ID 1)
-                    grant_shop_items(
-                        [(1, 500 * give_num)], source="scene_duplicate_breakdown"
-                    )
-                    give_items.append({"item_id": 1, "item_num": 500 * give_num})
-                else:
-                    if self.db:
-                        self.db.upsert(
-                            "user_scene",
-                            uid,
-                            {
-                                "scene_id": target_scene,
-                                "lasted_time": 0,
-                                "obtain_time": now,
-                                "update_ts": now,
-                            },
-                            keys=("uid", "scene_id"),
-                        )
+                if self._grant_scene_reward(
+                    uid, target_scene, give_num, now, grant_shop_items, give_items
+                ):
                     touched_scene = True
-                    give_items.append({"item_id": target_scene, "item_num": give_num})
             elif target_skin:
-                # 单独换装/皮肤解锁与重复获取分解检测
-                hid = skin_map.get(target_skin)
-                already_owned = False
-                if self.db:
-                    existing = self.db.query(
-                        "SELECT 1 FROM player_skin_unlocked WHERE uid=? AND skin_id=?",
-                        (uid, target_skin),
-                    )
-                    already_owned = bool(existing)
-                if already_owned:
-                    # 重复皮肤自动分解为 1000 移转之辉 (ID 1)
-                    grant_shop_items(
-                        [(1, 1000 * give_num)], source="skin_duplicate_breakdown"
-                    )
-                    give_items.append({"item_id": 1, "item_num": 1000 * give_num})
-                else:
-                    if self.db:
-                        self.db.upsert(
-                            "player_skin_unlocked",
-                            uid,
-                            {
-                                "skin_id": target_skin,
-                                "unlock_ts": now,
-                                "update_ts": now,
-                            },
-                            keys=("uid", "skin_id"),
-                        )
-                    if hid:
-                        touched_heroes.add(hid)
-                    give_items.append({"item_id": target_skin, "item_num": give_num})
+                self._grant_skin_reward(
+                    uid,
+                    target_skin,
+                    give_num,
+                    skin_map,
+                    now,
+                    grant_shop_items,
+                    touched_heroes,
+                    give_items,
+                )
             else:
                 real_target = item_target or give_target or desc_target
                 if real_target:
                     grant_shop_items([(real_target, give_num)], source="shop_buy")
                     give_items.append({"item_id": real_target, "item_num": give_num})
 
-            # 5. 更新限购记录 store_purchase
-            if g.get("_skin_draw_ticket"):
-                nr_ts = 0
-            elif refresh_cycle == 4:
-                nr_ts = tomorrow_5am
-            elif refresh_cycle == 3:
-                nr_ts = get_weekly_mon_5am_ts(now) + 604800
-            elif refresh_cycle == 2:
-                nr_ts = get_next_monthly_5am_ts(now)
-            elif refresh_cycle > 0:
-                nr_ts = now + refresh_cycle * 86400
-            else:
-                nr_ts = 0
-
-            item_sid = int(g.get("shop_id") or sid or 0)
+            nr_ts = self._next_refresh_timestamp(g, refresh_cycle, now, tomorrow_5am)
             if item_sid == sid and sid in NORMAL_SHOP_IDS:
                 pre_purchase_counts.setdefault(gid, bought)
                 if refresh_cycle in (5, 6) and limit_num > 0 and nr_ts:
@@ -1261,7 +1285,8 @@ class ShopService:
                     },
                     keys=("uid", "shop_id", "goods_id"),
                 )
-            owner_shop = int(g.get("shop_id") or 0)
+            if item_sid and item_sid not in touched_shops:
+                touched_shops.append(item_sid)
             purchase_counts[owner_shop] = purchase_counts.get(owner_shop, 0) + buy_num
             if any(
                 InventoryService.classify_item(self.db, reward["item_id"])
@@ -1272,10 +1297,24 @@ class ShopService:
                     furniture_counts.get(owner_shop, 0) + buy_num
                 )
 
-        # 6. 广播 Events.SHOP_BUY
+        return {
+            "give_items": give_items,
+            "cost_items": cost_items,
+            "touched_heroes": touched_heroes,
+            "touched_scene": touched_scene,
+            "granted_equips": granted_equips,
+            "purchase_counts": purchase_counts,
+            "furniture_counts": furniture_counts,
+            "pre_purchase_counts": pre_purchase_counts,
+            "timed_goods": timed_goods,
+            "touched_shops": touched_shops,
+            "has_ticket_purchase": has_ticket_purchase,
+        }
+
+    @staticmethod
+    def _emit_shop_buy_events(ctx, uid, purchase_counts, furniture_counts):
         try:
-            # Use the purchased goods' configured owner, not a client-supplied
-            # shop id. Mixed batches contribute once to each actual shop.
+            # Use the purchased goods' configured owner, not a client-supplied shop id
             for owner_shop, count in purchase_counts.items():
                 bus.emit(
                     Events.SHOP_BUY,
@@ -1288,17 +1327,8 @@ class ShopService:
         except Exception as e:
             logger.error(f"[ShopService] 广播 Events.SHOP_BUY 异常: {e}")
 
-        # 7. 组装响应包
-        p20013 = encode(
-            "sc_20013",
-            {"result": 0, "give_items": give_items, "cost_items": cost_items},
-        )
-        if not p20013:
-            raise ValueError("必要商店购买回执 sc_20013 为空")
-
-        # New equip instances must reach client memory before the purchase
-        # callback reads its inventory. The returned summary is only a record
-        # of the instances created above; do not grant them a second time.
+    @staticmethod
+    def _build_equip_frame(granted_equips):
         equip_list = []
         seen_equip_ids = set()
         for equip in granted_equips:
@@ -1317,31 +1347,15 @@ class ShopService:
                     "race": int(equip.get("race") or 0),
                 }
             )
+        if not equip_list:
+            return None
+        equip_payload = encode("sc_17023", {"equip_list": equip_list})
+        if not equip_payload:
+            raise RuntimeError("商店刻印发放后无法编码 sc_17023 差量帧")
+        return DownFrame(17023, equip_payload)
 
+    def _build_post_purchase_frames(self, uid, touched_heroes, touched_scene):
         frames = []
-        if equip_list:
-            equip_payload = encode("sc_17023", {"equip_list": equip_list})
-            if not equip_payload:
-                raise RuntimeError("商店刻印发放后无法编码 sc_17023 差量帧")
-            frames.append(DownFrame(17023, equip_payload))
-
-        # 滚动限购需要服务端到期时间。弹窗关闭前先同步货架，并保留本单购买前的次数，
-        # 让客户端处理 sc_20013 时只累加一次。普通购买不需要重建货架。
-        if timed_goods:
-            shelf = self.get_single_shop_payload(uid, sid)
-            goods_list = shelf["changed_shop_info"]["goods_list"]
-            if timed_goods.intersection(g["goods_id"] for g in goods_list):
-                for goods in goods_list:
-                    gid = goods["goods_id"]
-                    if gid in pre_purchase_counts:
-                        goods["buy_times"] = pre_purchase_counts[gid]
-                p20005 = encode("sc_20005", shelf)
-                if not p20005:
-                    raise ValueError("必要商店限购时间 sc_20005 为空")
-                frames.append(DownFrame(20005, p20005))
-        frames.append(DownFrame(20013, p20013))
-
-        # 追加 sc_30001 邮件未读红点摘要，若周期礼包下发邮件则即刻点亮邮箱红点
         try:
             import server.engine.generator as _gen
 
@@ -1371,23 +1385,69 @@ class ShopService:
             except Exception:
                 pass
 
+        return frames
+
+    def _buy_goods(self, ctx, uid, shop_id, buy_goods_list, buy_source=0):
+        sid = int(shop_id or 0)
+        batch = self._process_purchase_batch(ctx, uid, sid, buy_goods_list)
+        self._emit_shop_buy_events(
+            ctx, uid, batch["purchase_counts"], batch["furniture_counts"]
+        )
+
+        p20013 = encode(
+            "sc_20013",
+            {
+                "result": 0,
+                "give_items": batch["give_items"],
+                "cost_items": batch["cost_items"],
+            },
+        )
+        if not p20013:
+            raise ValueError("必要商店购买回执 sc_20013 为空")
+
+        frames = []
+        # New equip instances must reach client memory before purchase callback reads inventory
+        equip_frame = self._build_equip_frame(batch["granted_equips"])
+        if equip_frame is not None:
+            frames.append(equip_frame)
+
+        # Keep pre-purchase counts so client-side sc_20013 only increments rolling limits once
+        if batch["timed_goods"]:
+            shelf = self.get_single_shop_payload(uid, sid)
+            goods_list = shelf["changed_shop_info"]["goods_list"]
+            if batch["timed_goods"].intersection(g["goods_id"] for g in goods_list):
+                for goods in goods_list:
+                    gid = goods["goods_id"]
+                    if gid in batch["pre_purchase_counts"]:
+                        goods["buy_times"] = batch["pre_purchase_counts"][gid]
+                p20005 = encode("sc_20005", shelf)
+                if not p20005:
+                    raise ValueError("必要商店限购时间 sc_20005 为空")
+                frames.append(DownFrame(20005, p20005))
+        frames.append(DownFrame(20013, p20013))
+        frames.extend(
+            self._build_post_purchase_frames(
+                uid, batch["touched_heroes"], batch["touched_scene"]
+            )
+        )
+
+        has_ticket_purchase = batch["has_ticket_purchase"]
         try:
             from server.engine.operations import _refresh_frames
 
             refresh = _refresh_frames(ctx, uid, strict=has_ticket_purchase)
             if has_ticket_purchase:
-                # The purchase callback may immediately start the draw.
+                # Purchase callback may immediately start the draw
                 frames[:0] = refresh
             else:
                 frames.extend(refresh)
         except Exception:
             if has_ticket_purchase:
                 raise
-            pass
 
         if hasattr(ctx, "log"):
             ctx.log(
-                f"cs_20012 -> 商店购买 {len(give_items)} 项 (已完成扣费、入库与事件广播)"
+                f"cs_20012 -> 商店购买 {len(batch['give_items'])} 项 (已完成扣费、入库与事件广播)"
             )
 
         return frames

@@ -101,10 +101,13 @@ class VersionChecks(unittest.TestCase):
             ("iPhone", 9, "ios"),
             ("CFNetwork", 7, "ios"),
             ("Android", 9, "android"),
+            ("okhttp/3.10.0", 7, "android"),
             ("Windows", 7, "pc"),
         ):
             with app.test_request_context(
-                "/?channelId=" + str(channel), headers={"User-Agent": agent}
+                "/config?appid=1f3be58a7b7e432a8fa78fa466ec1049&channelId="
+                + str(channel),
+                headers={"User-Agent": agent},
             ):
                 from flask import request
 

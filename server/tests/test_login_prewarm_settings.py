@@ -96,6 +96,12 @@ class LoginPrewarmSettingsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             login_frame_settings.encode_override(40021, {"id_list": [1, 1]})
 
+    def test_recharge_stop_id_is_not_suspended_on_login(self):
+        suspend_lists = login_frame_settings.DEFAULTS[40035]["sys_supend_list"]
+        type1 = next(item for item in suspend_lists if item["type"] == 1)
+        self.assertNotIn(901, type1["id_list"])
+        self.assertIn(902, type1["id_list"])
+
 
 if __name__ == "__main__":
     unittest.main()

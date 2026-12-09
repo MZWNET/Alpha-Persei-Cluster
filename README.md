@@ -14,10 +14,9 @@ Download a package from [GitHub Releases](https://github.com/Mint-ARK/Alpha-Pers
 
 ## Develop from source
 
-The development environment uses direnv, devenv, and uv:
+The development environment uses devenv and uv (`devenv allow` with shell integration, or `devenv shell`):
 
 ```sh
-direnv allow
 devenv shell -- uv sync
 ```
 

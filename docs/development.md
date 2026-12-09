@@ -19,10 +19,9 @@
 
 ## 准备环境
 
-安装 direnv 和 devenv，在仓库根目录执行：
+安装 devenv（配置 Shell 集成后可运行 `devenv allow`），在仓库根目录执行：
 
 ```sh
-direnv allow
 devenv shell -- uv sync
 ```
 

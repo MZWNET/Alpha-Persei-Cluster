@@ -17,224 +17,222 @@ import os
 import re
 import threading
 import time
+from types import SimpleNamespace
+from typing import Any
 
 from server import SERVER_ROOT
 
 logger = logging.getLogger("recharge_service")
 
-# 基础内置充值商品配置（对齐官方 PaymentCfg.lua）
-DEFAULT_PAYMENT_CFG = {
-    # 钻石直购 (Type 1)
-    1: {
-        "id": 1,
-        "cost": 600,
-        "total_point": 6,
-        "type": 1,
-        "product_id": "com.yongshi.tenojo.diamond01",
-        "name": "60移转之花",
-        "diamond": 60,
-    },
-    2: {
-        "id": 2,
-        "cost": 3000,
-        "total_point": 30,
-        "type": 1,
-        "product_id": "com.yongshi.tenojo.diamond02",
-        "name": "300移转之花",
-        "diamond": 300,
-    },
-    3: {
-        "id": 3,
-        "cost": 9800,
-        "total_point": 98,
-        "type": 1,
-        "product_id": "com.yongshi.tenojo.diamond03",
-        "name": "980移转之花",
-        "diamond": 980,
-    },
-    4: {
-        "id": 4,
-        "cost": 19800,
-        "total_point": 198,
-        "type": 1,
-        "product_id": "com.yongshi.tenojo.diamond04",
-        "name": "1980移转之花",
-        "diamond": 1980,
-    },
-    5: {
-        "id": 5,
-        "cost": 32800,
-        "total_point": 328,
-        "type": 1,
-        "product_id": "com.yongshi.tenojo.diamond05",
-        "name": "3280移转之花",
-        "diamond": 3280,
-    },
-    6: {
-        "id": 6,
-        "cost": 64800,
-        "total_point": 648,
-        "type": 1,
-        "product_id": "com.yongshi.tenojo.diamond06",
-        "name": "6480移转之花",
-        "diamond": 6480,
-    },
-    # 恒定观测 (月卡 Type 2)
-    7: {
-        "id": 7,
-        "cost": 3000,
-        "total_point": 30,
-        "type": 2,
-        "product_id": "com.yongshi.tenojo.monthcard",
-        "name": "月卡",
-        "diamond": 300,
-    },
-    101: {
-        "id": 101,
-        "cost": 3000,
-        "total_point": 30,
-        "type": 2,
-        "product_id": "com.yongshi.tenojo.monthlycard",
-        "name": "恒定观测",
-        "diamond": 300,
-    },
-    111: {
-        "id": 111,
-        "cost": 2100,
-        "total_point": 21,
-        "type": 2,
-        "product_id": "com.yongshi.tenojo.monthlycardreturn",
-        "name": "恒定观测-特权折扣",
-        "diamond": 300,
-    },
-    241: {
-        "id": 241,
-        "cost": 2700,
-        "total_point": 27,
-        "type": 2,
-        "product_id": "com.yongshi.tenojo.monthlycardsale01",
-        "name": "恒定观测-9折",
-        "diamond": 300,
-    },
-    242: {
-        "id": 242,
-        "cost": 2400,
-        "total_point": 24,
-        "type": 2,
-        "product_id": "com.yongshi.tenojo.monthlycardsale02",
-        "name": "恒定观测-8折",
-        "diamond": 300,
-    },
-    243: {
-        "id": 243,
-        "cost": 2100,
-        "total_point": 21,
-        "type": 2,
-        "product_id": "com.yongshi.tenojo.monthlycardsale03",
-        "name": "恒定观测-7折",
-        "diamond": 300,
-    },
-    # 战令 / 合约 (Passport Type 3)
-    8: {
-        "id": 8,
-        "cost": 6800,
-        "total_point": 68,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.passport01",
-        "name": "基础合约",
-        "diamond": 0,
-    },
-    9: {
-        "id": 9,
-        "cost": 12800,
-        "total_point": 128,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.passport02",
-        "name": "进阶合约",
-        "diamond": 0,
-    },
-    201: {
-        "id": 201,
-        "cost": 6800,
-        "total_point": 68,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.battlepass01",
-        "name": "进阶合约",
-        "diamond": 0,
-    },
-    202: {
-        "id": 202,
-        "cost": 12800,
-        "total_point": 128,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.battlepass02",
-        "name": "深度合约",
-        "diamond": 0,
-    },
-    203: {
-        "id": 203,
-        "cost": 6000,
-        "total_point": 60,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.battlepass03",
-        "name": "进阶合约升级",
-        "diamond": 0,
-    },
-    211: {
-        "id": 211,
-        "cost": 4700,
-        "total_point": 47,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.battlepassreturn01",
-        "name": "进阶合约-特权折扣",
-        "diamond": 0,
-    },
-    212: {
-        "id": 212,
-        "cost": 8900,
-        "total_point": 89,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.battlepassreturn02",
-        "name": "深度合约-特权折扣",
-        "diamond": 0,
-    },
-    213: {
-        "id": 213,
-        "cost": 4200,
-        "total_point": 42,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.battlepassreturn03",
-        "name": "进阶合约升级-特权折扣",
-        "diamond": 0,
-    },
-    221: {
-        "id": 221,
-        "cost": 4700,
-        "total_point": 47,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.battlepasscollab01",
-        "name": "联动进阶合约",
-        "diamond": 0,
-    },
-    222: {
-        "id": 222,
-        "cost": 10700,
-        "total_point": 107,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.battlepasscollab02",
-        "name": "联动深度合约",
-        "diamond": 0,
-    },
-    223: {
-        "id": 223,
-        "cost": 6000,
-        "total_point": 60,
-        "type": 3,
-        "product_id": "com.yongshi.tenojo.battlepasscollab03",
-        "name": "联动进阶合约升级",
-        "diamond": 0,
-    },
+_PAYMENT_SPECS: tuple[tuple[int, int, int, int, str, str, int], ...] = (
+    # Shifted Flowers (Type 1)
+    (1, 600, 6, 1, "com.yongshi.tenojo.diamond01", "60移转之花", 60),
+    (2, 3000, 30, 1, "com.yongshi.tenojo.diamond02", "300移转之花", 300),
+    (3, 9800, 98, 1, "com.yongshi.tenojo.diamond03", "980移转之花", 980),
+    (4, 19800, 198, 1, "com.yongshi.tenojo.diamond04", "1980移转之花", 1980),
+    (5, 32800, 328, 1, "com.yongshi.tenojo.diamond05", "3280移转之花", 3280),
+    (6, 64800, 648, 1, "com.yongshi.tenojo.diamond06", "6480移转之花", 6480),
+    # Monthly Card (Type 2)
+    (7, 3000, 30, 2, "com.yongshi.tenojo.monthcard", "月卡", 300),
+    (101, 3000, 30, 2, "com.yongshi.tenojo.monthlycard", "恒定观测", 300),
+    (
+        111,
+        2100,
+        21,
+        2,
+        "com.yongshi.tenojo.monthlycardreturn",
+        "恒定观测-特权折扣",
+        300,
+    ),
+    (241, 2700, 27, 2, "com.yongshi.tenojo.monthlycardsale01", "恒定观测-9折", 300),
+    (242, 2400, 24, 2, "com.yongshi.tenojo.monthlycardsale02", "恒定观测-8折", 300),
+    (243, 2100, 21, 2, "com.yongshi.tenojo.monthlycardsale03", "恒定观测-7折", 300),
+    # Battle Pass (Type 3)
+    (8, 6800, 68, 3, "com.yongshi.tenojo.passport01", "基础合约", 0),
+    (9, 12800, 128, 3, "com.yongshi.tenojo.passport02", "进阶合约", 0),
+    (201, 6800, 68, 3, "com.yongshi.tenojo.battlepass01", "进阶合约", 0),
+    (202, 12800, 128, 3, "com.yongshi.tenojo.battlepass02", "深度合约", 0),
+    (203, 6000, 60, 3, "com.yongshi.tenojo.battlepass03", "进阶合约升级", 0),
+    (211, 4700, 47, 3, "com.yongshi.tenojo.battlepassreturn01", "进阶合约-特权折扣", 0),
+    (212, 8900, 89, 3, "com.yongshi.tenojo.battlepassreturn02", "深度合约-特权折扣", 0),
+    (
+        213,
+        4200,
+        42,
+        3,
+        "com.yongshi.tenojo.battlepassreturn03",
+        "进阶合约升级-特权折扣",
+        0,
+    ),
+    (221, 4700, 47, 3, "com.yongshi.tenojo.battlepasscollab01", "联动进阶合约", 0),
+    (222, 10700, 107, 3, "com.yongshi.tenojo.battlepasscollab02", "联动深度合约", 0),
+    (223, 6000, 60, 3, "com.yongshi.tenojo.battlepasscollab03", "联动进阶合约升级", 0),
+    (
+        231,
+        3200,
+        32,
+        3,
+        "com.yongshi.tenojo.battlepasscollabreturn01",
+        "联动进阶合约-回归",
+        0,
+    ),
+    (
+        232,
+        7400,
+        74,
+        3,
+        "com.yongshi.tenojo.battlepasscollabreturn02",
+        "联动深度合约-回归",
+        0,
+    ),
+    (
+        233,
+        4200,
+        42,
+        3,
+        "com.yongshi.tenojo.battlepasscollabreturn03",
+        "联动进阶合约升级-回归",
+        0,
+    ),
+    (251, 6100, 61, 3, "com.yongshi.tenojo.battlepasssale01", "进阶合约-9折", 0),
+    (252, 5400, 54, 3, "com.yongshi.tenojo.battlepasssale02", "进阶合约-8折", 0),
+    (253, 4700, 47, 3, "com.yongshi.tenojo.battlepasssale03", "进阶合约-7折", 0),
+    (
+        261,
+        11500,
+        115,
+        3,
+        "com.yongshi.tenojo.battlepasshighlevelsale01",
+        "深度合约-9折",
+        0,
+    ),
+    (
+        262,
+        10200,
+        102,
+        3,
+        "com.yongshi.tenojo.battlepasshighlevelsale02",
+        "深度合约-8折",
+        0,
+    ),
+    (
+        263,
+        8900,
+        89,
+        3,
+        "com.yongshi.tenojo.battlepasshighlevelsale03",
+        "深度合约-7折",
+        0,
+    ),
+    (
+        271,
+        5400,
+        54,
+        3,
+        "com.yongshi.tenojo.battlepassupgradesale01",
+        "进阶合约升级-9折",
+        0,
+    ),
+    (
+        272,
+        4800,
+        48,
+        3,
+        "com.yongshi.tenojo.battlepassupgradesale02",
+        "进阶合约升级-8折",
+        0,
+    ),
+    (
+        273,
+        4200,
+        42,
+        3,
+        "com.yongshi.tenojo.battlepassupgradesale03",
+        "进阶合约升级-7折",
+        0,
+    ),
+    # Regression & New Server Battle Pass (Type 6 / 7)
+    (601, 3000, 30, 6, "com.yongshi.tenojo.battlepass04", "回归福利", 0),
+    (701, 3000, 30, 7, "com.yongshi.tenojo.battlepass05", "进阶补给", 0),
+    # Skins & Giftboxes (Type 4)
+    (
+        1037011,
+        12800,
+        128,
+        4,
+        "com.yongshi.tenojo.skin1037011",
+        "夜之寄生·霍德尔女仆皮肤折后价",
+        0,
+    ),
+    (
+        1037012,
+        19800,
+        198,
+        4,
+        "com.yongshi.tenojo.skin1037012",
+        "夜之寄生·霍德尔女仆皮肤原价",
+        0,
+    ),
+    (4000068, 6800, 68, 4, "com.yongshi.tenojo.skin4000068", "68元皮肤券", 0),
+    (4000098, 9800, 98, 4, "com.yongshi.tenojo.skin4000098", "98元皮肤券", 0),
+    (4000128, 12800, 128, 4, "com.yongshi.tenojo.skin4000128", "128元皮肤券", 0),
+    (4000168, 16800, 168, 4, "com.yongshi.tenojo.skin4000168", "168元皮肤券", 0),
+    (4000198, 19800, 198, 4, "com.yongshi.tenojo.skin4000198", "198元皮肤券", 0),
+    (4100006, 600, 6, 4, "com.yongshi.tenojo.giftbox4100006", "6元礼包", 0),
+    (4100012, 1200, 12, 4, "com.yongshi.tenojo.giftbox4100012", "12元礼包", 0),
+    (4100030, 3000, 30, 4, "com.yongshi.tenojo.giftbox4100030", "30元礼包", 0),
+    (4100060, 6000, 60, 4, "com.yongshi.tenojo.giftbox4100060", "60元礼包", 0),
+    (4100068, 6800, 68, 4, "com.yongshi.tenojo.giftbox4100068", "68元礼包", 0),
+    (4100098, 9800, 98, 4, "com.yongshi.tenojo.giftbox4100098", "98元礼包", 0),
+    (4100128, 12800, 128, 4, "com.yongshi.tenojo.giftbox4100128", "128元礼包", 0),
+    (4100168, 16800, 168, 4, "com.yongshi.tenojo.giftbox4100168", "168元礼包", 0),
+    (4100198, 19800, 198, 4, "com.yongshi.tenojo.giftbox4100198", "198元礼包", 0),
+    (4100328, 32800, 328, 4, "com.yongshi.tenojo.giftbox4100328", "328元礼包", 0),
+    (9000039, 3900, 39, 4, "com.yongshi.tenojo.test1", "付费商店原价显示", 0),
+    (9000061, 6100, 61, 4, "com.yongshi.tenojo.test2", "付费商店原价显示", 0),
+    (9000100, 10000, 100, 4, "com.yongshi.tenojo.test5", "付费商店原价显示", 0),
+    (9000170, 17000, 170, 4, "com.yongshi.tenojo.test6", "付费商店原价显示", 0),
+    (9000200, 20000, 200, 4, "com.yongshi.tenojo.test3", "付费商店原价显示", 0),
+    (9000280, 28000, 280, 4, "com.yongshi.tenojo.test7", "付费商店原价显示", 0),
+    (9000400, 40000, 400, 4, "com.yongshi.tenojo.test8", "付费商店原价显示", 0),
+    (9000540, 54000, 540, 4, "com.yongshi.tenojo.test4", "付费商店原价显示", 0),
+    (9000600, 60000, 600, 4, "com.yongshi.tenojo.test9", "付费商店原价显示", 0),
+    (16000041, 6800, 68, 4, "com.yongshi.tenojo.giftbox16000041", "测试礼包折后价", 0),
+    (16000042, 9800, 98, 4, "com.yongshi.tenojo.giftbox16000042", "测试礼包原价", 0),
+    # AppStore Pack (Type 5) & Oath Rings (Type 8)
+    (5000001, 600, 6, 5, "com.yongshi.tenojo.cdkey1", "AppStore专属礼包", 0),
+    (4171001, 4900, 49, 8, "com.yongshi.tenojo.ring", "誓约之戒", 0),
+    (4171002, 2900, 29, 8, "com.yongshi.tenojo.ringsale01", "誓约之戒折扣价", 0),
+)
+
+DEFAULT_PAYMENT_CFG: dict[int, dict[str, Any]] = {
+    pid: {
+        "id": pid,
+        "cost": cost,
+        "total_point": total_point,
+        "type": ptype,
+        "product_id": product_id,
+        "name": name,
+        "diamond": diamond,
+    }
+    for pid, cost, total_point, ptype, product_id, name, diamond in _PAYMENT_SPECS
 }
+
+_FULL_BATTLEPASS_PAYMENT_IDS = frozenset((9, 202, 212, 222, 232, 261, 262, 263))
+_UPGRADE_BATTLEPASS_PAYMENT_IDS = frozenset((203, 213, 223, 233, 271, 272, 273))
+_ORDER_PLATFORM = {"ios": (7, 2), "pc": (9, 4)}
+
+
+def _credit_paid_flowers(db, uid: int, amount: int, client_platform: str | None) -> int:
+    flower_id = 30 if client_platform == "ios" else 31
+    db.add_currency(uid, flower_id, amount)
+    db.set_currency(
+        uid,
+        5,
+        db.get_item_num(uid, 30) + db.get_item_num(uid, 31) + db.get_item_num(uid, 32),
+    )
+    return flower_id
+
 
 # 基础内置累计充值档位配置（对齐官方 TotalRechargeCfg.lua）
 DEFAULT_TOTAL_RECHARGE_CFG = {
@@ -453,9 +451,10 @@ class RechargeService:
                         ptype = int(type_m.group(1)) if type_m else 1
                         name = name_m.group(1) if name_m else ""
                         d_amount = 0
-                        dm = re.search(r"(\d+)", name)
-                        if dm:
-                            d_amount = int(dm.group(1))
+                        if ptype in (1, 2):
+                            dm = re.search(r"(\d+)", name)
+                            if dm:
+                                d_amount = 300 if ptype == 2 else int(dm.group(1))
                         if pid not in self.payment_cfg:
                             self.payment_cfg[pid] = {
                                 "id": pid,
@@ -503,36 +502,61 @@ class RechargeService:
         shop_id: int = 0,
         buy_id: int = 0,
         log=print,
+        *,
+        ctx=None,
+        client_platform: str | None = None,
+        tickets=None,
     ) -> dict:
-        """
-        核心支付发货处理函数：
-        1. 发放对应物品（移转之辉/月卡/礼包），支持首充双倍；
-        2. 累加玩家 total_recharge_num 与 time_limit_recharge_num；
-        3. 构建符合 order_net_rec 协议之回执并返回 rewards 列表。
-        """
         import uuid
 
         now_ts = int(time.time())
         num = max(1, int(num or 1))
         cfg = self.get_payment_cfg(goods_id)
         order_id = f"ORDER_{now_ts}_{uuid.uuid4().hex[:12]}"
-        cost_cents = int(cfg.get("cost") or 600) * num
+        unit_cents = int(cfg.get("cost") or 600)
+        cost_cents = unit_cents * num
+        platform = (
+            client_platform
+            if client_platform is not None
+            else getattr(ctx, "client_platform", None)
+        )
 
         recharge_data = db.get_user_recharge(uid)
         first_ids = set(recharge_data.get("first_recharge_ids") or [])
-        is_first = (goods_id not in first_ids) and (cfg.get("type") == 1)
+        buy_id_int = int(buy_id or 0)
+        is_first = (
+            buy_id_int <= 0 and goods_id not in first_ids and cfg.get("type") == 1
+        )
 
         rewards = []
+        extra_frames = []
+        target_pay_level = 0
 
-        # 1. 钻石直购发货
-        if cfg.get("type") == 1:
+        if buy_id_int > 0:
+            from server.domains.commerce.shop import ShopService
+
+            shop_ctx = (
+                ctx
+                if ctx is not None
+                else SimpleNamespace(db=db, client_platform=platform, log=log)
+            )
+            fulfilled = ShopService.get_instance(db=db).fulfill_rmb_goods(
+                shop_ctx,
+                uid,
+                shop_id=int(shop_id or 0),
+                buy_id=buy_id_int,
+                buy_num=num,
+                tickets=tickets,
+            )
+            rewards.extend(fulfilled["rewards"])
+            extra_frames.extend(fulfilled["extra_frames"])
+        elif cfg.get("type") == 1:
             base_diamond = int(cfg.get("diamond") or 60) * num
             if is_first:
-                # 触发首充双倍！额外赠送等量移转之花
                 bonus_diamond = base_diamond
                 total_diamond = base_diamond + bonus_diamond
                 first_ids.add(goods_id)
-                recharge_data["first_recharge_ids"] = sorted(list(first_ids))
+                recharge_data["first_recharge_ids"] = sorted(first_ids)
                 log(
                     f"[PAY] 触发首充双倍！商品 goods_id={goods_id}, 基础={base_diamond}, 首充额外={bonus_diamond}, 总计={total_diamond} 移转之花"
                 )
@@ -542,18 +566,9 @@ class RechargeService:
                     f"[PAY] 充值直购发货: goods_id={goods_id}, 到账 {total_diamond} 移转之花"
                 )
 
-            # 写入数据库货币表 (ID=30 iOS充值移转之花, 并联动维护 ID=5 移转之花总和)
-            db.add_currency(uid, 30, total_diamond)
-            try:
-                c30 = db.get_item_num(uid, 30)
-                c31 = db.get_item_num(uid, 31)
-                c32 = db.get_item_num(uid, 32)
-                db.set_currency(uid, 5, c30 + c31 + c32)
-            except Exception:
-                pass
-            rewards.append({"id": 30, "num": total_diamond})
+            flower_id = _credit_paid_flowers(db, uid, total_diamond, platform)
+            rewards.append({"id": flower_id, "num": total_diamond})
 
-            # 联动新手活动首充
             try:
                 n_act = db.get_newbie_activity(uid)
                 n_up = {}
@@ -561,7 +576,7 @@ class RechargeService:
                     n_up["fr_first_gear"] = 1
                     n_up["fr_new6"] = 1
                 cur_pts = int(recharge_data.get("total_recharge_num") or 0)
-                this_pts = int(cfg.get("total_point") or (cost_cents // 100))
+                this_pts = int(cfg.get("total_point") or (unit_cents // 100)) * num
                 if (
                     this_pts >= 18 or cur_pts + this_pts >= 18 or cost_cents >= 1800
                 ) and not n_act.get("fr_second_gear"):
@@ -572,16 +587,14 @@ class RechargeService:
             except Exception as _ne:
                 log(f"[PAY] 新手首充联动异常: {_ne}")
 
-        # 2. 月卡购买发货 (恒定观测)
         elif cfg.get("type") == 2:
             from server.domains.commerce.entitlements import before_small_purchase
 
             before_small_purchase(db, uid, now_ts)
             card_diamond = int(cfg.get("diamond") or 300) * num
-            db.add_currency(uid, 1, card_diamond)
-            rewards.append({"id": 1, "num": card_diamond})
+            flower_id = _credit_paid_flowers(db, uid, card_diamond, platform)
+            rewards.append({"id": flower_id, "num": card_diamond})
 
-            # 月卡到期时间增加 30 天
             m_rows = db.query("SELECT * FROM month_card WHERE uid=?", (uid,))
             cur_dead = (
                 int(m_rows[0].get("monthly_card_timestamp") or 0) if m_rows else 0
@@ -599,10 +612,9 @@ class RechargeService:
                 },
             )
             log(
-                f"[PAY] 月卡充值成功: 到账 {card_diamond} 移转之辉, 月卡有效期延长至 {new_dead}"
+                f"[PAY] 月卡充值成功: 到账 {card_diamond} 移转之花({flower_id}), 月卡有效期延长至 {new_dead}"
             )
 
-            # 联动新手活动月卡角色奖励
             try:
                 n_act = db.get_newbie_activity(uid)
                 if not n_act.get("mc_flag"):
@@ -612,21 +624,18 @@ class RechargeService:
             except Exception as _me:
                 log(f"[PAY] 新手月卡联动异常: {_me}")
 
-        # 3. 战令 / 合约 (Passport / BattlePass)
         elif cfg.get("type") == 3:
-            is_full = goods_id in (202, 212, 222, 261, 262, 263, 9)
-            is_upgrade = goods_id in (203, 213, 223, 271, 272, 273)
+            is_full = goods_id in _FULL_BATTLEPASS_PAYMENT_IDS
+            is_upgrade = goods_id in _UPGRADE_BATTLEPASS_PAYMENT_IDS
             target_pay_level = 202 if (is_full or is_upgrade) else 201
             from server.domains.commerce.entitlements import update_rights
 
             update_rights(db, uid, {"pay_level": target_pay_level}, now_ts)
             log(f"[PAY] 战令/合约购买成功: pay_level 设置为 {target_pay_level}")
 
-            # 若为深度合约或升级，附赠 10 级战令经验 (10,000点) 与专属额外奖励 (BattlePassListCfg[20032])
             if is_full or is_upgrade:
                 log("[PAY] 深度合约本期额外赠礼由邮件发放，同期只发一次")
 
-            # 联动新手活动战令奖励
             try:
                 n_act = db.get_newbie_activity(uid)
                 if n_act.get("bp_reward") == 0:
@@ -634,16 +643,14 @@ class RechargeService:
             except Exception as _be:
                 log(f"[PAY] 新手战令联动异常: {_be}")
 
-        # 4. 其他道具或通用发货
         else:
             base_diamond = int(cfg.get("diamond") or 0) * num
             if base_diamond > 0:
                 db.add_currency(uid, 1, base_diamond)
                 rewards.append({"id": 1, "num": base_diamond})
 
-        # 5. 累计充值积分累加 (以元/积分 total_point 为单位，对齐 TotalRechargeCfg.lua)
-        cost_cents = int(cfg.get("cost") or 600) * num
-        total_pt = int(cfg.get("total_point") or (cost_cents // 100)) * num
+        unit_pt = int(cfg.get("total_point") or (unit_cents // 100))
+        total_pt = unit_pt * num
         recharge_data["total_recharge_num"] += total_pt
         recharge_data["time_limit_recharge_num"] += total_pt
         db.save_user_recharge(uid, recharge_data)
@@ -651,13 +658,12 @@ class RechargeService:
             f"[PAY] 累计充值更新: +{total_pt} 积分(元), 当前累充总额={recharge_data['total_recharge_num']} 积分(元)"
         )
 
-        # 6. 全局 EventBus 广播
         try:
             from server.engine.event_bus import Events, bus
 
             bus.emit(
                 Events.RECHARGE_SUCCESS,
-                ctx=None,
+                ctx=ctx,
                 uid=uid,
                 goods_id=goods_id,
                 cost_cents=cost_cents,
@@ -667,23 +673,23 @@ class RechargeService:
             if is_first:
                 bus.emit(
                     Events.FIRST_RECHARGE_TRIGGER,
-                    ctx=None,
+                    ctx=ctx,
                     uid=uid,
                     goods_id=goods_id,
                     cost_cents=cost_cents,
                 )
-            if cfg.get("type") == 2:
+            if buy_id_int <= 0 and cfg.get("type") == 2:
                 bus.emit(
                     Events.MONTHLY_CARD_TRIGGER,
-                    ctx=None,
+                    ctx=ctx,
                     uid=uid,
                     goods_id=goods_id,
                     days=30,
                 )
-            if cfg.get("type") == 3:
+            if buy_id_int <= 0 and cfg.get("type") == 3:
                 bus.emit(
                     Events.PASSPORT_BUY_TRIGGER,
-                    ctx=None,
+                    ctx=ctx,
                     uid=uid,
                     goods_id=goods_id,
                     pay_level=target_pay_level,
@@ -691,6 +697,7 @@ class RechargeService:
         except Exception as _ee:
             log(f"[PAY] EventBus 广播异常: {_ee}")
 
+        channel, order_platform = _ORDER_PLATFORM.get(platform or "", (7, 0))
         order_struct = {
             "order_id": order_id,
             "goods_id": goods_id,
@@ -698,12 +705,12 @@ class RechargeService:
             "value": int(cost_cents or 0),
             "sign": "sandbox_mock_sign",
             "state": 1,
-            "channel": 7,  # 7 = iOS
-            "platform": 2,  # 2 = iOS
+            "channel": channel,
+            "platform": order_platform,
             "create_timestamp": now_ts,
             "extra_data": "{}",
             "shop_id": int(shop_id or 0),
-            "shop_goods_id": int(buy_id or 0),
+            "shop_goods_id": buy_id_int,
             "is_web_recharge": True,
         }
 
@@ -711,6 +718,7 @@ class RechargeService:
             "result": 0,
             "order": order_struct,
             "reward": rewards,
+            "extra_frames": extra_frames,
             "total_recharge_num": recharge_data["total_recharge_num"],
             "first_recharge_ids": recharge_data["first_recharge_ids"],
             "goods_type": cfg.get("type", 1),

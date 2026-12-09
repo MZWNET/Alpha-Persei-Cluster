@@ -14,10 +14,9 @@
 
 ## 源码开发
 
-开发环境使用 direnv、devenv 和 uv：
+开发环境使用 devenv 和 uv（配置 Shell 集成后可运行 `devenv allow`，或直接运行 `devenv shell`）：
 
 ```sh
-direnv allow
 devenv shell -- uv sync
 ```
 

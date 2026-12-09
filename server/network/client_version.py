@@ -69,7 +69,7 @@ def http_platform(request, *, default="pc"):
         value in agent for value in ("iphone", "ipad", "darwin", "ios", "cfnetwork")
     ):
         return "ios"
-    if "android" in agent:
+    if "android" in agent or "okhttp" in agent:
         return "android"
     if "windows" in agent:
         return "pc"

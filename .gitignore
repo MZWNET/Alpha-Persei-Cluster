@@ -43,11 +43,12 @@ __pycache__/
 venv/
 .venv/
 
-# Devenv & direnv
+# Devenv
 .devenv*
 devenv.local.nix
 devenv.local.yaml
-.direnv
+.mcp.json
+.agents/plugins/devenv
 .pre-commit-config.yaml
 
 # WinUI 3 / .NET Build Artifacts & User State

@@ -799,16 +799,28 @@ class RequestGSPayOp(Operation):
             shop_id=shop_id,
             buy_id=buy_id,
             log=ctx.log,
+            ctx=ctx,
+            client_platform=getattr(ctx, "client_platform", None),
+            tickets=data.get("ticket"),
         )
 
     def respond(self, result, data, ctx):
         is_month_card = result.get("goods_type") == 2
+        # Skip native mobile GameToSDK.Pay cashier while delivering via sc_34009
+        ack_result = (
+            50007 if getattr(ctx, "client_platform", None) in ("android", "ios") else 0
+        )
         p34011 = (
-            ctx.codec_encode("sc_34011", {"result": 0, "order": result["order"]}) or b""
+            ctx.codec_encode(
+                "sc_34011", {"result": ack_result, "order": result["order"]}
+            )
+            or b""
         )
         if is_month_card and not p34011:
             raise ValueError("月卡交付必要回执sc_34011为空")
-        frames = [DownFrame(self.sc, p34011)]
+        extra_frames = list(result.get("extra_frames") or [])
+        extra_cmds = {f.cmd for f in extra_frames}
+        frames = [DownFrame(self.sc, p34011), *extra_frames]
         try:
             p34009 = ctx.codec_encode(
                 "sc_34009",
@@ -834,7 +846,6 @@ class RequestGSPayOp(Operation):
                 raise ValueError("月卡交付必要状态sc_34023为空")
             frames.append(DownFrame(34023, bytes(p34023)))
 
-        # 同步推送最新的累充状态 (sc_34007)、首充双倍状态 (sc_34021) 与新手充值状态 (sc_59009)
         try:
             target_uid = self.uid or getattr(ctx, "uid", 0)
             import server.domains.commerce.recharge as recharge_service
@@ -855,32 +866,28 @@ class RequestGSPayOp(Operation):
             )
             if p59009:
                 frames.append(DownFrame(59009, p59009))
-            if result.get("goods_type") in (2, 3) and ctx.generator is not None:
-                for cmd in (30001,):
-                    payload = ctx.generator.gen_payload(cmd, uid=target_uid, db=ctx.db)
-                    if not payload:
-                        raise ValueError(f"充值权益刷新sc_{cmd}为空")
-                    frames.append(DownFrame(cmd, payload))
-            # 实时推送最新货币列表 sc_15009 (确保战令经验 14、移转之花 30 即刻到账生效)
+            if (
+                result.get("goods_type") in (2, 3)
+                and 30001 not in extra_cmds
+                and ctx.generator is not None
+            ):
+                p30001 = ctx.generator.gen_payload(30001, uid=target_uid, db=ctx.db)
+                if not p30001:
+                    raise ValueError("充值权益刷新sc_30001为空")
+                frames.append(DownFrame(30001, p30001))
             if ctx.generator is not None:
                 p15009 = ctx.generator.gen_payload(15009, uid=target_uid, db=ctx.db)
                 if p15009:
                     frames.append(DownFrame(15009, p15009))
-            # 若购买的是战令/合约 (Type 3)，即时推送最新的战令状态 sc_34031
-            if (
-                result.get("goods_type") == 3
-                or result.get("order", {}).get("goods_id")
-                in (8, 9, 201, 202, 203, 211, 212, 213, 221, 222, 223)
-            ) and ctx.generator is not None:
+            if result.get("goods_type") == 3 and ctx.generator is not None:
                 p34031 = ctx.generator.gen_payload(34031, uid=target_uid, db=ctx.db)
                 if p34031:
                     frames.append(DownFrame(34031, p34031))
-            # 若发货奖励中包含场景背景，即时推送 sc_32009
             has_scene = any(
                 (6000 <= int(it.get("id") or 0) <= 6999)
                 for it in result.get("reward", [])
             )
-            if has_scene and ctx.generator is not None:
+            if has_scene and 32009 not in extra_cmds and ctx.generator is not None:
                 p32009 = ctx.generator.gen_payload(32009, uid=target_uid, db=ctx.db)
                 if p32009:
                     frames.append(DownFrame(32009, p32009))

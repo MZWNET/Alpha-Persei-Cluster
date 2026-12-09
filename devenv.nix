@@ -15,10 +15,7 @@
         enable = true;
         sync.enable = true;
       };
-      lsp = {
-        enable = true;
-        package = pkgs.ty;
-      };
+      lsp.package = pkgs.ty;
     };
     dotnet = {
       enable = true;
@@ -28,18 +25,23 @@
     javascript = {
       enable = true;
       package = pkgs.node-bin.lts;
-      nodejs.enable = true;
       pnpm = {
         enable = true;
         package = lib.defaultTo pkgs.pnpm-bin.latest (pkgs.pnpm-bin.fromProject ./server/web);
       };
-      lsp.enable = true;
+      lsp.enable = false;
     };
     typescript = {
       enable = true;
-      lsp.enable = true;
+      lsp.enable = false;
     };
   };
+
+  packages = with pkgs; [
+    oxfmt
+    oxlint
+    ruff
+  ];
 
   scripts.pnpm-up.exec = let
     major = lib.versions.major config.languages.javascript.pnpm.package.version;
@@ -51,13 +53,27 @@
     ${lib.getExe latestInMajor} install --lockfile-only --pm-on-fail=download
   '';
 
+  files = let
+    mcpServers.devenv = {
+      command = "devenv";
+      args = ["mcp"];
+    };
+  in {
+    ".mcp.json".json = {inherit mcpServers;};
+    ".agents/plugins/devenv/plugin.json".json.name = "devenv";
+    ".agents/plugins/devenv/mcp_config.json".json = {inherit mcpServers;};
+  };
+
   enterTest = ''
     python --version
     uv --version
     ruff --version
-    command -v ty
+    ty --version
     dotnet --version
     node --version
     pnpm --version
+    tsc --version
+    oxlint --version
+    oxfmt --version
   '';
 }

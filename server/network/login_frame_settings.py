@@ -16,7 +16,7 @@ FRAME_NAMES = {
     30099: "游戏公告",
 }
 DEFAULTS: dict[int, dict[str, Any]] = {
-    40035: {"sys_supend_list": [{"type": 1, "id_list": [901, 902]}, {"type": 3}]},
+    40035: {"sys_supend_list": [{"type": 1, "id_list": [902]}, {"type": 3}]},
     12019: {"gift_limit": False},
     40021: {"id_list": [15, 7, 6, 5, 3, 2, 1]},
     40033: {"media_list": [1, 2, 3]},
