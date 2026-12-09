@@ -1274,19 +1274,11 @@ def evaluate_three_star(stage_id, win, b_info, heroes):
 
 def _advance_stage(db, uid, dest, star_achieved=None, times=1):
     """通关推进：委托给 StageService 统管领域服务，自动识别主线/支线/剧情，合并星级，广播事件总线。"""
-    try:
-        from server.domains.chapters.stage import StageService
+    from server.domains.chapters.stage import StageService
 
-        svc = StageService.get_instance(db=db)
-        new_ct, _, _ = svc.pass_stage(uid, dest, win_stars=star_achieved, times=times)
-        return new_ct
-    except Exception as e:
-        import logging
-
-        logging.getLogger("middleware").warning(
-            f"[_advance_stage] StageService pass_stage 异常: {e}"
-        )
-        return 1
+    svc = StageService.get_instance(db=db)
+    new_ct, _, _ = svc.pass_stage(uid, dest, win_stars=star_achieved, times=times)
+    return new_ct
 
 
 # ---- cs_54030/cs_54038 common_info 解析（codec schema 驱动） ----
@@ -2063,6 +2055,22 @@ def _settle_frames(
         normal_record(ctx.db, uid, normal_identity, star_achieved, win)
 
     if win:
+        advances_chapter_stage = bool(
+            dest
+            and not sweep
+            and ctx.db is not None
+            and not teach_type
+            and not is_mythic_final
+            and not is_boss_normal
+            and not is_boss_advance
+            and not is_equip_seizure
+            and not is_polyhedron
+        )
+        if advances_chapter_stage:
+            from server.domains.new_player.service import enabled, stage_available
+
+            if enabled(ctx.db, uid) and not stage_available(ctx.db, uid, dest_int):
+                raise ValueError("关卡尚未解锁")
         first_clear = (
             False
             if sweep
@@ -2400,13 +2408,7 @@ def _settle_frames(
                 teach_service.pass_stage(
                     ctx, uid, dest_int, stage_type, star_achieved, times=times
                 )
-            elif (
-                not is_mythic_final
-                and not is_boss_normal
-                and not is_boss_advance
-                and not is_equip_seizure
-                and not is_polyhedron
-            ):
+            elif advances_chapter_stage:
                 _advance_stage(ctx.db, uid, dest, star_achieved=star_achieved)
                 try:
                     from server.domains.chapters.plot import sync_chapter19_tasks
@@ -2662,15 +2664,16 @@ def _settle_frames(
 
             if (
                 dest
-                and dest < 2000000
+                and not is_rogue_team
                 and not is_mythic_final
                 and not is_boss_normal
                 and not is_boss_advance
                 and not is_core_verification
                 and not is_core_verification_cl
                 and not is_polyhedron
+                and StageService.get_instance(db=ctx.db).is_plot_stage(dest_int)
             ):
-                # 24009 章节进度（仅主线/剧情关卡推送）
+                # 24009 章节进度（主线与支线剧情关卡统一推送）
                 try:
                     p = ctx.generator.gen_payload(24009, uid=uid, db=ctx.db)
                     if p:
@@ -3130,7 +3133,12 @@ def _boss_period_rejection(ctx, uid, bid, dest, reason):
 
 def h_54034(req, ctx):
     """剧情战斗入口 → sc_54035（result=0 + battle_id f2 varint）。会话登记供结算。"""
-    dest = _pkt_session_id({"payload": req.payload})
+    data = (
+        (ctx.codec_decode(req.payload, "cs_54034") or {})
+        if (ctx.codec_decode and req.payload)
+        else {}
+    )
+    dest = int(data.get("stage_id") or 0) or _pkt_session_id({"payload": req.payload})
     from server.domains.activities.pt_scroll import reserved as pt_reserved
 
     if pt_reserved(0, dest):
@@ -3146,7 +3154,6 @@ def h_54034(req, ctx):
     )
 
     if str(dest) in skuld_cfg["battles"]:
-        data = ctx.codec_decode(req.payload, "cs_54034")
         node = skuld_entry(
             ctx.db, req.uid, dest, data.get("activity_id", 0), story=True
         )
@@ -3178,7 +3185,6 @@ def h_54034(req, ctx):
     )
 
     if str(dest) in pub_cfg["battles"]:
-        data = ctx.codec_decode(req.payload, "cs_54034")
         level = pub_entry(ctx.db, req.uid, dest, data.get("activity_id", 0), story=True)
         next_seq = [ctx.battle_seq[0]]
         bid = _gen_battle_id(next_seq)
@@ -3197,6 +3203,12 @@ def h_54034(req, ctx):
         ctx.battle_stage[0] = level
         ctx.battle_id[0] = bid
         return CSResponse([DownFrame(54035, bytes(packet))])
+    from server.domains.new_player.service import enabled, stage_available
+
+    if enabled(ctx.db, req.uid) and not stage_available(
+        ctx.db, req.uid, int(dest or 0)
+    ):
+        raise ValueError("关卡尚未解锁")
     bid = _gen_battle_id(ctx.battle_seq)
     ctx.battle_stage[0] = dest
     ctx.battle_id[0] = bid

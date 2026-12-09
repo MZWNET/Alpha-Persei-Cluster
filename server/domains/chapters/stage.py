@@ -50,6 +50,8 @@ class StageService:
         self.stages = self.meta.get("stages", {})
         self.client_chapters = self.meta.get("client_chapters", {})
         self.active_activity_ids = set(self.meta.get("active_activity_ids", []))
+        self._plot_stage_ids: tuple[int, ...] | None = None
+        self._plot_stage_id_set: frozenset[int] = frozenset()
 
     @classmethod
     def get_instance(cls, db=None):
@@ -128,6 +130,59 @@ class StageService:
         info = self.get_stage_info(uid, stage_id)
         return info["is_cleared"]
 
+    def plot_stage_ids(self) -> tuple[int, ...]:
+        if self._plot_stage_ids is not None:
+            return self._plot_stage_ids
+        all_stage_ids: list[int] = []
+        seen: set[int] = set()
+        c24_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "data",
+            "chapter_24009_ids.json",
+        )
+        try:
+            if os.path.exists(c24_path):
+                with open(c24_path, encoding="utf-8") as f:
+                    c24_data = json.load(f)
+                for sid in c24_data.get("big_frame_ids") or []:
+                    sid_int = int(sid)
+                    if sid_int not in seen:
+                        all_stage_ids.append(sid_int)
+                        seen.add(sid_int)
+        except Exception:
+            pass
+
+        for _cid, cinfo in self.chapters.items():
+            if int(cinfo.get("type", 0)) not in (1, 601):
+                continue
+            for sid in cinfo.get("section_id_list", []):
+                sid_int = int(sid)
+                if sid_int not in seen:
+                    all_stage_ids.append(sid_int)
+                    seen.add(sid_int)
+
+        self._plot_stage_ids = tuple(all_stage_ids)
+        self._plot_stage_id_set = frozenset(all_stage_ids)
+        return self._plot_stage_ids
+
+    def is_plot_stage(self, stage_id: int) -> bool:
+        if self._plot_stage_ids is None:
+            self.plot_stage_ids()
+        return int(stage_id or 0) in self._plot_stage_id_set
+
+    def early_access_chapter_ids(self) -> frozenset[int]:
+        active = set(self.get_active_activity_ids())
+        return frozenset(
+            int(cid)
+            for cid, cinfo in self.chapters.items()
+            if int(cinfo.get("type", 0)) == 1
+            and int(cinfo.get("activity_id") or 0) in active
+        )
+
+    def chapter_sub_type(self, chapter_id: int) -> int:
+        c_info = self.chapters.get(str(int(chapter_id))) or {}
+        return int(c_info.get("sub_type") or 0)
+
     def is_chapter_unlocked(self, uid, chapter_id):
         """
         对齐客户端 chaptertools.lua 的多篇章与前驱解锁判据：
@@ -140,7 +195,11 @@ class StageService:
         if not pre_chs:
             return True, 0
 
+        early_access = int(chapter_id) in self.early_access_chapter_ids()
+        sub_type = self.chapter_sub_type(chapter_id) if early_access else 0
         for pre_cid in pre_chs:
+            if early_access and self.chapter_sub_type(pre_cid) != sub_type:
+                continue
             pre_info = self.chapters.get(str(pre_cid)) or {}
             secs = pre_info.get("section_id_list", [])
             if not secs:
@@ -340,40 +399,7 @@ class StageService:
         if not self.db:
             return []
 
-        # 收集所有合法的章节关卡 ID (来自 ChapterCfg section_id_list)
-        all_stage_ids = []
-        seen = set()
-
-        # 1. 优先加载 chapter_24009_ids.json 保持顺序
-        try:
-            c24_path = os.path.join(
-                os.path.dirname(os.path.abspath(__file__)),
-                "data",
-                "chapter_24009_ids.json",
-            )
-            if os.path.exists(c24_path):
-                with open(c24_path, encoding="utf-8") as f:
-                    c24_data = json.load(f)
-                    for sid in c24_data.get("big_frame_ids") or []:
-                        if sid not in seen:
-                            all_stage_ids.append(sid)
-                            seen.add(sid)
-        except Exception:
-            pass
-
-        # 2. 扩充 stage_meta.json 中所有的 ChapterCfg 关卡（严格限制在主线与支线剧情 ChapterCfg.type in (1, 601)）
-        # 彻底杜绝活动本、赋能本、刻印本混入导致 BattleStageTools.GetStageCfg 报 attempt to index a nil value 崩坏
-        for _cid, cinfo in self.chapters.items():
-            ctype = int(cinfo.get("type", 0))
-            if ctype not in (
-                1,
-                601,
-            ):  # 1=STAGE_TYPE_PLOT(主线), 601=STAGE_TYPE_SUB_PLOT(支线剧情)
-                continue
-            for sid in cinfo.get("section_id_list", []):
-                if sid not in seen:
-                    all_stage_ids.append(sid)
-                    seen.add(sid)
+        all_stage_ids = self.plot_stage_ids()
 
         # 3. 批量查询玩家进度 (chapter 表与 stage_sub 表联合索引)
         ch_rows = self.db.query(

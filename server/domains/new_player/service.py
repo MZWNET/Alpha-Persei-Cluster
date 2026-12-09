@@ -431,6 +431,14 @@ class _StageGraph:
                 self.tower_sections[int(cid)] = sections
                 for index, sid in enumerate(sections):
                     self.tower_positions[sid] = (int(cid), index)
+        from server.domains.chapters.stage import StageService
+
+        stage_service = StageService.get_instance()
+        self.early_access_chapters = stage_service.early_access_chapter_ids()
+        self.chapter_sub_types = {
+            int(cid): stage_service.chapter_sub_type(int(cid))
+            for cid in stage_service.chapters
+        }
 
 
 @lru_cache(maxsize=1)
@@ -487,13 +495,24 @@ class StageAvailabilitySnapshot:
         stage = self.graph.stages[stage_id]
         if self.cleared(stage_id):
             return stage["stage_type"] != 7
-        if self.level < stage["level"]:
-            return False
+        early_access = stage["chapter_id"] in self.graph.early_access_chapters
         chapters = self.graph.cfg["chapters"]
+        required_level = (
+            chapters.get(str(stage["chapter_id"]), {}).get("level", 1)
+            if early_access
+            else stage["level"]
+        )
+        if self.level < required_level:
+            return False
+        sub_type = self.graph.chapter_sub_types.get(stage["chapter_id"], 0)
         if any(
             not self.cleared(chapters[str(cid)]["stages"][-1])
             for cid in stage["chapter_pre"]
             if str(cid) in chapters
+            and (
+                not early_access
+                or self.graph.chapter_sub_types.get(int(cid), 0) == sub_type
+            )
         ):
             return False
         if stage["pre"] and any(not self.cleared(sid) for sid in stage["pre"]):
