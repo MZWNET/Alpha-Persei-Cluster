@@ -2528,18 +2528,13 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         svc = StageService.get_instance(db=db)
         s_list = svc.get_story_unlock_list(uid)
         return encode("sc_12001", {"story_list": s_list})
-    if cmd == 12011:
-        # 新手引导跳过列表库驱动 → sc_12011 mod_guide_list (guide 表)
-        rows = db.query(
-            "SELECT guide_id FROM guide WHERE uid=? ORDER BY guide_id", (uid,)
-        )
-        g_list = [int(r["guide_id"]) for r in rows] if rows else []
-        # 确保 501-526 引导全覆盖（防止引导卡死）
-        g_set = set(g_list)
-        for gid in range(501, 527):
-            if gid not in g_set:
-                g_list.append(gid)
-        return encode("sc_12011", {"mod_guide_list": g_list})
+    if cmd in (12011, 12111):
+        payload = _fresh.guide_payload(db, uid, cmd == 12111)
+        if cmd == 12011:
+            guide_ids = payload["mod_guide_list"]
+            known_ids = set(guide_ids)
+            guide_ids.extend(gid for gid in range(501, 527) if gid not in known_ids)
+        return encode(f"sc_{cmd}", payload)
     if cmd == 53001:
         # 全量成就列表库驱动 → sc_53001 (achievement 表，委托至 achievement_service)
         try:

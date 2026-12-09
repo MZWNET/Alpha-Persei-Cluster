@@ -145,15 +145,16 @@ class GuideCompleteOp(Operation):
         return data
 
     def apply(self, data, ctx):
+        kind = "weak" if self.weak else "base"
         ctx.db.upsert(
             "guide",
             self.uid,
-            dict(guide_id=data["mod_guide_id"], kind="weak" if self.weak else "base"),
-            keys=("uid", "guide_id"),
+            dict(guide_id=data["mod_guide_id"], kind=kind),
+            keys=("uid", "guide_id", "kind"),
         )
         if not ctx.db.query(
-            "SELECT 1 FROM guide WHERE uid=? AND guide_id=?",
-            (self.uid, data["mod_guide_id"]),
+            "SELECT 1 FROM guide WHERE uid=? AND guide_id=? AND kind=?",
+            (self.uid, data["mod_guide_id"], kind),
         ):
             raise ValueError("引导完成记录未保存")
         return {}

@@ -1397,8 +1397,8 @@ CREATE TABLE IF NOT EXISTS guide (
     uid INTEGER NOT NULL,
     guide_id INTEGER NOT NULL,
     name TEXT DEFAULT '',
-    kind TEXT DEFAULT 'main',   -- main=强引导(12011) / weak=弱引导(12111)
-    PRIMARY KEY (uid, guide_id)
+    kind TEXT NOT NULL DEFAULT 'base',   -- base=强引导(12011) / weak=弱引导(12111)
+    PRIMARY KEY (uid, guide_id, kind)
 );
 
 -- 表: guild_boss

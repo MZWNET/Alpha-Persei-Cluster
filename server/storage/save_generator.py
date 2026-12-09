@@ -33,6 +33,17 @@ def generation_config():
     )
 
 
+def selected_guides(skip_intro: bool = False, skip_feature_guides: bool = False):
+    if not skip_intro and not skip_feature_guides:
+        return []
+    return [
+        row
+        for row in generation_config()["guides"]
+        if (row["id"] == 501 and row["kind"] == "base" and skip_intro)
+        or (row["id"] != 501 and skip_feature_guides)
+    ]
+
+
 def validate_uid(value):
     raw = str(value)
     if not re.fullmatch(rf"[1-9][0-9]{{0,{UID_MAX_DIGITS - 1}}}", raw, flags=re.ASCII):
@@ -480,18 +491,13 @@ def build_save_workspace(options, uid, *, master=None, now=None):
         copied, catalogs, templates = _copy_catalogs(db, master or SLOTS / "account.db")
         with db.transaction():
             _seed_player(db, uid, plan, options, catalogs, templates, now)
-            guides = [
-                row
-                for row in cfg["guides"]
-                if (row["id"] == 501 and row["kind"] == "base" and options.skip_intro)
-                or (row["id"] != 501 and options.skip_feature_guides)
-            ]
+            guides = selected_guides(options.skip_intro, options.skip_feature_guides)
             for row in guides:
                 db.upsert(
                     "guide",
                     uid,
                     dict(guide_id=row["id"], kind=row["kind"]),
-                    keys=("uid", "guide_id"),
+                    keys=("uid", "guide_id", "kind"),
                 )
             meta = json.loads(
                 (SERVER_ROOT / "data" / "progression" / "stage_meta.json").read_text(

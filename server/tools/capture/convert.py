@@ -86,6 +86,8 @@ OPTIONAL_SNAPSHOTS = (
     {
         11001,
         12001,
+        12011,
+        12111,
         16015,
         28019,
         30001,
@@ -1086,6 +1088,17 @@ def convert_capture(capture, master, uid, output=None):
                 )
                 db.seed_red_dot_finished(uid, finished)
                 counts["finished_red_points"] = len(finished)
+            for cmd, kind in ((12011, "base"), (12111, "weak")):
+                if cmd not in snapshots:
+                    continue
+                for guide_id in snapshots[cmd].get("mod_guide_list", []):
+                    if type(guide_id) is int and 0 < guide_id <= 0xFFFFFFFF:
+                        db.upsert(
+                            "guide",
+                            uid,
+                            dict(guide_id=guide_id, kind=kind),
+                            keys=("uid", "guide_id", "kind"),
+                        )
             task_packets = [
                 decode(frame["payload"], "sc_28001")
                 for frame in frames
@@ -1202,6 +1215,8 @@ def convert_capture(capture, master, uid, output=None):
             ) | {
                 10201,
                 11015,
+                12011,
+                12111,
                 28001,
                 28019,
                 30001,

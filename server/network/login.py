@@ -371,9 +371,7 @@ def _send_login_flood(
     present_cmds = {row[1] for row in frames}
     if fresh_save:
         missing_fresh = [
-            cmd
-            for cmd in (12009, 12011, 12111, 28001, 41001, 59011)
-            if cmd not in present_cmds
+            cmd for cmd in (12009, 28001, 41001, 59011) if cmd not in present_cmds
         ]
         marker = next(
             (i for i, row in enumerate(frames) if row[1] == 10201), len(frames)
@@ -395,6 +393,8 @@ def _send_login_flood(
     missing_account_pushes = [
         cmd
         for cmd in (
+            12011,
+            12111,
             47001,
             47003,
             24029,
@@ -1006,6 +1006,8 @@ def _send_login_flood(
                     or dynamic
                     or cmd
                     in (
+                        12011,
+                        12111,
                         47001,
                         47003,
                         24029,
@@ -1071,6 +1073,8 @@ def _send_login_flood(
                         fresh_save
                         or cmd
                         in (
+                            12011,
+                            12111,
                             13009,
                             14009,
                             46011,
@@ -1149,6 +1153,8 @@ def _send_login_flood(
                 and gen is None
             ):
                 raise RuntimeError(f"Ash account push {cmd} missing dynamic payload")
+            if cmd in (12011, 12111) and gen is None:
+                raise RuntimeError(f"sc_{cmd} 引导进度生成失败")
             if cmd in (47001, 47003) and gen is None:
                 raise RuntimeError(f"sc_{cmd} 教学进度生成失败")
             if cmd == 15009 and gen is None:

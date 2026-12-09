@@ -342,8 +342,8 @@ CREATE TABLE IF NOT EXISTS guide (
     uid       INTEGER NOT NULL,
     guide_id  INTEGER NOT NULL,
     name      TEXT DEFAULT '',
-    kind      TEXT DEFAULT 'main',   -- main=强引导(12011) / weak=弱引导(12111)
-    PRIMARY KEY (uid, guide_id)
+    kind      TEXT NOT NULL DEFAULT 'base',   -- base=强引导(12011) / weak=弱引导(12111)
+    PRIMARY KEY (uid, guide_id, kind)
 );
 CREATE TABLE IF NOT EXISTS letter_special (
     uid         INTEGER NOT NULL,
@@ -2824,6 +2824,14 @@ class AccountDB:
             )
             if not has:
                 c.execute(f'ALTER TABLE "{table}" ADD COLUMN "{col}" {ddl}')
+        if "guide" in tables:
+            guide_cols = c.execute('PRAGMA table_info("guide")').fetchall()
+            guide_pk = [
+                r[1]
+                for r in sorted((r for r in guide_cols if r[5] > 0), key=lambda r: r[5])
+            ]
+            if guide_pk != ["uid", "guide_id", "kind"]:
+                self._migrate_guide_table(c, tables)
         c.commit()
         # 启动时自动材料与货币自愈校验
         self.reconcile_all_items()
@@ -2836,6 +2844,110 @@ class AccountDB:
 
             ensure_shop32_v321_goods(self)
         self._ensure_default_account()
+
+    @staticmethod
+    def _migrated_guide_recoveries(c, tables):
+        cfg_rows = (
+            c.execute(
+                "SELECT key, value FROM server_global_config "
+                "WHERE key IN ('save.owner_uid', 'save.profile', 'save.options')"
+            ).fetchall()
+            if "server_global_config" in tables
+            else []
+        )
+        save_config = {row[0]: row[1] for row in cfg_rows}
+        owner_uid_raw = str(save_config.get("save.owner_uid") or "")
+        options = None
+        if save_config.get("save.options"):
+            try:
+                parsed = json.loads(save_config["save.options"])
+                if isinstance(parsed, dict):
+                    options = parsed
+            except (TypeError, ValueError):
+                options = None
+        if (
+            owner_uid_raw.isascii()
+            and owner_uid_raw.isdigit()
+            and int(owner_uid_raw) > 0
+            and options is not None
+        ):
+            from server.storage.save_generator import selected_guides
+
+            owner_uid = int(owner_uid_raw)
+            return [
+                (owner_uid, row["id"], row["kind"])
+                for row in selected_guides(
+                    options.get("skip_intro") is True,
+                    options.get("skip_feature_guides") is True,
+                )
+            ]
+        if (
+            save_config.get("save.profile")
+            or "login_push" not in tables
+            or "users" not in tables
+            or not c.execute("SELECT 1 FROM users WHERE uid=2174928301").fetchone()
+        ):
+            return []
+        recovered = []
+        for cmd, raw_payload in c.execute(
+            "SELECT cmd, payload_json FROM login_push "
+            "WHERE cmd IN (12011, 12111) AND payload_json IS NOT NULL"
+        ).fetchall():
+            try:
+                payload = json.loads(raw_payload)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(payload, dict):
+                continue
+            kind = "weak" if cmd == 12111 else "base"
+            recovered.extend(
+                (2174928301, gid, kind)
+                for gid in payload.get("mod_guide_list") or []
+                if type(gid) is int and 0 < gid <= 0xFFFFFFFF
+            )
+        return recovered
+
+    def _migrate_guide_table(self, c, tables):
+        c.execute("SAVEPOINT guide_pk_migration")
+        try:
+            c.execute("DROP TABLE IF EXISTS guide__migrated")
+            c.execute(
+                """
+                CREATE TABLE guide__migrated (
+                    uid       INTEGER NOT NULL,
+                    guide_id  INTEGER NOT NULL,
+                    name      TEXT DEFAULT '',
+                    kind      TEXT NOT NULL DEFAULT 'base',
+                    PRIMARY KEY (uid, guide_id, kind)
+                )
+                """
+            )
+            c.execute(
+                """
+                INSERT INTO guide__migrated (uid, guide_id, name, kind)
+                SELECT
+                    uid,
+                    guide_id,
+                    MAX(COALESCE(name, '')),
+                    CASE WHEN kind = 'weak' THEN 'weak' ELSE 'base' END AS norm_kind
+                FROM guide
+                GROUP BY uid, guide_id, norm_kind
+                """
+            )
+            recovered = self._migrated_guide_recoveries(c, tables)
+            if recovered:
+                c.executemany(
+                    "INSERT OR IGNORE INTO guide__migrated (uid, guide_id, name, kind) "
+                    "VALUES (?, ?, '', ?)",
+                    recovered,
+                )
+            c.execute("DROP TABLE guide")
+            c.execute("ALTER TABLE guide__migrated RENAME TO guide")
+        except Exception:
+            c.execute("ROLLBACK TO SAVEPOINT guide_pk_migration")
+            c.execute("RELEASE SAVEPOINT guide_pk_migration")
+            raise
+        c.execute("RELEASE SAVEPOINT guide_pk_migration")
 
     def migrate_legacy_qworld_tasks(self):
         """Correct two captured child tasks imported with swapped status/progress."""

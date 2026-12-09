@@ -115,7 +115,7 @@ def gateway_new_player(db, uid):
     if db.get_system_config("save.generation_version") == "1":
         # Feature guides and chapter progress must not decide the 501 switch.
         return not db.query(
-            "SELECT 1 FROM guide WHERE uid=? AND guide_id=501 AND COALESCE(kind,'base')='base'",
+            "SELECT 1 FROM guide WHERE uid=? AND guide_id=501 AND COALESCE(kind,'base')<>'weak'",
             (uid,),
         )
     return not db.query(
@@ -394,7 +394,7 @@ def guide_payload(db, uid, weak=False):
         "mod_guide_list": [
             int(r["guide_id"])
             for r in db.query(
-                f"SELECT guide_id FROM guide WHERE uid=? AND {clause} ORDER BY guide_id",
+                f"SELECT DISTINCT guide_id FROM guide WHERE uid=? AND {clause} ORDER BY guide_id",
                 (uid,),
             )
         ]
