@@ -321,13 +321,17 @@ class SkuldTravelTests(MemoryTests):
         ctx = self.conn.to_handler_ctx()
         ctx.reset_operation_state()
         bus.emit(Events.DAILY_RESET_5AM, ctx, UID)
-        pending = ctx.pop_pending_frames()
-        self.assertEqual([frame.cmd for frame in pending], [24019])
-        reset_body = codec.decode(pending[0].payload, "sc_24019")
+        reset_frames = [
+            frame for frame in ctx.pop_pending_frames() if frame.cmd == 24019
+        ]
+        self.assertEqual(len(reset_frames), 1)
+        reset_body = codec.decode(reset_frames[0].payload, "sc_24019")
         self.assertEqual(reset_body["travel_state"], 2)
         self.assertEqual(reset_body["favorite"], 15)
         self.assertEqual(reset_body["mood"], 15)
         self.assertEqual(reset_body["plot_list"], [1201])
+        bus.emit(Events.DAILY_RESET_5AM, ctx, UID)
+        self.assertFalse(any(frame.cmd == 24019 for frame in ctx.pop_pending_frames()))
 
     def test_endings_unlock_chapter12_and_hidden_ending_flow(self):
         self._clear_stage(travel.UNLOCK_STAGE)

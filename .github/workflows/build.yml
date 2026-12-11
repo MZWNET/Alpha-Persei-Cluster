@@ -23,6 +23,8 @@ jobs:
             system: aarch64-darwin
 
     runs-on: ${{ matrix.platform }}
+    # GitHub's hosted macOS arm64 pool regularly drops jobs before acquiring a runner
+    continue-on-error: ${{ matrix.system == 'aarch64-darwin' }}
 
     permissions:
       contents: read
