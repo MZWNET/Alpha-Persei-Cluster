@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 import server.engine.core as core
+import server.engine.generator as generator
 import server.network.protocol.codec as codec
 from server.domains.commerce.shop import ShopService
 from server.tests.support.memory import UID, MemoryTests
@@ -18,10 +19,15 @@ class RechargeAndroidTests(MemoryTests):
             (31, 1),
             (32, 1),
             (38, 1),
+            (2725, 12),
+            (22001, 4),
+            (40102, 6),
             (40103, 4),
             (40203, 4),
+            (40604, 6),
             (41710, 4),
             (41719, 4),
+            (2200111, 11),
         ):
             self.db.execute(
                 "INSERT OR REPLACE INTO item_catalog(id,type) VALUES(?,?)",
@@ -163,6 +169,75 @@ class RechargeAndroidTests(MemoryTests):
         )
         self.assertEqual(self.balance(41710), 1)
         self.assertEqual(self.balance(41719), 1)
+
+    def test_version_recharge_bonus_claims_persist_and_grant_assets(self):
+        self.conn.client_platform = "android"
+        self._pay({"id": 202, "number": 1})
+
+        claim, response = self.call(34118, {"id_list": [7, 8, 9, 10]}, 34119)
+        self.assertEqual(claim["result"], 0)
+        self.assertEqual(claim["receive_time_limit_recharge_list"], [7, 8, 9])
+        self.assertEqual(
+            claim["reward_list"],
+            [{"id": 38, "num": 1}, {"id": 40604, "num": 1}, {"id": 38, "num": 5}],
+        )
+        self.assertIn(34007, response.scs)
+        self.assertIn(17023, response.scs)
+        self.assertEqual(
+            self._frames(response, 34007)[0]["receive_time_limit_recharge_list"],
+            [7, 8, 9],
+        )
+        self.assertEqual(self.balance(38), 6)
+        self.assertEqual(self.balance(40604), 1)
+
+        relogin_34007 = codec.decode(
+            generator.gen_payload(34007, uid=UID, db=self.db), "sc_34007"
+        )
+        self.assertEqual(relogin_34007["receive_time_limit_recharge_list"], [7, 8, 9])
+
+        duplicate, _ = self.call(34118, {"id_list": [7, 8, 9]}, 34119)
+        self.assertEqual(duplicate.get("reward_list", []), [])
+        self.assertEqual(self.balance(38), 6)
+        self.assertEqual(self.balance(40604), 1)
+
+    def test_version_and_total_recharge_cosmetic_tier_unlocks_player_card(self):
+        recharge = self.db.get_user_recharge(UID)
+        recharge["time_limit_recharge_num"] = 1000
+        recharge["total_recharge_num"] = 30
+        self.db.save_user_recharge(UID, recharge)
+
+        ver_claim, _ = self.call(34118, {"id_list": [12]}, 34119)
+        self.assertEqual(ver_claim["receive_time_limit_recharge_list"], [12])
+        cards = self.db.query(
+            "SELECT kind, item_id, obtained FROM player_card WHERE uid=? AND item_id IN (2725, 2200111) ORDER BY item_id",
+            (UID,),
+        )
+        self.assertEqual(
+            [(r["kind"], r["item_id"], r["obtained"]) for r in cards],
+            [("icon_frame", 2725, 1), ("portrait", 2200111, 1)],
+        )
+
+        tot_claim, tot_resp = self.call(34012, {"id_list": [1, 11]}, 34013)
+        self.assertEqual(tot_claim["receive_total_recharge_list"], [1, 11])
+        self.assertEqual(
+            tot_claim["reward_list"],
+            [
+                {"id": 5, "num": 1},
+                {"id": 22001, "num": 5},
+                {"id": 40102, "num": 5},
+                {"id": 38, "num": 1},
+            ],
+        )
+        self.assertIn(34007, tot_resp.scs)
+        self.assertIn(17023, tot_resp.scs)
+        self.assertEqual(self.balance(5), 1)
+        self.assertEqual(self.balance(22001), 5)
+        self.assertEqual(self.balance(40102), 5)
+        self.assertEqual(self.balance(38), 1)
+        relogin_34007 = codec.decode(
+            generator.gen_payload(34007, uid=UID, db=self.db), "sc_34007"
+        )
+        self.assertEqual(relogin_34007["receive_total_recharge_list"], [1, 11])
 
 
 if __name__ == "__main__":

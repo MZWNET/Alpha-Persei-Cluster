@@ -598,6 +598,7 @@ class StageService:
                 plan[key] = (int(cid), info, [1] * stars + [0] * (3 - stars))
 
         from server.domains.chapters.plot import chapter19_tasks, sync_chapter19_tasks
+        from server.domains.minigames.skuld.travel import reset_progress, seed_all_clear
         from server.storage.account_db import savepoint_transaction
 
         with savepoint_transaction(self.db):
@@ -636,6 +637,8 @@ class StageService:
                         )
                 if chapter_id in ("all", 10119):
                     sync_chapter19_tasks(self.db, uid)
+                if chapter_id in ("all", 11112, 12112):
+                    seed_all_clear(self.db, uid)
             else:
                 self.db.execute("DELETE FROM chapter19_state WHERE uid=?", (uid,))
                 self.db.execute("DELETE FROM chapter_v2_backtrack WHERE uid=?", (uid,))
@@ -658,6 +661,7 @@ class StageService:
                         "UPDATE task SET progress=0 WHERE uid=? AND task_id=?",
                         (uid, int(tid)),
                     )
+                reset_progress(self.db, uid)
         if chapter_id != "all":
             return True, f"章节 {chapter_id} 已按配置补齐全通进度。"
         return True, (

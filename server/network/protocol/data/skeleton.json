@@ -1655,7 +1655,7 @@
       ],
       "reply": "yes",
       "notes": "斯库尔德旅行出发。纯结果型；result=0 成功后客户端进入旅行状态。",
-      "src": "template"
+      "src": "core-operation"
     },
     "24022": {
       "frames": [
@@ -1666,7 +1666,7 @@
       ],
       "reply": "yes",
       "notes": "斯库尔德开启结局。纯结果型；ending_id 从请求回显读取，result=0 即够。",
-      "src": "template"
+      "src": "core-operation"
     },
     "24024": {
       "frames": [
@@ -1677,7 +1677,7 @@
       ],
       "reply": "yes",
       "notes": "斯库尔德旅行任务领奖。成功 result=0 + reward_list(任务奖励物品，客户端 getReward2 发",
-      "src": "template"
+      "src": "core-operation"
     },
     "24026": {
       "frames": [
@@ -1688,7 +1688,7 @@
       ],
       "reply": "yes",
       "notes": "斯库尔德读取旅行结果(空请求)。纯结果型；result=0 即重置旅行状态。",
-      "src": "template"
+      "src": "core-operation"
     },
     "24030": {
       "frames": [

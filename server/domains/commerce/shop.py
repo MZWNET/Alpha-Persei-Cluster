@@ -126,19 +126,77 @@ def ensure_shop32_v321_goods(db):
         return 0
 
 
+def reconcile_shop_goods(db):
+    """Remove invalid seed row 32013 and clear stale expiry on permanent purchases"""
+    db.execute(
+        "DELETE FROM shop_goods WHERE goods_id=32013 AND shop_id=3 AND limit_num=0"
+    )
+    db.execute(
+        "UPDATE store_purchase SET next_refresh_timestamp=0 "
+        "WHERE next_refresh_timestamp > 0 "
+        "AND EXISTS ("
+        "SELECT 1 FROM shop_goods sg "
+        "WHERE sg.shop_id=store_purchase.shop_id "
+        "AND sg.goods_id=store_purchase.goods_id "
+        "AND sg.refresh_cycle IN (0, 1))"
+    )
+
+
 # 常规代币商店（交易区）：依赖客户端本地 ShopCfg，严禁向 sc_20007 下发以防客户端崩溃
 NORMAL_SHOP_IDS = {2, 10, 11, 12, 13, 14, 20, 22, 23, 32, 41, 42, 99}
 
-# 客户端缺少福袋资源，下发这两个商品会导致界面卡死无法退出
-CLIENT_RESOURCE_MISSING_GOODS = frozenset((3009003, 3009004))
+FREE_FLOWER_CURRENCY_ID = 32
+RMB_PAYMENT_ID_MIN = 4_000_000
+
+# 3009003/3009004 lack client lucky-bag assets; 32013 in shop 3 is a zero-limit seed artifact
+HIDDEN_SHOP_GOODS = frozenset((3009003, 3009004, 32013))
 
 
-def _strip_client_resource_missing_goods(shops):
+def _sanitize_non_rmb_discount(
+    cost_type: int, cheap_cost_id: int, cheap_cost: int, discount: int
+) -> tuple[int, int, int]:
+    if cost_type != 1 and (
+        cheap_cost_id >= RMB_PAYMENT_ID_MIN
+        or (discount not in (0, 100) and cheap_cost <= 0)
+    ):
+        return 0, 0, 0
+    return cheap_cost_id, cheap_cost, discount
+
+
+def _normalize_dynamic_goods_cfg(entry: dict[str, Any]) -> dict[str, Any]:
+    cost_type = int(entry.get("cost_type") or 0)
+    cheap_cost_id, cheap_cost, discount = _sanitize_non_rmb_discount(
+        cost_type,
+        int(entry.get("cheap_cost_id") or 0),
+        int(entry.get("cheap_cost") or 0),
+        int(entry.get("discount") or 0),
+    )
+    entry["cheap_cost_id"] = cheap_cost_id
+    entry["cheap_cost"] = cheap_cost
+    entry["discount"] = discount
+    if cheap_cost <= 0 and cost_type != 1:
+        entry["is_limit_time_discount"] = 0
+    cheap_cost_id_2, cheap_cost_2, _ = _sanitize_non_rmb_discount(
+        cost_type,
+        int(entry.get("cheap_cost_id_2") or 0),
+        int(entry.get("cheap_cost_2") or 0),
+        0,
+    )
+    entry["cheap_cost_id_2"] = cheap_cost_id_2
+    entry["cheap_cost_2"] = cheap_cost_2
+    if cheap_cost_2 <= 0 and cost_type != 1:
+        entry["is_limit_time_discount_2"] = 0
+    # Client GetCurrencyNum only merges flower buckets (30+31+32) when cost_id is 32
+    for field in ("cost_id", "cheap_cost_id", "cost_id_2", "cheap_cost_id_2"):
+        if int(entry.get(field) or 0) in FLOWER_CURRENCY_IDS:
+            entry[field] = FREE_FLOWER_CURRENCY_ID
+    return entry
+
+
+def _strip_hidden_shop_goods(shops):
     for shop in shops:
         shop["goods_list"] = [
-            g
-            for g in shop["goods_list"]
-            if int(g["goods_id"]) not in CLIENT_RESOURCE_MISSING_GOODS
+            g for g in shop["goods_list"] if int(g["goods_id"]) not in HIDDEN_SHOP_GOODS
         ]
     return shops
 
@@ -497,6 +555,13 @@ class ShopService:
                 g["cost_type"] = dbg["cost_type"]
                 g["cost"] = dbg["cost"]
                 g["cost_id"] = dbg["cost_id"]
+                g["cheap_cost"] = dbg["cheap_cost"]
+                g["cheap_cost_id"] = int(dj.get("cheap_cost_id") or 0)
+                g["discount"] = dbg["discount"]
+                g["is_limit_time_discount"] = int(
+                    dj.get("is_limit_time_discount", g.get("is_limit_time_discount", 0))
+                    or 0
+                )
                 g["dlc"] = dj.get("dlc", 0)
                 g["description"] = dj.get("description", g.get("description", 0))
                 # 洁癖化清洗：删除非 GOODS_CFG 描述符的字段
@@ -506,7 +571,7 @@ class ShopService:
                 g["limit_display"] = 1
                 g["open_time"] = {}
                 g["close_time"] = {}
-                new_glist.append(g)
+                new_glist.append(_normalize_dynamic_goods_cfg(g))
 
             for gid, dbg in db_map.items():
                 if gid not in seen_gids:
@@ -537,7 +602,7 @@ class ShopService:
                         "open_time": dj.get("open_time", {}),
                         "close_time": dj.get("close_time", {}),
                     }
-                    new_glist.append(item_entry)
+                    new_glist.append(_normalize_dynamic_goods_cfg(item_entry))
                     seen_gids.add(gid)
 
             out_shop_cfg_list.append(dict(s, goods_list=new_glist))
@@ -550,7 +615,7 @@ class ShopService:
         return {
             "shop_item_cfg_list": [
                 shop
-                for shop in _strip_client_resource_missing_goods(
+                for shop in _strip_hidden_shop_goods(
                     filter_static_shop_config(
                         merge_ticket_shop_config(out_shop_cfg_list, res_version),
                         res_version,
@@ -682,7 +747,7 @@ class ShopService:
             out_shops, self.db, uid, res_version, copy_goods=False
         )
         return {
-            "shop_item_list": _strip_client_resource_missing_goods(
+            "shop_item_list": _strip_hidden_shop_goods(
                 merge_ticket_shop_states(activity_shops, self.db, uid, res_version)
             )
         }
@@ -790,7 +855,7 @@ class ShopService:
             merge_shop_states([shop_state], self.db, uid), self.db, uid
         )
         changed = next(s for s in states if s["shop_id"] == sid)
-        _strip_client_resource_missing_goods([changed])
+        _strip_hidden_shop_goods([changed])
         if sid in NORMAL_SHOP_IDS and sid != 2 and changed.get("goods_list"):
             # 客户端 ShopData.SingleShopUpdate 会无条件再次插入所有 shop_refresh==2 商品且不去重；
             # 若 sc_20005 再下发这些常驻条目会导致前端列表整批重复（如情报兑换 40902）。
@@ -822,7 +887,7 @@ class ShopService:
             return flower_cost_breakdown(ctx, uid, total)
 
         # 如果扣费目标为移转之辉 (ID 1) 或 cost_type == 2 且未指定其他货币：优先扣移转之辉，不足以移转之花补齐
-        if int(cost_type or 0) == 2 or cid == 1:
+        if cid == 1 or (int(cost_type or 0) == 2 and cid == 0):
             pay_diamond = min(total, max(0, self._get_balance(ctx, uid, 1)))
             out = {1: pay_diamond} if pay_diamond else {}
             if pay_diamond < total:
@@ -916,7 +981,7 @@ class ShopService:
 
     @staticmethod
     def _next_refresh_timestamp(goods_cfg, refresh_cycle, now, tomorrow_5am):
-        if goods_cfg.get("_skin_draw_ticket"):
+        if goods_cfg.get("_skin_draw_ticket") or refresh_cycle <= 1:
             return 0
         if refresh_cycle == 4:
             return tomorrow_5am
@@ -924,9 +989,7 @@ class ShopService:
             return get_weekly_mon_5am_ts(now) + 604800
         if refresh_cycle == 2:
             return get_next_monthly_5am_ts(now)
-        if refresh_cycle > 0:
-            return now + refresh_cycle * 86400
-        return 0
+        return now + refresh_cycle * 86400
 
     def _grant_skin_reward(
         self, uid, skin_id, amount, skin_map, now, grant_fn, touched_heroes, give_items
@@ -1139,20 +1202,20 @@ class ShopService:
                                 else {cid: cnum}
                             )
                 else:
-                    use_cheap = (
-                        (btype == 1 and g.get("cheap_cost"))
-                        or (
-                            int(g.get("cost") or 0) == 0
-                            and int(g.get("cheap_cost") or 0) > 0
-                        )
-                        or (
-                            int(g.get("discount") or 0) != 0
-                            and int(g.get("cheap_cost") or 0) > 0
-                        )
+                    cheap_cost_id, cheap_cost, discount = _sanitize_non_rmb_discount(
+                        int(g.get("cost_type") or 0),
+                        int(g.get("cheap_cost_id") or dj.get("cheap_cost_id") or 0),
+                        int(g.get("cheap_cost") or 0),
+                        int(g.get("discount") or 0),
+                    )
+                    use_cheap = cheap_cost > 0 and (
+                        btype == 1
+                        or int(g.get("cost") or 0) == 0
+                        or discount not in (0, 100)
                     )
                     if use_cheap:
-                        cost_id = g.get("cheap_cost_id") or g.get("cost_id")
-                        unit = g.get("cheap_cost")
+                        cost_id = cheap_cost_id or g.get("cost_id")
+                        unit = cheap_cost
                     else:
                         cost_id = g.get("cost_id")
                         unit = g.get("cost")
@@ -1502,8 +1565,8 @@ class ShopService:
     def _find_goods_cfg(self, goods_id, shop_id):
         """寻找商品元数据（优先 shop_goods，其次 daily_shop_pool）"""
         gid = int(goods_id)
-        if gid in CLIENT_RESOURCE_MISSING_GOODS:
-            raise OperationError(2, f"商品 {gid} 客户端资源缺失，禁止购买")
+        if gid in HIDDEN_SHOP_GOODS:
+            raise OperationError(2, f"商品 {gid} 未开放或已下架，禁止购买")
         from server.domains.gacha.skin_draw import metadata, ticket_goods
 
         if str(gid) in metadata()["ticket_goods"]:

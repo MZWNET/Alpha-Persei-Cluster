@@ -328,6 +328,7 @@
     "server/domains/peripherals/stickers.py",
     "server/data/heroes/ticket_skin_map.json",
     "server/domains/commerce/data/total_recharge_cfg.json",
+    "server/domains/commerce/data/version_recharge_cfg.json",
     "server/network/protocol/data/total_response_templates.json",
     "scripts/install-certificate.bat",
     "scripts/install-certificate.ps1",
@@ -349,7 +350,9 @@
     "server/admin/linux/nginx.py",
     "server/admin/access.py",
     "server/domains/peripherals/data/sticker_suit_cfg.json",
-    "server/domains/peripherals/rules.py"
+    "server/domains/peripherals/rules.py",
+    "server/domains/minigames/skuld/data/skuld_travel_contract.json",
+    "server/domains/minigames/skuld/travel.py"
   ],
   "required_groups": {
     "server/domains/heroes/data/templates/hero_*.json": 84,

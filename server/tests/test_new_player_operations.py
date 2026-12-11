@@ -306,6 +306,65 @@ class GuidePersistenceTests(MemoryTests):
         self.assertIn(10901, self.guide_list(12111, imported))
         self.assertNotIn(10901, self.guide_list(12011, imported))
 
+    def test_skip_intro_false_save_clears_gateway_new_player_after_first_login_flood(
+        self,
+    ):
+        root = self._temp_dir()
+        master = root / "master.db"
+        _write_minimal_master(master)
+        with patch.object(save_generator, "SLOTS", root):
+            ws, _ = build_save_workspace(
+                SaveOptions(
+                    uid=UID,
+                    level=1,
+                    skip_intro=False,
+                    skip_feature_guides=True,
+                ),
+                UID,
+                master=master,
+            )
+        self.addCleanup(ws.close)
+        self.assertTrue(gateway_new_player(ws, UID))
+
+        rows = [
+            (
+                192,
+                10201,
+                generator.build_frame(10201, b"")[:11],
+                b"",
+                1,
+                None,
+            )
+        ]
+        sock = SimpleNamespace(settimeout=lambda _: None, sendall=lambda _: None)
+        with (
+            patch(
+                "server.resource_delivery.versions.get_current_version",
+                return_value="334",
+            ),
+            patch.object(login, "load_login_push", return_value=rows),
+        ):
+            login.send_login_flood(
+                sock, ws, UID, generator, frame_delay=0, log=lambda *a: None
+            )
+
+        self.assertFalse(gateway_new_player(ws, UID))
+
+    def test_progressed_skip_intro_false_save_without_first_login_marker_skips_gateway(
+        self,
+    ):
+        self.assertTrue(gateway_new_player(self.db, UID))
+        with self.subTest("nick_changed"):
+            self.db.execute("UPDATE users SET is_changed_nick=1 WHERE uid=?", (UID,))
+            self.assertFalse(gateway_new_player(self.db, UID))
+        with self.subTest("chapter_cleared"):
+            self.db.execute("UPDATE users SET is_changed_nick=0 WHERE uid=?", (UID,))
+            self.db.execute(
+                "INSERT INTO chapter(uid, id, clear_times) VALUES (?, 1010101, 1)",
+                (UID,),
+            )
+            self.assertFalse(gateway_new_player(self.db, UID))
+
 
 if __name__ == "__main__":
     unittest.main()

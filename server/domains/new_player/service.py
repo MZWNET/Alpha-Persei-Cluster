@@ -10,6 +10,7 @@ from typing import Any
 from server.storage.save_generator import CAPTURE_IMPORT_PROFILE
 
 PROFILE = "new_player_v1"
+FIRST_LOGIN_COMPLETED_KEY = "save.first_login_completed"
 CAPTURED_NEWBIE_REWARDS_KEY = "save.capture_newbie_rewards"
 CAPTURED_NEWBIE_CLOSED_TIME = 1
 
@@ -109,14 +110,32 @@ def game_day(timestamp):
     return (int(timestamp) + 3 * 3600) // 86400  # UTC+8, 05:00 refresh.
 
 
+def mark_first_login_completed(db, uid):
+    if enabled(db, uid) and db.get_system_config(FIRST_LOGIN_COMPLETED_KEY) != "1":
+        db.set_system_config(FIRST_LOGIN_COMPLETED_KEY, "1")
+
+
 def gateway_new_player(db, uid):
     if not enabled(db, uid):
         return False
+    if db.get_system_config(FIRST_LOGIN_COMPLETED_KEY) == "1":
+        return False
     if db.get_system_config("save.generation_version") == "1":
-        # Feature guides and chapter progress must not decide the 501 switch.
-        return not db.query(
-            "SELECT 1 FROM guide WHERE uid=? AND guide_id=501 AND COALESCE(kind,'base')<>'weak'",
-            (uid,),
+        # Feature guides cannot decide since skip_feature_guides pre-seeds them;
+        # v5.3+ clients never report 501, so nick changes or stage clears also end first-login wipe
+        return (
+            not db.query(
+                "SELECT 1 FROM guide WHERE uid=? AND guide_id=501 AND COALESCE(kind,'base')<>'weak' LIMIT 1",
+                (uid,),
+            )
+            and not db.query(
+                "SELECT 1 FROM users WHERE uid=? AND COALESCE(is_changed_nick,0)<>0 LIMIT 1",
+                (uid,),
+            )
+            and not db.query(
+                "SELECT 1 FROM chapter WHERE uid=? AND clear_times>0 LIMIT 1",
+                (uid,),
+            )
         )
     return not db.query(
         "SELECT 1 FROM guide WHERE uid=? LIMIT 1", (uid,)

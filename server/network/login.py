@@ -320,7 +320,12 @@ def _send_login_flood(
     if original_plot_count > 1:
         log(f"[login] sc_24009 合并 {original_plot_count} 帧为一次全量进度", "INFO")
     performance.phase("登录模板")
-    from server.domains.new_player.service import enabled as _fresh_enabled
+    from server.domains.new_player.service import (
+        enabled as _fresh_enabled,
+    )
+    from server.domains.new_player.service import (
+        mark_first_login_completed as _mark_first_login_completed,
+    )
     from server.network.multiplayer_policy import blocks_command
 
     fresh_save = _fresh_enabled(db, uid)
@@ -1410,6 +1415,7 @@ def _send_login_flood(
             10201,
             measure("额外帧封包", generator.build_frame, 10201, completion),
         )
+        _mark_first_login_completed(db, uid)
         status = "完成"
 
     except OSError as e:

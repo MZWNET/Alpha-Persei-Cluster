@@ -4,6 +4,7 @@ import json
 import time
 from pathlib import Path
 
+import server.domains.minigames.skuld.travel  # noqa: F401
 from server.domains.minigames.hodur.service import atomic, require
 from server.engine.core import Operation, operation
 from server.engine.event_bus import Events, bus

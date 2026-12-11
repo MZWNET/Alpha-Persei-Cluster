@@ -83,12 +83,10 @@ def normalize_skuld_travel(recorded):
 
 
 def stored_skuld_travel(db, uid):
-    row = db.get("ops_common", uid, "AND kind=? AND item_id=?", SKULD_TRAVEL_KEY)
-    try:
-        value = json.loads(row.get("value_json")) if row else None
-    except (ValueError, TypeError):
-        return None
-    return normalize_skuld_travel(value) if isinstance(value, dict) else None
+    from server.domains.minigames.skuld.travel import settle
+
+    state, _ = settle(db, uid)
+    return state
 
 
 def account_snapshot(db, uid, cmd, recorded=None):
@@ -119,7 +117,11 @@ def account_snapshot(db, uid, cmd, recorded=None):
     if cmd == 15007:
         return {"left_time_coin": 0, "left_time_fatigue": 0}
     if cmd == 24019:
-        return stored_skuld_travel(db, uid) or normalize_skuld_travel(recorded)
+        from server.domains.minigames.skuld.travel import sanitize_state
+
+        return stored_skuld_travel(db, uid) or sanitize_state(
+            recorded, settle_active=True
+        )
     if cmd == 17021:
         return {"instance_list": _bag_instances(recorded)}
     raise ValueError(f"未知的账号登录快照 {cmd}")

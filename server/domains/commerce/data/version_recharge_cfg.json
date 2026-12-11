@@ -1,0 +1,149 @@
+{
+  "source": {
+    "path": "decompiled_v2/x64/game/config/versionrechargecfg.lua",
+    "version": 2,
+    "export_basis": "version/id/num/reward fields from Build 334 VersionRechargeCfg.lua"
+  },
+  "tiers": [
+    {
+      "id": 1,
+      "version": 1,
+      "num": 6,
+      "reward": [
+        {
+          "id": 38,
+          "num": 1
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "version": 1,
+      "num": 30,
+      "reward": [
+        {
+          "id": 40604,
+          "num": 1
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "version": 1,
+      "num": 100,
+      "reward": [
+        {
+          "id": 38,
+          "num": 5
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "version": 1,
+      "num": 300,
+      "reward": [
+        {
+          "id": 30075,
+          "num": 1
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "version": 1,
+      "num": 500,
+      "reward": [
+        {
+          "id": 30076,
+          "num": 1
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "version": 1,
+      "num": 1000,
+      "reward": [
+        {
+          "id": 2719,
+          "num": 1
+        },
+        {
+          "id": 2200101,
+          "num": 1
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "version": 2,
+      "num": 6,
+      "reward": [
+        {
+          "id": 38,
+          "num": 1
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "version": 2,
+      "num": 30,
+      "reward": [
+        {
+          "id": 40604,
+          "num": 1
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "version": 2,
+      "num": 100,
+      "reward": [
+        {
+          "id": 38,
+          "num": 5
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "version": 2,
+      "num": 300,
+      "reward": [
+        {
+          "id": 30207,
+          "num": 1
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "version": 2,
+      "num": 500,
+      "reward": [
+        {
+          "id": 30208,
+          "num": 1
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "version": 2,
+      "num": 1000,
+      "reward": [
+        {
+          "id": 2725,
+          "num": 1
+        },
+        {
+          "id": 2200111,
+          "num": 1
+        }
+      ]
+    }
+  ]
+}

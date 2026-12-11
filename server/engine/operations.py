@@ -13,6 +13,7 @@ from typing import Any
 
 import server.domains.heroes.illustrated as illustrated_listener
 import server.domains.minigames.skuld.service
+import server.domains.minigames.skuld.travel  # noqa: F401
 import server.domains.summer.board.service
 import server.engine.event_bus as event_bus
 from server import SERVER_ROOT
@@ -900,54 +901,53 @@ class RequestGSPayOp(Operation):
         return frames + _refresh_frames(ctx, target_uid)
 
 
+class _RechargeBonusOp(Operation):
+    def _claim_bonus(self, svc, ctx, id_list):
+        raise NotImplementedError
+
+    def apply(self, data, ctx):
+        import server.domains.commerce.recharge as recharge_service
+
+        id_list = data.get("id_list") or []
+        svc = recharge_service.RechargeService.get_instance(db=ctx.db)
+        return self._claim_bonus(svc, ctx, id_list)
+
+    def respond(self, result, data, ctx):
+        import server.domains.commerce.recharge as recharge_service
+
+        payload = ctx.codec_encode(f"sc_{self.sc}", result)
+        frames = [DownFrame(self.sc, payload)]
+        svc = recharge_service.RechargeService.get_instance(db=ctx.db)
+        p34007 = ctx.codec_encode("sc_34007", svc.build_34007_payload(ctx.db, ctx.uid))
+        if p34007:
+            frames.append(DownFrame(34007, p34007))
+        return frames + _refresh_frames(ctx, ctx.uid)
+
+
 @operation
-class GetTotalRechargeBonusOp(Operation):
+class GetTotalRechargeBonusOp(_RechargeBonusOp):
     """领取累计充值奖励：cs_34012 {id_list} → sc_34013 {result, reward_list, id_list}。"""
 
     cmd = 34012
     sc = 34013
 
-    def apply(self, data, ctx):
-        import server.domains.commerce.recharge as recharge_service
-
-        id_list = data.get("id_list") or []
-        svc = recharge_service.RechargeService.get_instance(db=ctx.db)
-        return svc.handle_claim_total_bonus(ctx.db, ctx.uid, id_list, log=ctx.log)
-
-    def respond(self, result, data, ctx):
-        p34013 = ctx.codec_encode("sc_34013", result)
-        frames = [DownFrame(self.sc, p34013)]
-        try:
-            import server.domains.commerce.recharge as recharge_service
-
-            svc = recharge_service.RechargeService.get_instance(db=ctx.db)
-            p34007 = ctx.codec_encode(
-                "sc_34007", svc.build_34007_payload(ctx.db, ctx.uid)
-            )
-            if p34007:
-                frames.append(DownFrame(34007, p34007))
-        except Exception:
-            pass
-        return frames
+    def _claim_bonus(self, svc, ctx, id_list):
+        return svc.handle_claim_total_bonus(
+            ctx.db, ctx.uid, id_list, log=ctx.log, ctx=ctx
+        )
 
 
 @operation
-class GetVersionRechargeBonusOp(Operation):
+class GetVersionRechargeBonusOp(_RechargeBonusOp):
     """领取版本限时累计充值奖励：cs_34118 {id_list} → sc_34119。"""
 
     cmd = 34118
     sc = 34119
 
-    def apply(self, data, ctx):
-        import server.domains.commerce.recharge as recharge_service
-
-        id_list = data.get("id_list") or []
-        svc = recharge_service.RechargeService.get_instance(db=ctx.db)
-        return svc.handle_claim_version_bonus(ctx.db, ctx.uid, id_list, log=ctx.log)
-
-    def respond(self, result, data, ctx):
-        p34119 = ctx.codec_encode("sc_34119", result)
-        return [DownFrame(self.sc, p34119)]
+    def _claim_bonus(self, svc, ctx, id_list):
+        return svc.handle_claim_version_bonus(
+            ctx.db, ctx.uid, id_list, log=ctx.log, ctx=ctx
+        )
 
 
 def _is_today(ts):

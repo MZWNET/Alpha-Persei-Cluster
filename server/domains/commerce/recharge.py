@@ -285,45 +285,45 @@ DEFAULT_TOTAL_RECHARGE_CFG = {
         "id": 6,
         "num": 2000,
         "reward": [
-            {"id": 5, "num": 15},
-            {"id": 40301, "num": 1000},
-            {"id": 40103, "num": 20},
+            {"id": 19, "num": 10},
+            {"id": 40701, "num": 15},
+            {"id": 40203, "num": 10},
         ],
     },
     7: {
         "id": 7,
         "num": 3000,
         "reward": [
-            {"id": 5, "num": 20},
-            {"id": 40301, "num": 1500},
-            {"id": 40103, "num": 30},
+            {"id": 38, "num": 15},
+            {"id": 41002, "num": 30},
+            {"id": 40803, "num": 10},
         ],
     },
     8: {
         "id": 8,
         "num": 5000,
         "reward": [
-            {"id": 5, "num": 25},
-            {"id": 40301, "num": 2000},
-            {"id": 40103, "num": 40},
+            {"id": 19, "num": 25},
+            {"id": 40603, "num": 10},
+            {"id": 40701, "num": 20},
         ],
     },
     9: {
         "id": 9,
         "num": 7500,
         "reward": [
-            {"id": 5, "num": 30},
-            {"id": 40301, "num": 3000},
-            {"id": 40103, "num": 50},
+            {"id": 30022, "num": 1},
+            {"id": 40603, "num": 15},
+            {"id": 41201, "num": 10},
         ],
     },
     10: {
         "id": 10,
         "num": 10000,
         "reward": [
-            {"id": 5, "num": 40},
-            {"id": 40301, "num": 5000},
-            {"id": 40103, "num": 60},
+            {"id": 2709, "num": 1},
+            {"id": 40603, "num": 20},
+            {"id": 41201, "num": 15},
         ],
     },
 }
@@ -339,6 +339,7 @@ class RechargeService:
         self.db = db
         self.payment_cfg = copy.deepcopy(DEFAULT_PAYMENT_CFG)
         self.total_recharge_cfg = copy.deepcopy(DEFAULT_TOTAL_RECHARGE_CFG)
+        self.version_recharge_cfg: dict[int, dict] = {}
         self._load_configs_from_lua()
 
     @classmethod
@@ -350,86 +351,109 @@ class RechargeService:
                 cls._instance.db = db
             return cls._instance
 
+    @staticmethod
+    def _load_tier_snapshot(filename: str) -> dict[int, dict]:
+        snapshot_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "data",
+            filename,
+        )
+        if not os.path.isfile(snapshot_path):
+            return {}
+        try:
+            with open(snapshot_path, encoding="utf-8") as f:
+                snapshot = json.load(f)
+            if int(snapshot.get("source", {}).get("version") or 0) != 2:
+                raise ValueError(f"{filename} version must be 2")
+            snapshot_cfg = {}
+            for tier in snapshot.get("tiers") or []:
+                rid = int(tier["id"])
+                num = int(tier["num"])
+                rewards = tier["reward"]
+                if rid <= 0 or num < 0 or not isinstance(rewards, list):
+                    raise ValueError(f"invalid recharge tier in {filename}: {rid}")
+                normalized_rewards = []
+                for item in rewards:
+                    iid = int(item["id"])
+                    inum = int(item["num"])
+                    if iid <= 0 or inum < 0:
+                        raise ValueError(f"invalid reward in {filename} tier: {rid}")
+                    normalized_rewards.append({"id": iid, "num": inum})
+                snapshot_cfg[rid] = {
+                    "id": rid,
+                    "num": num,
+                    "reward": normalized_rewards,
+                }
+            if not snapshot_cfg:
+                raise ValueError(f"{filename} contains no tiers")
+            return snapshot_cfg
+        except Exception as exc:
+            logger.warning("加载包内 %s 失败: %s", filename, exc)
+            return {}
+
+    @staticmethod
+    def _load_tier_lua(decomp_dir: str, filenames: tuple[str, ...]) -> dict[int, dict]:
+        lua_path = next(
+            (
+                os.path.join(decomp_dir, name)
+                for name in filenames
+                if os.path.isfile(os.path.join(decomp_dir, name))
+            ),
+            None,
+        )
+        if not lua_path:
+            return {}
+        parsed = {}
+        try:
+            with open(lua_path, encoding="utf-8", errors="ignore") as f:
+                content = f.read()
+            for block in re.split(r"\n\s*\{\s*\n\s*version\s*=", content)[1:]:
+                id_m = re.search(r"id\s*=\s*(\d+)", block)
+                num_m = re.search(r"num\s*=\s*(\d+)", block)
+                rew_match = re.search(
+                    r"reward\s*=\s*\{((?:[^{}]|\{[^{}]*\})*)\}",
+                    block,
+                    re.DOTALL,
+                )
+                if id_m and num_m and rew_match:
+                    rid = int(id_m.group(1))
+                    items = re.findall(
+                        r"\{\s*(\d+)\s*,\s*(\d+)\s*\}", rew_match.group(1)
+                    )
+                    parsed[rid] = {
+                        "id": rid,
+                        "num": int(num_m.group(1)),
+                        "reward": [
+                            {"id": int(it[0]), "num": int(it[1])} for it in items
+                        ],
+                    }
+        except Exception:
+            pass
+        return parsed
+
     def _load_configs_from_lua(self):
         """加载包内累充快照，再兼容开发树中的 Lua 配置。"""
         decomp_dir = os.path.join(
             SERVER_ROOT.parent, "decompiled_v2", "x64", "game", "config"
         )
 
-        # 1. 包内快照是安装包没有 decompiled_v2 时的权威配置来源。
-        snapshot_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)),
-            "data",
-            "total_recharge_cfg.json",
+        # 包内快照是安装包没有 decompiled_v2 时的权威配置来源
+        self.total_recharge_cfg.update(
+            self._load_tier_snapshot("total_recharge_cfg.json")
         )
-        if os.path.isfile(snapshot_path):
-            try:
-                with open(snapshot_path, encoding="utf-8") as f:
-                    snapshot = json.load(f)
-                if int(snapshot.get("source", {}).get("version") or 0) != 2:
-                    raise ValueError("total_recharge_cfg.json version must be 2")
-                snapshot_cfg = {}
-                for tier in snapshot.get("tiers") or []:
-                    rid = int(tier["id"])
-                    num = int(tier["num"])
-                    rewards = tier["reward"]
-                    if rid <= 0 or num < 0 or not isinstance(rewards, list):
-                        raise ValueError(f"invalid total recharge tier: {rid}")
-                    normalized_rewards = []
-                    for item in rewards:
-                        iid = int(item["id"])
-                        inum = int(item["num"])
-                        if iid <= 0 or inum < 0:
-                            raise ValueError(
-                                f"invalid reward in total recharge tier: {rid}"
-                            )
-                        normalized_rewards.append({"id": iid, "num": inum})
-                    snapshot_cfg[rid] = {
-                        "id": rid,
-                        "num": num,
-                        "reward": normalized_rewards,
-                    }
-                if not snapshot_cfg:
-                    raise ValueError("total_recharge_cfg.json contains no tiers")
-                self.total_recharge_cfg.update(snapshot_cfg)
-            except Exception as exc:
-                logger.warning("加载包内 total_recharge_cfg.json 失败: %s", exc)
-
-        # 2. 开发环境仍从 Lua 加载；同时兼容 Linux 上实际的小写文件名。
-        tr_path = next(
-            (
-                os.path.join(decomp_dir, name)
-                for name in ("TotalRechargeCfg.lua", "totalrechargecfg.lua")
-                if os.path.isfile(os.path.join(decomp_dir, name))
-            ),
-            None,
+        self.version_recharge_cfg.update(
+            self._load_tier_snapshot("version_recharge_cfg.json")
         )
-        if tr_path and os.path.isfile(tr_path):
-            try:
-                with open(tr_path, encoding="utf-8", errors="ignore") as f:
-                    content = f.read()
-                blocks = re.split(r"\n\s*\{\s*\n\s*version\s*=", content)[1:]
-                for block in blocks:
-                    id_m = re.search(r"id\s*=\s*(\d+)", block)
-                    num_m = re.search(r"num\s*=\s*(\d+)", block)
-                    rew_match = re.search(
-                        r"reward\s*=\s*\{(.*?)\}\s*,\s*reward_show", block, re.DOTALL
-                    )
-                    if id_m and num_m and rew_match:
-                        rid = int(id_m.group(1))
-                        num = int(num_m.group(1))
-                        items = re.findall(
-                            r"\{\s*(\d+)\s*,\s*(\d+)\s*\}", rew_match.group(1)
-                        )
-                        self.total_recharge_cfg[rid] = {
-                            "id": rid,
-                            "num": num,
-                            "reward": [
-                                {"id": int(it[0]), "num": int(it[1])} for it in items
-                            ],
-                        }
-            except Exception:
-                pass
+        self.total_recharge_cfg.update(
+            self._load_tier_lua(
+                decomp_dir, ("TotalRechargeCfg.lua", "totalrechargecfg.lua")
+            )
+        )
+        self.version_recharge_cfg.update(
+            self._load_tier_lua(
+                decomp_dir, ("VersionRechargeCfg.lua", "versionrechargecfg.lua")
+            )
+        )
 
         # 2. 加载 PaymentCfg.lua
         pay_path = os.path.join(decomp_dir, "PaymentCfg.lua")
@@ -855,85 +879,104 @@ class RechargeService:
             ],
         }
 
-    def handle_claim_total_bonus(self, db, uid: int, id_list: list, log=print) -> dict:
-        """处理常驻累计充值领奖：cs_34012 {id_list} -> sc_34013 {result, reward_list, id_list}。"""
+    def _claim_bonus_tiers(
+        self,
+        db,
+        uid: int,
+        id_list: list,
+        *,
+        cfg: dict[int, dict],
+        points_key: str,
+        claimed_key: str,
+        response_key: str,
+        source: str,
+        log_label: str,
+        log=print,
+        ctx=None,
+    ) -> dict:
+        from server.domains.inventory.service import InventoryService
+
         recharge_data = db.get_user_recharge(uid)
-        claimed = set(recharge_data.get("claimed_total_bonus") or [])
-        cur_total_points = int(recharge_data.get("total_recharge_num") or 0)
+        claimed = set(recharge_data.get(claimed_key) or [])
+        cur_points = int(recharge_data.get(points_key) or 0)
 
         success_ids = []
         all_rewards = []
+        grant_pairs = []
 
         for item_id in id_list:
             try:
                 bid = int(item_id)
             except (TypeError, ValueError):
                 continue
-            if bid in claimed or bid not in self.total_recharge_cfg:
+            if bid in claimed or bid not in cfg:
                 continue
-            tier = self.get_total_recharge_tier(bid)
-            # 档位门槛金额（元/积分）<= 累充积分（元/积分）
-            if tier["num"] <= cur_total_points:
+            tier = cfg[bid]
+            if tier["num"] <= cur_points:
                 claimed.add(bid)
                 success_ids.append(bid)
                 for it in tier["reward"]:
                     iid = int(it["id"])
                     inum = int(it["num"])
                     all_rewards.append({"id": iid, "num": inum})
-                    # 真实发放到数据库背包
-                    db.add_material(uid, iid, inum)
+                    grant_pairs.append((iid, inum))
+
+        if grant_pairs:
+            InventoryService.grant_items(
+                ctx if ctx is not None else db,
+                uid,
+                grant_pairs,
+                source=source,
+            )
 
         if success_ids:
-            recharge_data["claimed_total_bonus"] = sorted(list(claimed))
+            recharge_data[claimed_key] = sorted(claimed)
             db.save_user_recharge(uid, recharge_data)
             log(
-                f"[RECHARGE_CLAIM] 成功领取常驻累充档位: {success_ids}, 发放奖励 {len(all_rewards)} 项"
+                f"[RECHARGE_CLAIM] 成功领取{log_label}档位: {success_ids}, 发放奖励 {len(all_rewards)} 项"
             )
 
         return {
             "result": 0,
             "reward_list": all_rewards,
-            "receive_total_recharge_list": sorted(claimed),
+            response_key: sorted(claimed),
         }
+
+    def handle_claim_total_bonus(
+        self, db, uid: int, id_list: list, log=print, *, ctx=None
+    ) -> dict:
+        """处理常驻累计充值领奖：cs_34012 {id_list} -> sc_34013 {result, reward_list, id_list}。"""
+        return self._claim_bonus_tiers(
+            db,
+            uid,
+            id_list,
+            cfg=self.total_recharge_cfg,
+            points_key="total_recharge_num",
+            claimed_key="claimed_total_bonus",
+            response_key="receive_total_recharge_list",
+            source="total_recharge_bonus",
+            log_label="常驻累充",
+            log=log,
+            ctx=ctx,
+        )
 
     def handle_claim_version_bonus(
-        self, db, uid: int, id_list: list, log=print
+        self, db, uid: int, id_list: list, log=print, *, ctx=None
     ) -> dict:
         """处理版本限时累计充值领奖：cs_34118 {id_list} -> sc_34119。"""
-        recharge_data = db.get_user_recharge(uid)
-        claimed = set(recharge_data.get("claimed_limit_bonus") or [])
-        cur_limit_points = int(recharge_data.get("time_limit_recharge_num") or 0)
-
-        success_ids = []
-        all_rewards = []
-
-        for item_id in id_list:
-            try:
-                bid = int(item_id)
-            except (TypeError, ValueError):
-                continue
-            if bid in claimed or bid not in self.total_recharge_cfg:
-                continue
-            tier = self.get_total_recharge_tier(bid)
-            if tier["num"] <= cur_limit_points:
-                claimed.add(bid)
-                success_ids.append(bid)
-                for it in tier["reward"]:
-                    iid = int(it["id"])
-                    inum = int(it["num"])
-                    all_rewards.append({"id": iid, "num": inum})
-                    db.add_material(uid, iid, inum)
-
-        if success_ids:
-            recharge_data["claimed_limit_bonus"] = sorted(list(claimed))
-            db.save_user_recharge(uid, recharge_data)
-            log(f"[RECHARGE_CLAIM] 成功领取版本限时累充档位: {success_ids}")
-
-        return {
-            "result": 0,
-            "reward_list": all_rewards,
-            "receive_time_limit_recharge_list": sorted(claimed),
-        }
+        return self._claim_bonus_tiers(
+            db,
+            uid,
+            id_list,
+            cfg=self.version_recharge_cfg,
+            points_key="time_limit_recharge_num",
+            claimed_key="claimed_limit_bonus",
+            response_key="receive_time_limit_recharge_list",
+            source="version_recharge_bonus",
+            log_label="版本限时累充",
+            log=log,
+            ctx=ctx,
+        )
 
 
 # 全局单例便捷访问

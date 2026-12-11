@@ -635,6 +635,13 @@ SERVICE_MODULES = (
         desc="在线节点变更校验与剧情记忆锚点维护",
     ),
     dict(
+        id="skuld_travel_service",
+        module="domains.minigames.skuld.travel",
+        layer="activities",
+        code="空白之梦出游日记与结局结算",
+        desc="出游行程属性累计、结局解锁、里程碑领奖与遗留状态自动结算",
+    ),
+    dict(
         id="pinball_service",
         module="domains.minigames.pinball.service",
         layer="activities",
