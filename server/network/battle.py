@@ -60,6 +60,8 @@ PONG_RESEND = 16
 PONG_RESEND_INTERVAL = 0.2
 MAX_PENDING_ENTRY_PONGS = 32
 MAX_SND_BUF = 64
+KCP_WND = 256
+MAX_RETRY_INTERVAL = 1.0
 FRAME_INTERVAL = 0.033  # 30fps Server_Frame
 SESSION_IDLE_TIMEOUT = 600  # 会话闲置回收（秒）
 
@@ -417,12 +419,21 @@ class BattleServer:
         if sn is None:
             st["sn"] = (st["sn"] + 1) & 0xFFFFFFFF
             sn = st["sn"]
-        seg = kcp_encode_seg_noconv(cmd, 256, ts, sn, st.get("ack_una", 0), data)
+        seg = kcp_encode_seg_noconv(cmd, KCP_WND, ts, sn, st.get("ack_una", 0), data)
         self._send_pkt(addr, st["conn"], st["conv"], seg)
 
     def _send_frame(self, addr, st, opcode, body, flag=2, rpc_id=0, ts=None):
-        self._send_kcp(
-            addr, st, KCP_CMD_PUSH, xs_encode_frame(opcode, body, flag, rpc_id), ts=ts
+        if addr is not None:
+            st["addr"] = addr
+        return self._send_reliable_frame(
+            st,
+            opcode,
+            body,
+            flag=flag,
+            rpc_id=rpc_id,
+            ts=ts,
+            retries=ENTRY_RESEND,
+            interval=ENTRY_RESEND_INTERVAL,
         )
 
     def _send_reliable_frame(
@@ -441,17 +452,17 @@ class BattleServer:
         self._send_kcp(st["addr"], st, KCP_CMD_PUSH, frame, ts=ts)
         sn = st["sn"]
         snd_buf = st.setdefault("snd_buf", {})
-        if len(snd_buf) >= MAX_SND_BUF:
-            oldest = next(iter(snd_buf))
-            snd_buf.pop(oldest, None)
         t_now = time.monotonic() if now is None else now
         snd_buf[sn] = {
             "opcode": opcode,
             "frame": frame,
             "retries_left": retries,
             "interval": interval,
+            "retry_delay": interval,
+            "last_sent_at": t_now,
             "retry_at": t_now + interval,
             "sent_retries": 0,
+            "warned": False,
             "battle_id": st.get("battle_id"),
         }
         return sn
@@ -496,30 +507,39 @@ class BattleServer:
         )
 
     def _ack_confirmed_frames(self, st, seg):
+        if _sn_lt(st.get("peer_una", 0), seg["una"]):
+            st["peer_una"] = seg["una"]
         snd_buf = st.get("snd_buf")
-        if not snd_buf:
-            return
-        st["peer_una"] = seg["una"]
-        if seg["cmd"] == KCP_CMD_ACK:
-            snd_buf.pop(seg["sn"], None)
-        for sequence in tuple(snd_buf):
-            if _sn_lt(sequence, seg["una"]):
-                snd_buf.pop(sequence, None)
         groups = st.get("confirm_groups")
+        if not snd_buf and not groups:
+            return
+        snd_buf = snd_buf or {}
+        if snd_buf:
+            if seg["cmd"] == KCP_CMD_ACK:
+                snd_buf.pop(seg["sn"], None)
+            for sequence in tuple(snd_buf):
+                if _sn_lt(sequence, seg["una"]):
+                    snd_buf.pop(sequence, None)
         if not groups:
             return
+        peer_una = st.get("peer_una", 0)
         remaining_groups = []
         for grp in groups:
             if any(s in snd_buf for s in grp["sns"]):
                 remaining_groups.append(grp)
                 continue
-            min_sn = min(grp["sns"]) if grp["sns"] else 0
-            blocking = sorted(s for s in snd_buf if _sn_lt(s, min_sn))
+            blocking = sorted(
+                (s for s in snd_buf if any(_sn_lt(s, g_sn) for g_sn in grp["sns"])),
+                key=lambda s: (s - peer_una) & 0xFFFFFFFF,
+            )
             if blocking:
-                self.log(
-                    f"[BattleSrv] {grp['label']}已收ACK但前方仍有未确认帧 "
-                    f"battle={grp['battle_id']} blocking={[(s, snd_buf[s]['opcode']) for s in blocking]}"
-                )
+                blocking_pairs = [(s, snd_buf[s]["opcode"]) for s in blocking]
+                if grp.get("last_blocking") != blocking_pairs:
+                    grp["last_blocking"] = blocking_pairs
+                    self.log(
+                        f"[BattleSrv] {grp['label']}已收ACK但前方仍有未确认帧 "
+                        f"battle={grp['battle_id']} blocking={blocking_pairs}"
+                    )
                 remaining_groups.append(grp)
                 continue
             self.log(f"[BattleSrv] {grp['label']}已确认 battle={grp['battle_id']}")
@@ -534,17 +554,25 @@ class BattleServer:
                 item = snd_buf.get(sequence)
                 if not item or now < item["retry_at"]:
                     continue
-                if item["retries_left"] <= 0:
-                    self.log(
-                        f"[BattleSrv] 帧重传超限未确认 client={st['client_id']} "
-                        f"battle={item.get('battle_id')} sn={sequence} op={item['opcode']} "
-                        f"peer_una={st.get('peer_una')} addr={st.get('addr')}"
+                if item["retries_left"] > 0:
+                    item["retries_left"] -= 1
+                    next_interval = item["interval"]
+                else:
+                    if not item.get("warned"):
+                        item["warned"] = True
+                        self.log(
+                            f"[BattleSrv] 帧重传超限未确认 client={st['client_id']} "
+                            f"battle={item.get('battle_id')} sn={sequence} op={item['opcode']} "
+                            f"peer_una={st.get('peer_una')} addr={st.get('addr')}"
+                        )
+                    next_interval = min(
+                        MAX_RETRY_INTERVAL,
+                        item.get("retry_delay", item["interval"]) * 1.5,
                     )
-                    snd_buf.pop(sequence, None)
-                    continue
-                item["retries_left"] -= 1
+                    item["retry_delay"] = next_interval
                 item["sent_retries"] += 1
-                item["retry_at"] = now + item["interval"]
+                item["last_sent_at"] = now
+                item["retry_at"] = now + next_interval
                 st["retransmits"] = st.get("retransmits", 0) + 1
                 self._send_kcp(st["addr"], st, KCP_CMD_PUSH, item["frame"], sn=sequence)
 
@@ -638,6 +666,13 @@ class BattleServer:
                     f"[BattleSrv] 客户端UDP端口切换 client={cid} "
                     f"#{st['addr_changes']} {old_addr} -> {addr}"
                 )
+                snd_buf = st.get("snd_buf")
+                if snd_buf:
+                    t_now = time.monotonic()
+                    for item in snd_buf.values():
+                        item["retry_delay"] = item["interval"]
+                        if t_now - item.get("last_sent_at", 0.0) >= item["interval"]:
+                            item["retry_at"] = min(item["retry_at"], t_now)
             st["addr"] = addr  # 每包更新最新端口
             st["last_seen"] = time.time()
 
@@ -659,6 +694,7 @@ class BattleServer:
                 st["rcv_nxt"] = seg["sn"]
                 st["ack_una"] = seg["sn"]
                 st["sn"] = (seg["sn"] - 1) & 0xFFFFFFFF
+                st["peer_una"] = seg["una"]
                 self.log(f"[BattleSrv] 序号对齐: 客户端首 sn={seg['sn']}")
             self._ack_confirmed_frames(st, seg)
             if seg["cmd"] == KCP_CMD_ACK:
@@ -670,7 +706,10 @@ class BattleServer:
                     st["rcv_nxt"] = rcv_nxt
                 rcv_buf = st.setdefault("rcv_buf", {})
                 if not _sn_lt(seg["sn"], rcv_nxt):
-                    if seg["sn"] not in rcv_buf and len(rcv_buf) < 256:
+                    wnd_end = (rcv_nxt + KCP_WND) & 0xFFFFFFFF
+                    if not _sn_lt(seg["sn"], wnd_end):
+                        continue
+                    if seg["sn"] not in rcv_buf:
                         rcv_buf[seg["sn"]] = seg
                     if _sn_lt(rcv_nxt, seg["sn"]):
                         st["c2s_ooo"] = st.get("c2s_ooo", 0) + 1
@@ -733,7 +772,13 @@ class BattleServer:
                 srv = ct + PONG_DELTAS[min(n, len(PONG_DELTAS) - 1)]
             # KCP.Input 按段逐个解析，一段失败整包丢弃 → Pong 必须独立成包，不与 ACK 合并
             body = _u64(ct) + _u64(srv)
-            if st.get("player_ready"):
+            ready = bool(st.get("player_ready"))
+            retries, interval = (
+                (PONG_RESEND, PONG_RESEND_INTERVAL)
+                if ready
+                else (ENTRY_RESEND, ENTRY_RESEND_INTERVAL)
+            )
+            if len(st.get("snd_buf", {})) < MAX_PENDING_ENTRY_PONGS:
                 self._send_reliable_frame(
                     st,
                     OP_PONG,
@@ -741,10 +786,11 @@ class BattleServer:
                     2,
                     rpc,
                     ts=srv & 0xFFFFFFFF,
-                    retries=PONG_RESEND,
-                    interval=PONG_RESEND_INTERVAL,
+                    retries=retries,
+                    interval=interval,
                     now=ping_started,
                 )
+            if ready:
                 if st.get("battle_pings", 0) > 0:
                     gap = ping_started - st["last_ping_at"]
                     st["max_ping_gap"] = max(st.get("max_ping_gap", 0.0), gap)
@@ -755,19 +801,6 @@ class BattleServer:
                         )
                 st["battle_pings"] = st.get("battle_pings", 0) + 1
                 st["last_ping_at"] = ping_started
-            else:
-                if len(st.get("snd_buf", {})) < MAX_PENDING_ENTRY_PONGS:
-                    self._send_reliable_frame(
-                        st,
-                        OP_PONG,
-                        body,
-                        2,
-                        rpc,
-                        ts=srv & 0xFFFFFFFF,
-                        retries=ENTRY_RESEND,
-                        interval=ENTRY_RESEND_INTERVAL,
-                        now=ping_started,
-                    )
             elapsed_ms = (time.monotonic() - ping_started) * 1000
             st["entry_pings"] = st.get("entry_pings", 0) + 1
             delta = srv - ct
@@ -840,10 +873,15 @@ class BattleServer:
             self._send_frame(addr, st, OP_ACK_FETCH_TEAM_INFO, b"", rpc_id=rpc)
         elif op == OP_BATTLE_RESULT:
             bid, uuid_v, result, info = parse_battle_result(f["body"])
-            if st.get("result_request") == (kcp_sn, bid):
+            if (bid and st.get("result_bid") == bid) or st.get("result_request") == (
+                kcp_sn,
+                bid,
+            ):
                 self._acknowledge_battle_result(st, bid, rpc)
                 return
             st["result_request"] = (kcp_sn, bid)
+            if bid:
+                st["result_bid"] = bid
             self.log(
                 f"[BattleSrv] BattleResult bid={bid} result={result} "
                 f"kcp(pings={st.get('battle_pings', 0)}, resends={st.get('retransmits', 0)}, "
@@ -855,9 +893,10 @@ class BattleServer:
             # 内就到达，晚登记会被结算引擎"缺记从宽按胜利"兜底吞掉——失败被按胜利结算）
             with self._lock:
                 self._results[bid] = {"result": result, "info": info}
-            if self.on_result:
+            on_result = getattr(self, "on_result", None)
+            if on_result:
                 try:
-                    self.on_result(bid, result)
+                    on_result(bid, result)
                 except Exception as e:
                     self.log(f"[BattleSrv] on_result 回调异常: {e}")
             # 134/135 确认接收战报，战斗胜负保留给 TCP 结算回包。
@@ -884,7 +923,9 @@ class BattleServer:
                 sessions = [
                     (st["addr"], st)
                     for st in self._conns.values()
-                    if st.get("started") and st.get("is_multiplayer")
+                    if st.get("started")
+                    and st.get("is_multiplayer")
+                    and len(st.get("snd_buf", {})) < MAX_SND_BUF
                 ]
             for addr, st in sessions:
                 st["frame_count"] += 1

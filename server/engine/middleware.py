@@ -5957,12 +5957,17 @@ def handle_request(req, ctx=None):
                 resp.src = "handler"
             return resp
         except Exception as e:
+            from server.engine.core import OperationError
+
+            code = e.code if isinstance(e, OperationError) and e.code else 1
             ctx.log(f"[middleware] cmd={req.cmd} 处理异常: {e}", "WARN")
             # 契约 §7：库异常 → 回 result=非0 错误码（91xxx 需 flag=1 + 连接级 srv）
             if req.cmd in (91002, 91006, 91014, 91016):
-                resp = _error_response(req, ctx, flag=1, srv=ctx.next_chat_srv(req))
+                resp = _error_response(
+                    req, ctx, code=code, flag=1, srv=ctx.next_chat_srv(req)
+                )
             else:
-                resp = _error_response(req, ctx)
+                resp = _error_response(req, ctx, code=code)
             resp.src = "handler"
             return resp
     # 2. SKELETON：骨架系统（CORE 调度——帧结构/回几个/回不回）

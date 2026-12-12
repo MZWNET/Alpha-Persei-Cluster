@@ -3599,6 +3599,43 @@ def handle_oath_legacy(subpath):
 # ---------------------------------------------------------------------------
 
 
+def _recharge_points_summary(uid: int, recharge_data: dict) -> dict:
+    tot_num = int(recharge_data.get("total_recharge_num") or 0)
+    lim_num = int(recharge_data.get("time_limit_recharge_num") or 0)
+    return {
+        "uid": uid,
+        "total_recharge_num": tot_num,
+        "total_recharge_yuan": float(tot_num),
+        "total_recharge_cents": int(tot_num * 100),
+        "claimed_total_bonus": recharge_data.get("claimed_total_bonus") or [],
+        "time_limit_recharge_num": lim_num,
+        "time_limit_recharge_yuan": float(lim_num),
+        "claimed_limit_bonus": recharge_data.get("claimed_limit_bonus") or [],
+    }
+
+
+def _parse_recharge_target(label: str):
+    db = get_db()
+    if not db:
+        return None, None, 0, err(GMErrorCode.DB_NOT_READY, "数据库未就绪")
+    raw = request.get_json(silent=True)
+    body = {} if raw is None else raw
+    if not isinstance(body, dict):
+        return None, None, 0, err(GMErrorCode.PARAM_INVALID, f"{label}必须为对象")
+    try:
+        uid = int(body.get("uid") or DEFAULT_UID)
+    except (TypeError, ValueError):
+        return None, None, 0, err(GMErrorCode.PARAM_INVALID, "UID格式无效")
+    if not db.query("SELECT 1 FROM users WHERE uid=?", (uid,)):
+        return (
+            None,
+            None,
+            0,
+            err(GMErrorCode.USER_NOT_FOUND, "当前存档中不存在此玩家"),
+        )
+    return db, body, uid, None
+
+
 @gm_bp.route("/recharge/status", methods=["GET"])
 def gm_recharge_status():
     """获取指定玩家的付费状态（首充双倍、战令开通、新手福利、累充等）。"""
@@ -3615,17 +3652,9 @@ def gm_recharge_status():
 
     rights = paid_status(db, uid)
 
-    tot_num = recharge_data.get("total_recharge_num") or 0
-    lim_num = recharge_data.get("time_limit_recharge_num") or 0
     data = {
-        "uid": uid,
+        **_recharge_points_summary(uid, recharge_data),
         "first_recharge_ids": recharge_data.get("first_recharge_ids") or [],
-        "total_recharge_num": tot_num,
-        "total_recharge_yuan": float(tot_num),
-        "total_recharge_cents": int(tot_num * 100),
-        "claimed_total_bonus": recharge_data.get("claimed_total_bonus") or [],
-        "time_limit_recharge_num": lim_num,
-        "time_limit_recharge_yuan": float(lim_num),
         "battlepass": {
             **rights["battlepass"],
             "bp_reward_status": int(newbie_act.get("bp_reward") or 0),
@@ -3651,18 +3680,9 @@ def gm_recharge_status():
 
 @gm_bp.route("/recharge/rights", methods=["POST"])
 def gm_recharge_rights():
-    db = get_db()
-    if not db:
-        return err(GMErrorCode.DB_NOT_READY, "数据库未就绪")
-    body = request.get_json(silent=True) or {}
-    if not isinstance(body, dict):
-        return err(GMErrorCode.PARAM_INVALID, "权益参数必须为对象")
-    try:
-        uid = int(body.get("uid") or DEFAULT_UID)
-    except (TypeError, ValueError):
-        return err(GMErrorCode.PARAM_INVALID, "UID格式无效")
-    if not db.query("SELECT 1 FROM users WHERE uid=?", (uid,)):
-        return err(GMErrorCode.USER_NOT_FOUND, "当前存档中不存在此玩家")
+    db, body, uid, err_resp = _parse_recharge_target("权益参数")
+    if err_resp:
+        return err_resp
     from server.domains.commerce.entitlements import update_rights
 
     try:
@@ -3679,6 +3699,45 @@ def gm_recharge_rights():
 
         logging.getLogger(__name__).exception("权益已保存，在线状态推送失败")
     return ok(data, msg="权益状态已保存")
+
+
+@gm_bp.route("/recharge/points", methods=["POST"])
+def gm_recharge_points():
+    db, body, uid, err_resp = _parse_recharge_target("累充积分参数")
+    if err_resp:
+        return err_resp
+    unknown = set(body) - {"uid", "total_recharge_num", "time_limit_recharge_num"}
+    if unknown:
+        return err(
+            GMErrorCode.PARAM_INVALID,
+            f"包含未知参数: {', '.join(sorted(unknown))}",
+        )
+
+    import server.domains.commerce.recharge as recharge_service
+
+    svc = recharge_service.RechargeService.get_instance(db=db)
+    try:
+        saved = svc.set_recharge_points(
+            db,
+            uid,
+            total_recharge_num=body.get("total_recharge_num"),
+            time_limit_recharge_num=body.get("time_limit_recharge_num"),
+        )
+    except OverflowError as exc:
+        return err(GMErrorCode.PARAM_OUT_OF_RANGE, str(exc))
+    except ValueError as exc:
+        return err(GMErrorCode.PARAM_INVALID, str(exc))
+
+    try:
+        from server.network.server import push_recharge_status
+
+        push_recharge_status(uid, expected_db=db)
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).exception("累充积分已保存，在线状态推送失败")
+
+    return ok(_recharge_points_summary(uid, saved), msg="累充积分已保存")
 
 
 @gm_bp.route("/recharge/reset", methods=["POST"])
@@ -3716,6 +3775,24 @@ def gm_recharge_reset():
             import logging
 
             logging.getLogger(__name__).exception("付费状态已重置，在线推送失败")
+
+    if scope in ("all", "total_recharge", "first_recharge"):
+        cmds = tuple(
+            cmd
+            for target_scope, cmd in (
+                ("total_recharge", 34007),
+                ("first_recharge", 34021),
+            )
+            if scope in ("all", target_scope)
+        )
+        try:
+            from server.network.server import push_recharge_status
+
+            push_recharge_status(uid, expected_db=db, cmds=cmds)
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).exception("累充状态已重置，在线推送失败")
 
     return ok(res, msg=f"付费数据重置成功: scope={scope}")
 

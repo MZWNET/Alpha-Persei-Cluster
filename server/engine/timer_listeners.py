@@ -230,6 +230,11 @@ def _push_boss_challenge_state(ctx, uid, now_ts=None):
 def on_boss_challenge_unlock(ctx, uid, old_lv=1, new_lv=1, **kwargs):
     """管理员等级首次达到 30 时下发当周常规梦境档位。"""
     if uid and getattr(ctx, "db", None) is not None and old_lv < 30 <= new_lv:
+        from server.domains.new_player.login_policy import LoginPolicy
+
+        policy = LoginPolicy(ctx.db, uid)
+        if getattr(policy, "manages_unlock", lambda _name: False)("boss"):
+            return
         _push_boss_challenge_state(ctx, uid)
 
 
@@ -401,7 +406,9 @@ def on_polyhedron_weekly_reset(ctx, uid, now_ts=None, **kwargs):
     from server.network.protocol.codec import encode
     from server.storage.account_db import savepoint_transaction
 
-    version = getattr(ctx, "res_version", None)
+    version = getattr(ctx, "resource_version", None) or getattr(
+        ctx, "res_version", None
+    )
     activity = get_polyhedron_activity(version, now_ts)
     checkpoint = checkpoint_notifications(ctx)
     try:

@@ -1,7 +1,10 @@
 """A233/A234: memory Core/codec checks for 05:00 days and weekend claims."""
 
 import datetime
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import server.domains.admin_cat.explore as cat
@@ -265,6 +268,45 @@ class CalendarTests(MemoryTests):
         before = self.state()
         self.assertNotEqual(self.claim()[0]["result"], 0)
         self.assertEqual(self.state(), before)
+
+
+class ColdStartTests(unittest.TestCase):
+    def test_cold_core_import_subscribes_explore_start_on_new_player_save(self):
+        repo_root = Path(__file__).resolve().parents[2]
+        probe = "\n".join(
+            [
+                "import server.engine.core as core",
+                "import server.engine.generator as generator",
+                "import server.network.protocol.codec as codec",
+                "import server.domains.new_player.service as new_player",
+                "from server.engine.event_bus import Events, bus",
+                "from server.storage.account_db import AccountDB",
+                "uid = 261128170939",
+                "assert bus._handlers.get(Events.ADMIN_CAT_EXPLORE_START)",
+                "db = AccountDB.new_save_workspace()",
+                "try:",
+                "    db.execute('INSERT INTO users(uid, nick) VALUES(?, ?)', (uid, '探针'))",
+                "    db.set_system_config('save.profile', new_player.PROFILE)",
+                "    db.set_system_config('save.owner_uid', str(uid))",
+                "    db.get_or_create_newbie_activity(uid)",
+                "    assert new_player.enabled(db, uid) is True",
+                "    p28001 = generator.gen_payload(28001, uid=uid, db=db)",
+                "    assert p28001",
+                "    c = core.Core(db=db, generator=generator, codec_encode=codec.encode, codec_decode=codec.decode, log=lambda *a, **k: None)",
+                "    conn = core.Connection(uid=uid, db=db, generator=generator, codec_encode=codec.encode, codec_decode=codec.decode, log=lambda *a, **k: None)",
+                "    resp = c.dispatch(core.CoreRequest(67004, codec.encode('cs_67004', dict(area_id=10001, mimir_id=10001, hour_time=4)), uid=uid), conn)",
+                "    acks = [codec.decode(f['payload'], 'sc_67005') for f in resp.frames if f['sc'] == 67005]",
+                "    assert len(acks) == 1 and acks[0]['result'] == 0, (resp.scs, acks)",
+                "    assert len(db.get_admin_cat_queues(uid)) == 1",
+                "finally:",
+                "    db.close()",
+            ]
+        )
+        subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=str(repo_root),
+            check=True,
+        )
 
 
 if __name__ == "__main__":

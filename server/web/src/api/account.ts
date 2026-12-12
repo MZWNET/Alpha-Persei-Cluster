@@ -133,6 +133,7 @@ export interface RechargeStatusData {
   claimed_total_bonus: number[]
   time_limit_recharge_num: number
   time_limit_recharge_yuan?: number
+  claimed_limit_bonus?: number[]
   battlepass: {
     pay_level: number
     exp_14: number
@@ -193,6 +194,29 @@ export interface PaidRightsPatch {
 
 export async function updatePaidRights(changes: PaidRightsPatch, uid: number = getActiveUid()) {
   return apiRequest('/api/gm/recharge/rights', {
+    method: 'POST',
+    body: JSON.stringify({ uid, ...changes }),
+  })
+}
+
+export interface RechargePointsPatch {
+  total_recharge_num?: number
+  time_limit_recharge_num?: number
+}
+
+interface RechargePointsResult {
+  uid: number
+  total_recharge_num: number
+  total_recharge_yuan: number
+  total_recharge_cents: number
+  claimed_total_bonus: number[]
+  time_limit_recharge_num: number
+  time_limit_recharge_yuan: number
+  claimed_limit_bonus: number[]
+}
+
+export async function updateRechargePoints(changes: RechargePointsPatch, uid: number = getActiveUid()) {
+  return apiRequest<RechargePointsResult>('/api/gm/recharge/points', {
     method: 'POST',
     body: JSON.stringify({ uid, ...changes }),
   })

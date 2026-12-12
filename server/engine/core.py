@@ -692,6 +692,7 @@ import server.domains.minigames.service as minigames_service  # noqa: F401
 import server.domains.new_player.operations as new_player_operations  # noqa: F401
 import server.domains.peripherals.service as peripheral_service  # noqa: F401  外围系统模块（32xxx 个性化/大厅场景/偏好）
 import server.engine.operations as operations  # noqa: F401  代码版操作注册
+import server.engine.task_listener as task_listener  # noqa: F401
 
 if __name__ == "__main__":
     # 自检：Core.dispatch 与 middleware.handle_request 行为一致

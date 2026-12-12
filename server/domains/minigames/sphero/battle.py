@@ -195,13 +195,17 @@ def training_gain(stage, value):
     return next((n for threshold, n in levels if value <= threshold), levels[-1][1])
 
 
+def valid_activity(stage, activity_id):
+    return activity_id in ((0, ACTIVITY, 242851) if stage in BOSSES else (0, ACTIVITY))
+
+
 def entry(db, uid, info):
     stage = info["dest"]
     kind = info["type"]
     if kind != 66 and stage not in STAGES:
         return None
     require(kind == 66 and stage in STAGES, "薇儿活动关卡或战斗类型不匹配")
-    require(info["activity_id"] == ACTIVITY, "薇儿活动归属不匹配")
+    require(valid_activity(stage, info["activity_id"]), "薇儿活动归属不匹配")
     require(info["battle_times"] == 1, "薇儿活动不支持多倍结算或扫荡")
     require(opened(db, uid, ACTIVITY), "薇儿活动未开放")
     cfg = STAGES[stage]
@@ -216,15 +220,6 @@ def entry(db, uid, info):
         require(set(STORY) <= stories, "请先通关全部回响启示")
     if stage in BOSSES:
         require(opened(db, uid, 242851), "侵蚀抵抗未开放")
-    if stage in STORY and stage not in stories:
-        require(
-            any(
-                not s["is_finish"]
-                and CFG["schedules"][str(s["schedule_id"])]["server_type"] == 1
-                for s in schedule.read(db, uid)["schedules"]
-            ),
-            "请先安排回响启示日程",
-        )
     team = info.get("hero_details")
     expected = [
         dict(hero_id=trial, hero_type=2)
@@ -274,7 +269,8 @@ def check(db, uid, bid, session):
         "薇儿挑战已过期，请重新进入",
     )
     require(
-        session["stage_type"] == 66 and session["activity_id"] == ACTIVITY,
+        session["stage_type"] == 66
+        and valid_activity(session["dest"], session["activity_id"]),
         "薇儿结算身份不匹配",
     )
     require(

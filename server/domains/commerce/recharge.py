@@ -221,6 +221,7 @@ DEFAULT_PAYMENT_CFG: dict[int, dict[str, Any]] = {
 _FULL_BATTLEPASS_PAYMENT_IDS = frozenset((9, 202, 212, 222, 232, 261, 262, 263))
 _UPGRADE_BATTLEPASS_PAYMENT_IDS = frozenset((203, 213, 223, 233, 271, 272, 273))
 _ORDER_PLATFORM = {"ios": (7, 2), "pc": (9, 4)}
+MAX_RECHARGE_POINTS = 9_999_999
 
 
 def _credit_paid_flowers(db, uid: int, amount: int, client_platform: str | None) -> int:
@@ -813,6 +814,44 @@ class RechargeService:
             log(f"[GM] UID={uid} 累充总额与已领档位已清零")
 
         return result
+
+    def set_recharge_points(
+        self,
+        db,
+        uid: int,
+        *,
+        total_recharge_num: int | None = None,
+        time_limit_recharge_num: int | None = None,
+        log=print,
+    ) -> dict:
+        """设置玩家常驻累充或版本限时累充积分"""
+        updates = {
+            key: value
+            for key, value in (
+                ("total_recharge_num", total_recharge_num),
+                ("time_limit_recharge_num", time_limit_recharge_num),
+            )
+            if value is not None
+        }
+        if not updates:
+            raise ValueError("请至少提供一项累充积分参数")
+
+        for key, value in updates.items():
+            if type(value) is not int:
+                raise ValueError(f"{key} 必须为整数")
+            if value < 0 or value > MAX_RECHARGE_POINTS:
+                raise OverflowError(f"{key} 必须在 0 ~ {MAX_RECHARGE_POINTS} 之间")
+
+        uid = int(uid)
+        recharge_data = db.get_user_recharge(uid)
+        recharge_data.update(updates)
+        db.save_user_recharge(uid, recharge_data)
+        saved = db.get_user_recharge(uid)
+        log(
+            f"[GM] UID={uid} 累充积分已更新: total={saved['total_recharge_num']}, "
+            f"time_limit={saved['time_limit_recharge_num']}"
+        )
+        return saved
 
     def build_59009_payload(self, db, uid: int) -> dict:
         """构建当前玩家的 sc_59009 (新手首充/月卡/战令状态更新) 报文。"""

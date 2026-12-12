@@ -10,29 +10,26 @@ import time
 from datetime import datetime
 
 from server.engine.game_clock import ZONE
+from server.engine.lazy_timer import get_daily_5am_ts
 
 DAILY_FATIGUE_TYPES = (11, 18)
 DAILY_FATIGUE_HOURS = {11: 11, 18: 18}
 DAILY_FATIGUE_KIND = "daily_fatigue"
+GAME_DAY_RESET_HOUR = 5
 
 
 def _now_ts(now_ts=None):
     return int(time.time() if now_ts is None else now_ts)
 
 
-def get_today_zero_ts(now_ts=None):
-    """获取东八区今日 0 点时间戳。"""
-    now = datetime.fromtimestamp(_now_ts(now_ts), ZONE)
-    return int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
-
-
-def get_today_date_str(now_ts=None):
-    """返回东八区业务日字符串，避免依赖宿主机本地时区。"""
-    return datetime.fromtimestamp(_now_ts(now_ts), ZONE).date().isoformat()
+def _game_day_window(now_ts=None):
+    cycle_start_ts = get_daily_5am_ts(_now_ts(now_ts))
+    game_day = datetime.fromtimestamp(cycle_start_ts, ZONE).date().isoformat()
+    return game_day, cycle_start_ts
 
 
 def is_claim_time_open(fatigue_type, now_ts=None):
-    """按客户端 DailyFatigueData:GetStatus 的严格 ``server_time > hour`` 规则判断。"""
+    """按客户端 DailyFatigueData:GetStatus 的 05:00 游戏日与严格晚于整点规则判断"""
     try:
         fatigue_type = int(fatigue_type)
     except (TypeError, ValueError):
@@ -41,7 +38,8 @@ def is_claim_time_open(fatigue_type, now_ts=None):
     if hour is None:
         return False
     now = _now_ts(now_ts)
-    return now > get_today_zero_ts(now) + hour * 3600
+    cycle_start_ts = get_daily_5am_ts(now)
+    return now > cycle_start_ts + (hour - GAME_DAY_RESET_HOUR) * 3600
 
 
 def _query_rows(db, sql, args=()):
@@ -59,13 +57,12 @@ def _row_value(row, name, index):
 
 
 def get_claimed_types(db, uid, now_ts=None):
-    """合并当前 ``daily_fatigue`` 与兼容用旧 ``claim_ledger`` 的当日状态。"""
-    today = get_today_date_str(now_ts)
-    zero_ts = get_today_zero_ts(now_ts)
+    """合并当前 ``daily_fatigue`` 与兼容用旧 ``claim_ledger`` 的当游戏日状态"""
+    game_day, cycle_start_ts = _game_day_window(now_ts)
     claimed = set()
 
     for row in _query_rows(
-        db, "SELECT type FROM daily_fatigue WHERE uid=? AND date_str=?", (uid, today)
+        db, "SELECT type FROM daily_fatigue WHERE uid=? AND date_str=?", (uid, game_day)
     ):
         try:
             item_type = int(_row_value(row, "type", 0))
@@ -78,14 +75,17 @@ def get_claimed_types(db, uid, now_ts=None):
         db,
         "SELECT key_id, claim_ts FROM claim_ledger "
         "WHERE uid=? AND kind=? AND claim_ts>=? AND claim_ts<?",
-        (uid, DAILY_FATIGUE_KIND, zero_ts, zero_ts + 86400),
+        (uid, DAILY_FATIGUE_KIND, cycle_start_ts, cycle_start_ts + 86400),
     ):
         try:
             item_type = int(_row_value(row, "key_id", 0))
             claim_ts = int(_row_value(row, "claim_ts", 1) or 0)
         except (TypeError, ValueError):
             continue
-        if item_type in DAILY_FATIGUE_TYPES and zero_ts <= claim_ts < zero_ts + 86400:
+        if (
+            item_type in DAILY_FATIGUE_TYPES
+            and cycle_start_ts <= claim_ts < cycle_start_ts + 86400
+        ):
             claimed.add(item_type)
     return claimed
 
@@ -110,9 +110,8 @@ def get_daily_fatigue_state(db, uid, fatigue_type, now_ts=None):
 
 
 def _claim_without_commit(db, uid, fatigue_type, now_ts):
-    """在调用方事务中登记一档；返回 True=本次新登记，False=已登记。"""
-    today = get_today_date_str(now_ts)
-    zero_ts = get_today_zero_ts(now_ts)
+    """在调用方事务中登记一档；返回 True=本次新登记，False=已登记"""
+    game_day, cycle_start_ts = _game_day_window(now_ts)
     cur = db.execute(
         "INSERT INTO daily_fatigue (uid, type, date_str, update_ts) "
         "SELECT ?, ?, ?, ? "
@@ -125,16 +124,16 @@ def _claim_without_commit(db, uid, fatigue_type, now_ts):
         (
             uid,
             fatigue_type,
-            today,
+            game_day,
             now_ts,
             uid,
             fatigue_type,
-            today,
+            game_day,
             uid,
             DAILY_FATIGUE_KIND,
             fatigue_type,
-            zero_ts,
-            zero_ts + 86400,
+            cycle_start_ts,
+            cycle_start_ts + 86400,
         ),
     )
     # daily_fatigue 是当前周期事实；claim_ledger 只作为旧数据的读取兼容

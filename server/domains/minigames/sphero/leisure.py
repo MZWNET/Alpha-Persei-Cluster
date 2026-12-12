@@ -367,36 +367,25 @@ def settle_puzzle(ctx, uid, data):
     state = read(ctx.db, uid)
     sc = schedule.read(ctx.db, uid)
     rewards = []
-    changed = None
-    first = stage not in finished
-    if result == 1:
-        if first:
-            require(
-                any(
-                    not s["is_finish"]
-                    and CFG["schedules"][str(s["schedule_id"])]["server_type"] == 6
-                    for s in sc["schedules"]
-                ),
-                "请先安排演绎行乐日程",
+    if stage not in finished:
+        if auto:
+            schedule.cost(
+                ctx,
+                uid,
+                [(53100, CFG["settings"]["activity_hero_challenge_color_cost"][0])],
             )
-            if auto:
-                schedule.cost(
-                    ctx,
-                    uid,
-                    [(53100, CFG["settings"]["activity_hero_challenge_color_cost"][0])],
-                )
-            rewards = schedule.give(ctx, uid, sc, PUZZLES[stage]["reward"])
-            finished.append(stage)
-            finished.sort()
-            ctx.db.execute(
-                "INSERT INTO sp_hero_puzzle_progress(uid,activity_id,cleared_stage_list,update_ts) VALUES(?,242871,?,?) "
-                "ON CONFLICT(uid,activity_id) DO UPDATE SET cleared_stage_list=excluded.cleared_stage_list,update_ts=excluded.update_ts",
-                (uid, json.dumps(finished), int(time.time())),
-            )
-            changed = schedule.finish_in_state(sc, 6)
-        key = str(stage)
-        state["times"][key] = min(seconds, state["times"].get(key, seconds))
-        save(ctx.db, uid, state)
+        rewards = schedule.give(ctx, uid, sc, PUZZLES[stage]["reward"])
+        finished.append(stage)
+        finished.sort()
+        ctx.db.execute(
+            "INSERT INTO sp_hero_puzzle_progress(uid,activity_id,cleared_stage_list,update_ts) VALUES(?,242871,?,?) "
+            "ON CONFLICT(uid,activity_id) DO UPDATE SET cleared_stage_list=excluded.cleared_stage_list,update_ts=excluded.update_ts",
+            (uid, json.dumps(finished), int(time.time())),
+        )
+    changed = schedule.finish_in_state(sc, 6)
+    key = str(stage)
+    state["times"][key] = min(seconds, state["times"].get(key, seconds))
+    save(ctx.db, uid, state)
     schedule.save(ctx.db, uid, sc)
     bus.emit_required(Events.SPHERO_LEISURE_PROGRESS, ctx, uid)
     if changed:

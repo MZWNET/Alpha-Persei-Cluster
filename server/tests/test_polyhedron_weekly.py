@@ -129,6 +129,20 @@ class WeeklyTests(unittest.TestCase):
         self.assertEqual(ctx.pending_frames, [])
         self.assertEqual(self.db.get_currency_num(42, 45), 80)
 
+    def test_online_refresh_honors_resource_version_attribute(self):
+        self.refresh(self.now)
+        ctx = SimpleNamespace(
+            db=self.db, uid=42, resource_version="334", pending_frames=[]
+        )
+        new = self.now + 604800
+        with patch("server.domains.polyhedron.service.time.time", return_value=new):
+            timer_listeners.on_polyhedron_weekly_reset(ctx, 42, now_ts=new)
+        self.assertEqual([f.cmd for f in ctx.pending_frames], [11003, 17023, 18001])
+        p11003 = codec.decode(ctx.pending_frames[0].payload, "sc_11003")
+        p18001 = codec.decode(ctx.pending_frames[2].payload, "sc_18001")
+        self.assertEqual(p11003["activity"]["activity_id"], 4407301)
+        self.assertEqual(p18001["activity_id"], 4407301)
+
 
 if __name__ == "__main__":
     unittest.main()

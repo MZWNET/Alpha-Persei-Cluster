@@ -954,3 +954,6 @@ def refresh_onboarding_tasks(ctx, uid, **kwargs):
             if not hasattr(ctx, "pending_frames"):
                 ctx.pending_frames = []
             ctx.pending_frames.append(frame)
+
+
+import server.domains.new_player.login_policy as _login_policy  # noqa: F401

@@ -248,48 +248,78 @@ def active_version_for_save(path):
     return next(iter(values)) if len(values) == 1 else None
 
 
-def push_paid_entitlements(uid, expected_db):
-    """Push only into the selected save, even when another save shares its UID."""
-    import server.engine.generator as generator
-
+def _online_conns_for_save(uid, expected_db):
     with _online_conns_lock:
-        conns = [
+        return [
             c
             for c in _online_game_conns.get(int(uid), [])
             if getattr(c, "db", None) is expected_db
         ]
-    pushed = 0
-    for conn in conns:
-        try:
-            import server.resource_delivery.versions as versions
 
+
+def _push_save_packets(uid, expected_db, build_packets, label):
+    import server.resource_delivery.versions as versions
+
+    pushed = 0
+    for conn in _online_conns_for_save(uid, expected_db):
+        try:
             with versions.connection_version(getattr(conn, "resource_version", None)):
-                packets = [
-                    (cmd, generator.gen_payload(cmd, uid=int(uid), db=expected_db))
-                    for cmd in (34031, 34023, 34101)
-                ]
-                packets.append(
-                    (
-                        17023,
-                        generator.gen_payload(
-                            17023,
-                            uid=int(uid),
-                            db=expected_db,
-                            touched_items={14},
-                            strict=True,
-                        ),
-                    )
-                )
+                packets = build_packets()
             for cmd, payload in packets:
                 if not payload:
-                    raise ValueError(f"权益刷新sc_{cmd}为空")
+                    raise ValueError(f"{label}刷新sc_{cmd}为空")
                 conn.send_push(cmd, payload)
             pushed += 1
         except Exception as exc:
             if hasattr(conn, "log"):
-                conn.log(f"[PUSH] 权益更新失败: {exc}", "WARN")
+                conn.log(f"[PUSH] {label}更新失败: {exc}", "WARN")
+    return pushed
+
+
+def push_paid_entitlements(uid, expected_db):
+    """Push only into the selected save, even when another save shares its UID."""
+    import server.engine.generator as generator
+
+    uid_int = int(uid)
+
+    def _build():
+        packets = [
+            (cmd, generator.gen_payload(cmd, uid=uid_int, db=expected_db))
+            for cmd in (34031, 34023, 34101)
+        ]
+        packets.append(
+            (
+                17023,
+                generator.gen_payload(
+                    17023,
+                    uid=uid_int,
+                    db=expected_db,
+                    touched_items={14},
+                    strict=True,
+                ),
+            )
+        )
+        return packets
+
+    pushed = _push_save_packets(uid_int, expected_db, _build, "权益")
     push_mail_notice(uid, expected_db=expected_db)
     return pushed
+
+
+def push_recharge_status(uid, expected_db, cmds=(34007,)):
+    """Push cumulative or first-recharge status frames into the selected save"""
+    import server.engine.generator as generator
+
+    uid_int = int(uid)
+    return _push_save_packets(
+        uid_int,
+        expected_db,
+        lambda: [
+            (cmd, generator.gen_payload(cmd, uid=uid_int, db=expected_db))
+            for cmd in cmds
+        ],
+        "累充状态",
+    )
 
 
 def push_mail_notice(uid, expected_db=None):

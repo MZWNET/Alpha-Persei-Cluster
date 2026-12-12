@@ -1737,16 +1737,6 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         version_cfg = res_version_manager.get_version_config(kw.get("res_version"))
         act_id = int(version_cfg["sign_activity_id"])
         return gen_11015(act_id, uid=uid, db=db)
-    if cmd == 12045:
-        # 每日免费体力甜点（百宝囊上下午领蛋，登录推，seq=144）
-        today_str = datetime.datetime.now(ZONE).strftime("%Y-%m-%d")
-        rows = db.query(
-            "SELECT type FROM daily_fatigue WHERE uid=? AND date_str=?",
-            (uid, today_str),
-        )
-        got_types = set(r["type"] for r in rows)
-        desserts = [{"type": t, "is_got": (t in got_types)} for t in (11, 18)]
-        return encode("sc_12045", {"daily_fatigue_dessert_list": desserts})
     if cmd == 88305:
         from server.domains.rogueteam.service import RogueTeamService
 
@@ -2456,10 +2446,11 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         payload = _rc.build_sc_63005(db, uid)
         return payload if payload else None
     if cmd == 12045:
-        # 每日定时免费体力补给状态库驱动 → sc_12045 daily_fatigue_dessert_list (11:00 / 18:00)
         import server.network.protocol.daily_fatigue_codec as _dfc
 
-        return _dfc.build_sc_12045(db, uid, codec_encode=encode)
+        return _dfc.build_sc_12045(
+            db, uid, codec_encode=encode, now_ts=kw.get("now_ts")
+        )
     if cmd == 30003:
         # 普通邮件列表库驱动 → sc_30003 mail_list
         from server.domains.mail.service import MailService

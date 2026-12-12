@@ -8303,9 +8303,10 @@ class PolyhedronClaimPolicyRewardOp(Operation):
         import server.resource_delivery.versions as _rvm
 
         activity_id = int(
-            _rvm.get_version_config(getattr(ctx, "res_version", None))[
-                "polyhedron_activity_id"
-            ]
+            _rvm.get_version_config(
+                getattr(ctx, "resource_version", None)
+                or getattr(ctx, "res_version", None)
+            )["polyhedron_activity_id"]
         )
         from server.domains.minigames.hodur.service import require
 

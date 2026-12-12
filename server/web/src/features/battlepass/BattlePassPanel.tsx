@@ -1,7 +1,7 @@
-import type { PaidRightsPatch, RechargeResetScope, RechargeStatusData } from '../../api/account'
+import type { PaidRightsPatch, RechargePointsPatch, RechargeResetScope, RechargeStatusData } from '../../api/account'
 import { Award, CreditCard, RotateCw, ShieldAlert, Sparkles } from '@lucide/solid'
 import { createEffect, createSignal, For, Show } from 'solid-js'
-import { fetchRechargeStatus, resetRechargeScope, updatePaidRights } from '../../api/account'
+import { fetchRechargeStatus, resetRechargeScope, updatePaidRights, updateRechargePoints } from '../../api/account'
 import { useConfirm } from '../../components/feedback/ConfirmDialog'
 import { useToast } from '../../components/feedback/Toast'
 import { PageHeader } from '../../components/layout/PageHeader'
@@ -9,10 +9,16 @@ import { Section } from '../../components/layout/Section'
 import { Button } from '../../components/ui/Button'
 import { Card, CardContent } from '../../components/ui/Card'
 import { Switch } from '../../components/ui/Checkbox'
-import { Field, Select } from '../../components/ui/Field'
+import { Field, Input, Select } from '../../components/ui/Field'
 import { cn } from '../../lib/classes'
 import { errorMessage } from '../../lib/errors'
 import { useServer } from '../../state/server'
+
+const maxRechargePoints = 9_999_999
+const maxTotalTierPoints = 30_000
+const maxVersionTierPoints = 1_000
+const quickRechargeStep = 648
+const invalidPointsMessage = '请输入 0 ~ 9,999,999 的整数'
 
 const battlepassOptions = [
   { value: '0', label: '免费合约' },
@@ -31,6 +37,13 @@ const resetActions: Array<{
   { scope: 'total_recharge', label: '累充总额', action: '重设累充额度' },
 ]
 
+function parsePointsDraft(raw: string): number | null {
+  const trimmed = raw.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const parsed = Number(trimmed)
+  return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= maxRechargePoints ? parsed : null
+}
+
 function displayDeadline(timestamp: number | undefined) {
   return timestamp ? new Date(timestamp * 1000).toLocaleString('zh-CN', { hour12: false }) : '未购买'
 }
@@ -43,7 +56,10 @@ export default function BattlePassPanel() {
   const [rechargeLoading, setRechargeLoading] = createSignal(false)
   const [resettingScope, setResettingScope] = createSignal<RechargeResetScope | null>(null)
   const [rightsSaving, setRightsSaving] = createSignal(false)
+  const [pointsSaving, setPointsSaving] = createSignal(false)
   const [battlepassTier, setBattlepassTier] = createSignal('0')
+  const [totalPointsDraft, setTotalPointsDraft] = createSignal('0')
+  const [versionPointsDraft, setVersionPointsDraft] = createSignal('0')
   let rechargeRequest = 0
 
   const loadRechargeStatus = async (uid = server.activeUid()) => {
@@ -77,6 +93,65 @@ export default function BattlePassPanel() {
       setBattlepassTier(value)
     },
   )
+
+  createEffect(
+    () => rechargeData(),
+    data => {
+      if (!data) return
+      setTotalPointsDraft(String(data.total_recharge_num ?? 0))
+      setVersionPointsDraft(String(data.time_limit_recharge_num ?? 0))
+    },
+  )
+
+  const controlsBusy = () =>
+    !rechargeData() || rightsSaving() || pointsSaving() || rechargeLoading() || resettingScope() !== null
+
+  const parsedTotalPoints = () => parsePointsDraft(totalPointsDraft())
+  const parsedVersionPoints = () => parsePointsDraft(versionPointsDraft())
+  const pointsChanged = () => {
+    const data = rechargeData()
+    const nextTotal = parsedTotalPoints()
+    const nextVersion = parsedVersionPoints()
+    if (!data || nextTotal === null || nextVersion === null) return false
+    return nextTotal !== (data.total_recharge_num ?? 0) || nextVersion !== (data.time_limit_recharge_num ?? 0)
+  }
+
+  const addQuickPoints = (delta: number) => {
+    const currentTotal = parsedTotalPoints() ?? rechargeData()?.total_recharge_num ?? 0
+    const currentVersion = parsedVersionPoints() ?? rechargeData()?.time_limit_recharge_num ?? 0
+    setTotalPointsDraft(String(Math.min(maxRechargePoints, currentTotal + delta)))
+    setVersionPointsDraft(String(Math.min(maxRechargePoints, currentVersion + delta)))
+  }
+
+  const fillMaxTierPoints = () => {
+    setTotalPointsDraft(String(maxTotalTierPoints))
+    setVersionPointsDraft(String(maxVersionTierPoints))
+  }
+
+  const savePoints = async () => {
+    const uid = server.activeUid()
+    const data = rechargeData()
+    const nextTotal = parsedTotalPoints()
+    const nextVersion = parsedVersionPoints()
+    if (!uid || !data || nextTotal === null || nextVersion === null || controlsBusy() || !pointsChanged()) return
+
+    const patch: RechargePointsPatch = {}
+    if (nextTotal !== (data.total_recharge_num ?? 0)) patch.total_recharge_num = nextTotal
+    if (nextVersion !== (data.time_limit_recharge_num ?? 0)) patch.time_limit_recharge_num = nextVersion
+
+    setPointsSaving(true)
+    try {
+      const result = await updateRechargePoints(patch, uid)
+      if (result.code !== 0) throw new Error(result.msg || '累充积分保存失败')
+      if (server.activeUid() !== uid) return
+      await loadRechargeStatus(uid)
+      toast('success', '累充积分已保存')
+    } catch (cause) {
+      toast('danger', errorMessage(cause, '累充积分保存失败'))
+    } finally {
+      setPointsSaving(false)
+    }
+  }
 
   const changeRights = async (changes: PaidRightsPatch) => {
     const uid = server.activeUid()
@@ -120,8 +195,6 @@ export default function BattlePassPanel() {
     }
   }
 
-  const rightsDisabled = () => !rechargeData() || rightsSaving() || rechargeLoading() || resettingScope() !== null
-
   const battlepassLabel = () => {
     const tier = rechargeData()?.battlepass?.pay_level
     return tier === 0 ? '未开通' : tier === 201 ? '进阶合约' : tier === 202 ? '深度合约' : '未就绪'
@@ -131,9 +204,9 @@ export default function BattlePassPanel() {
     <div class="space-y-6">
       <PageHeader
         title="战令信息"
-        description="针对当前活跃账号的付费状态、战令档位、月卡权益、首充双倍及新手福利查看与原子重置。"
+        description="针对当前活跃账号的付费状态、累充积分调节、战令档位、月卡权益、首充双倍及新手福利管理。"
       />
-      <Section title="战令与充值状态管理" description="付费状态、战令等级、首充双倍及新手福利快速查看与原子重置">
+      <Section title="战令与充值状态管理" description="付费状态、累充积分调节、战令等级、首充双倍及新手福利管理">
         <Card class="flex h-full flex-col justify-between">
           <CardContent class="space-y-4 p-5">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-separator pb-3">
@@ -146,7 +219,7 @@ export default function BattlePassPanel() {
                 size="sm"
                 variant="ghost"
                 class="h-7 gap-1 px-2 text-xs"
-                disabled={rechargeLoading()}
+                disabled={rechargeLoading() || rightsSaving() || pointsSaving() || resettingScope() !== null}
                 onClick={() => void loadRechargeStatus()}
               >
                 <RotateCw class={cn('size-3.5', rechargeLoading() && 'animate-spin')} />
@@ -168,10 +241,13 @@ export default function BattlePassPanel() {
 
               <div class="rounded-xl border border-separator bg-surface-secondary/40 p-3">
                 <div class="text-xs text-muted">累充总金额</div>
-                <div class="mt-1 font-mono text-base font-bold text-success">
+                <div class="mt-1 font-mono text-base font-bold text-success tabular-nums">
                   ¥{rechargeData()?.total_recharge_yuan?.toFixed(2) ?? '0.00'}
                 </div>
-                <div class="mt-1 text-[11px] text-muted">累计 {rechargeData()?.total_recharge_num ?? 0} 积分 (元)</div>
+                <div class="mt-1 text-[11px] text-muted tabular-nums">
+                  常驻 {rechargeData()?.total_recharge_num ?? 0} · 限时 {rechargeData()?.time_limit_recharge_num ?? 0}{' '}
+                  积分
+                </div>
               </div>
 
               <div class="col-span-2 rounded-xl border border-separator bg-surface-secondary/40 p-3 sm:col-span-1">
@@ -198,12 +274,81 @@ export default function BattlePassPanel() {
               </div>
             </div>
 
+            <form
+              class="space-y-3 rounded-xl border border-separator p-4"
+              onSubmit={event => {
+                event.preventDefault()
+                void savePoints()
+              }}
+            >
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field
+                  label="常驻累充积分"
+                  description={`1 元 = 1 积分，常驻奖励最高档 ${maxTotalTierPoints.toLocaleString('en-US')}`}
+                  error={parsedTotalPoints() === null ? invalidPointsMessage : ''}
+                >
+                  <Input
+                    type="number"
+                    inputmode="numeric"
+                    min={0}
+                    max={maxRechargePoints}
+                    step={1}
+                    class="font-mono tabular-nums"
+                    value={totalPointsDraft()}
+                    disabled={controlsBusy()}
+                    onInput={event => setTotalPointsDraft(event.currentTarget.value)}
+                  />
+                </Field>
+                <Field
+                  label="版本限时累充积分"
+                  description={`版本限时奖励进度，最高档 ${maxVersionTierPoints.toLocaleString('en-US')}`}
+                  error={parsedVersionPoints() === null ? invalidPointsMessage : ''}
+                >
+                  <Input
+                    type="number"
+                    inputmode="numeric"
+                    min={0}
+                    max={maxRechargePoints}
+                    step={1}
+                    class="font-mono tabular-nums"
+                    value={versionPointsDraft()}
+                    disabled={controlsBusy()}
+                    onInput={event => setVersionPointsDraft(event.currentTarget.value)}
+                  />
+                </Field>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={controlsBusy()}
+                    onClick={() => addQuickPoints(quickRechargeStep)}
+                  >
+                    +{quickRechargeStep} 积分
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={controlsBusy()} onClick={fillMaxTierPoints}>
+                    {`填入满档 (${maxTotalTierPoints.toLocaleString('en-US')} / ${maxVersionTierPoints.toLocaleString('en-US')})`}
+                  </Button>
+                </div>
+
+                <Button size="sm" type="submit" loading={pointsSaving()} disabled={controlsBusy() || !pointsChanged()}>
+                  保存累充
+                </Button>
+              </div>
+
+              <p class="text-xs leading-relaxed text-muted">
+                保存后在线同步至游戏内累计充值界面并保留已领档位；如需重领档位奖励可使用下方「重设累充额度」。
+              </p>
+            </form>
+
             <div class="space-y-4 rounded-xl border border-separator p-4">
               <Field label="本期战令档位" description="每周一05:00换期，保留档位；深度赠礼每期一封，切换不会重复发。">
                 <Select
                   options={battlepassOptions}
                   value={battlepassTier()}
-                  disabled={rightsDisabled()}
+                  disabled={controlsBusy()}
                   onValueChange={value => {
                     const tier = Number(value)
                     if ([0, 201, 202].includes(tier)) {
@@ -237,7 +382,7 @@ export default function BattlePassPanel() {
                 <Switch
                   label="恒定观测长期权益"
                   checked={!!rechargeData()?.small_month_card?.long_term}
-                  disabled={rightsDisabled()}
+                  disabled={controlsBusy()}
                   onCheckedChange={value => void changeRights({ small_long_term: value })}
                 />
               </div>
@@ -258,7 +403,7 @@ export default function BattlePassPanel() {
                 <Switch
                   label="百宝囊自动续期"
                   checked={!!rechargeData()?.big_month_card?.auto_renew}
-                  disabled={rightsDisabled()}
+                  disabled={controlsBusy()}
                   onCheckedChange={value => void changeRights({ big_auto_renew: value })}
                 />
               </div>
@@ -276,7 +421,7 @@ export default function BattlePassPanel() {
                   <Button
                     size="sm"
                     variant="secondary"
-                    disabled={resettingScope() !== null}
+                    disabled={controlsBusy()}
                     onClick={() => void resetRecharge(action.scope, action.label)}
                   >
                     <Show when={resettingScope() === action.scope}>
@@ -292,7 +437,7 @@ export default function BattlePassPanel() {
               size="sm"
               variant="danger"
               class="gap-1.5"
-              disabled={resettingScope() !== null}
+              disabled={controlsBusy()}
               onClick={() => void resetRecharge('all', '全部付费数据')}
             >
               <Show when={resettingScope() === 'all'} fallback={<ShieldAlert class="size-3.5" />}>

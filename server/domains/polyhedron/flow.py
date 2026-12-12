@@ -30,7 +30,12 @@ def snapshot(ctx, uid):
     return frame(
         ctx,
         18001,
-        get_polyhedron_data(uid, ctx.db, res_version=getattr(ctx, "res_version", None)),
+        get_polyhedron_data(
+            uid,
+            ctx.db,
+            res_version=getattr(ctx, "resource_version", None)
+            or getattr(ctx, "res_version", None),
+        ),
     )
 
 

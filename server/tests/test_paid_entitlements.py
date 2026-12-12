@@ -405,6 +405,152 @@ class PaidTests(unittest.TestCase):
                 response = app.test_client().post("/rights", json=body).get_json()
                 self.assertNotEqual(response["code"], 0)
 
+    def test_gm_recharge_points_validation_push_and_tier_claims(self):
+        from flask import Flask
+
+        import server.admin.api as gm_api
+        import server.network.server as net
+
+        for iid, itype in (
+            (2720, 12),
+            (2725, 12),
+            (22004, 6),
+            (40604, 6),
+            (2200102, 11),
+            (2200111, 11),
+        ):
+            self.db.execute(
+                "INSERT OR REPLACE INTO item_catalog(id,name,type) VALUES(?,?,?)",
+                (iid, str(iid), itype),
+            )
+
+        self.db.save_user_recharge(
+            42,
+            {
+                "total_recharge_num": 128,
+                "time_limit_recharge_num": 128,
+                "first_recharge_ids": [1],
+                "claimed_total_bonus": [11],
+                "claimed_limit_bonus": [7],
+            },
+        )
+
+        app = Flask("points_probe")
+        app.add_url_rule("/status", view_func=gm_api.gm_recharge_status)
+        app.add_url_rule(
+            "/points", view_func=gm_api.gm_recharge_points, methods=["POST"]
+        )
+        app.add_url_rule("/reset", view_func=gm_api.gm_recharge_reset, methods=["POST"])
+
+        other_db = memory_db()
+        self.addCleanup(other_db.close)
+        sent_target = []
+        sent_other = []
+        conn_target = types.SimpleNamespace(
+            db=self.db,
+            resource_version="334",
+            send_push=lambda cmd, payload: sent_target.append((cmd, payload)) or True,
+            log=lambda *a: None,
+        )
+        conn_other = types.SimpleNamespace(
+            db=other_db,
+            resource_version="334",
+            send_push=lambda cmd, payload: sent_other.append((cmd, payload)) or True,
+            log=lambda *a: None,
+        )
+
+        with (
+            patch.object(gm_api, "get_db", return_value=self.db),
+            patch.dict(
+                net._online_game_conns, {42: [conn_target, conn_other]}, clear=True
+            ),
+        ):
+            client = app.test_client()
+            resp = client.post(
+                "/points",
+                json={
+                    "uid": 42,
+                    "total_recharge_num": 30000,
+                    "time_limit_recharge_num": 1000,
+                },
+            ).get_json()
+            self.assertEqual(resp["code"], 0)
+            self.assertEqual(resp["data"]["total_recharge_num"], 30000)
+            self.assertEqual(resp["data"]["time_limit_recharge_num"], 1000)
+            self.assertEqual(resp["data"]["claimed_total_bonus"], [11])
+            self.assertEqual(resp["data"]["claimed_limit_bonus"], [7])
+
+            self.assertEqual(len(sent_target), 1)
+            self.assertEqual(sent_other, [])
+            pushed_cmd, pushed_payload = sent_target[0]
+            self.assertEqual(pushed_cmd, 34007)
+            decoded_push = codec.decode(pushed_payload, "sc_34007")
+            self.assertEqual(decoded_push["total_recharge_num"], 30000)
+            self.assertEqual(decoded_push["time_limit_recharge_num"], 1000)
+            self.assertEqual(decoded_push["receive_total_recharge_list"], [11])
+            self.assertEqual(decoded_push["receive_time_limit_recharge_list"], [7])
+
+            saved = self.db.get_user_recharge(42)
+            self.assertEqual(saved["first_recharge_ids"], [1])
+
+            status_resp = client.get("/status?uid=42").get_json()
+            self.assertEqual(status_resp["code"], 0)
+            self.assertEqual(status_resp["data"]["total_recharge_num"], 30000)
+            self.assertEqual(status_resp["data"]["time_limit_recharge_num"], 1000)
+            self.assertEqual(status_resp["data"]["claimed_limit_bonus"], [7])
+
+            partial = client.post(
+                "/points",
+                json={"uid": 42, "total_recharge_num": 30648},
+            ).get_json()
+            self.assertEqual(partial["code"], 0)
+            self.assertEqual(partial["data"]["total_recharge_num"], 30648)
+            self.assertEqual(partial["data"]["time_limit_recharge_num"], 1000)
+
+            for invalid_body, expected_code in (
+                (
+                    {"uid": 42, "total_recharge_num": -1},
+                    gm_api.GMErrorCode.PARAM_OUT_OF_RANGE,
+                ),
+                (
+                    {"uid": 42, "time_limit_recharge_num": 10_000_000},
+                    gm_api.GMErrorCode.PARAM_OUT_OF_RANGE,
+                ),
+                (
+                    {"uid": 42, "total_recharge_num": True},
+                    gm_api.GMErrorCode.PARAM_INVALID,
+                ),
+                (
+                    {"uid": 42, "total_recharge_num": "100"},
+                    gm_api.GMErrorCode.PARAM_INVALID,
+                ),
+                ({"uid": 42, "unknown": 1}, gm_api.GMErrorCode.PARAM_INVALID),
+                ({"uid": 42}, gm_api.GMErrorCode.PARAM_INVALID),
+                (["invalid"], gm_api.GMErrorCode.PARAM_INVALID),
+                (
+                    {"uid": 999999, "total_recharge_num": 10},
+                    gm_api.GMErrorCode.USER_NOT_FOUND,
+                ),
+            ):
+                bad = client.post("/points", json=invalid_body).get_json()
+                self.assertEqual(bad["code"], expected_code, (invalid_body, bad))
+
+            self.call("GetTotalRechargeBonusOp", {"id_list": [25]})
+            self.call("GetVersionRechargeBonusOp", {"id_list": [12]})
+            after_claim = self.db.get_user_recharge(42)
+            self.assertIn(25, after_claim["claimed_total_bonus"])
+            self.assertIn(12, after_claim["claimed_limit_bonus"])
+
+            sent_target.clear()
+            reset_resp = client.post(
+                "/reset", json={"uid": 42, "scope": "total_recharge"}
+            ).get_json()
+            self.assertEqual(reset_resp["code"], 0)
+            self.assertEqual([cmd for cmd, _ in sent_target], [34007])
+            reset_push = codec.decode(sent_target[0][1], "sc_34007")
+            self.assertEqual(reset_push["total_recharge_num"], 0)
+            self.assertEqual(reset_push["time_limit_recharge_num"], 0)
+
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
