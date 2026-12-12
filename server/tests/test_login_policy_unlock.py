@@ -264,10 +264,9 @@ class LoginPolicyRuntimeUnlockTests(MemoryTests):
         # Rollback when sc_18001 fails to encode
         self.conn.resource_version = "334"
         self._set_level(44, margin_to_next=5)
-        real_encode = self.conn.codec_encode
 
         def fail_18001(name, *args, **kwargs):
-            return None if name == "sc_18001" else real_encode(name, *args, **kwargs)
+            return None if name == "sc_18001" else codec.encode(name, *args, **kwargs)
 
         with patch.object(self.conn, "codec_encode", side_effect=fail_18001):
             _, rollback_resp = self._grant_exp_via_task(20)

@@ -174,7 +174,8 @@ class SpheroActivityTests(MemoryTests):
             (UID,),
         )
         self.assertEqual(
-            [(r["stage_id"], r["stage_kind"]) for r in progress], [(5170211, "progress")]
+            [(r["stage_id"], r["stage_kind"]) for r in progress],
+            [(5170211, "progress")],
         )
         self.assertGreater(progress[0]["value"], 0)
 
@@ -200,7 +201,8 @@ class SpheroActivityTests(MemoryTests):
         self.assertEqual(pkt1["result"], 0)
         self.assertEqual(pkt1["finished_list"], [2428701])
         self.assertEqual(
-            [(r["id"], r["num"]) for r in pkt1["reward_list"]], [(53100, 60), (54057, 2)]
+            [(r["id"], r["num"]) for r in pkt1["reward_list"]],
+            [(53100, 60), (54057, 2)],
         )
         self.assertEqual(self.balance(53100), 360)
         self.assertEqual(self.balance(54057), 2)
@@ -220,11 +222,15 @@ class SpheroActivityTests(MemoryTests):
         self.assertEqual(self._enter(5170201, activity_id=0)[0]["result"], 0)
         _, story_resp = self._settle(1)
         story_sched = self._decode(story_resp, 83017)[0]["schedule_list"][0]
-        self.assertEqual((story_sched["schedule_id"], story_sched["is_finish"]), (2428401, True))
+        self.assertEqual(
+            (story_sched["schedule_id"], story_sched["is_finish"]), (2428401, True)
+        )
 
         _, puzzle_resp = self._puzzle(2428701, result=1, auto_completed=0)
         puzzle_sched = self._decode(puzzle_resp, 83017)[0]["schedule_list"][0]
-        self.assertEqual((puzzle_sched["schedule_id"], puzzle_sched["is_finish"]), (2428406, True))
+        self.assertEqual(
+            (puzzle_sched["schedule_id"], puzzle_sched["is_finish"]), (2428406, True)
+        )
 
         self.now = NOW + 86400
         confirm_day2, _ = self._confirm_schedule(2428406)
@@ -234,7 +240,9 @@ class SpheroActivityTests(MemoryTests):
         self.assertEqual(replay_pkt["result"], 0)
         self.assertEqual(replay_pkt.get("reward_list", []), [])
         replay_sched = self._decode(replay_resp, 83017)[0]["schedule_list"][0]
-        self.assertEqual((replay_sched["schedule_id"], replay_sched["is_finish"]), (2428406, True))
+        self.assertEqual(
+            (replay_sched["schedule_id"], replay_sched["is_finish"]), (2428406, True)
+        )
         self.assertEqual(self.balance(53100), 260)
         self.assertEqual(self.balance(54057), 2)
 
