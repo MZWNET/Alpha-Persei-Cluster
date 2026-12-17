@@ -1109,13 +1109,13 @@ class TaskSubmitOp(Operation):
         if ctx.db.is_task_claimed(uid, tid):
             return {"task_id": tid, "already": True, "rewards": []}
 
-        from server.domains.activities.content import closed_captured_task_ids
+        from server.domains.activities.content import closed_activity_task_ids
         from server.domains.new_player.service import locked_captured_newbie_tasks
 
         task = {**t, **(cfg_row[0] if cfg_row else {})}
         if locked_captured_newbie_tasks(ctx.db, uid, [task], now_ts):
             raise OperationError(2, "新手任务活动或进阶奖励尚未开放")
-        if closed_captured_task_ids(
+        if closed_activity_task_ids(
             ctx.db, uid, [task], now_ts, getattr(ctx, "resource_version", None)
         ):
             raise OperationError(2, "活动任务已结束或当前未开放")
@@ -1418,11 +1418,11 @@ class TaskOneKeySubmitOp(Operation):
 
         plot_phase = plot_phase_for_claim(ctx.db, uid, (t["task_id"] for t in tasks))
         tasks = visible_plot_tasks(ctx.db, uid, tasks, plot_phase)
-        from server.domains.activities.content import closed_captured_task_ids
+        from server.domains.activities.content import closed_activity_task_ids
         from server.domains.new_player.service import locked_captured_newbie_tasks
 
         locked_ids = locked_captured_newbie_tasks(ctx.db, uid, tasks, now_ts)
-        closed_ids = closed_captured_task_ids(
+        closed_ids = closed_activity_task_ids(
             ctx.db, uid, tasks, now_ts, getattr(ctx, "resource_version", None)
         )
         tasks = [

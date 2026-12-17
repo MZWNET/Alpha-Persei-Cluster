@@ -17,20 +17,22 @@ def _data():
     return json.loads(raw), hashlib.sha256(raw).hexdigest()
 
 
-def catalog(version=None):
+def _baseline(version=None):
     import server.resource_delivery.versions as rvm
 
     version = str(version or rvm.get_current_version())
-    baseline = (
-        "311" if rvm.get_version_config(version).get("theme_id", 43) >= 44 else "229"
-    )
-    return _data()[0]["versions"][baseline]
+    return "311" if rvm.get_version_config(version).get("theme_id", 43) >= 44 else "229"
+
+
+def catalog(version=None):
+    return _data()[0]["versions"][_baseline(version)]
 
 
 def sync_catalogs(db, version=None):
     """Idempotent fresh-save migration of definitions, never task/purchase state."""
-    cfg = catalog(version)
-    stamp = _data()[1] + (":311" if cfg is _data()[0]["versions"]["311"] else ":229")
+    baseline = _baseline(version)
+    cfg = _data()[0]["versions"][baseline]
+    stamp = f"{_data()[1]}:{baseline}"
     if db.get_system_config("save.activity_content_catalog") == stamp:
         return
     with db.transaction():
@@ -196,6 +198,28 @@ def ensure_tasks(db, uid, activities, version=None, now=None):
     return len(rows)
 
 
+@lru_cache(maxsize=2)
+def _unavailable_tasks(baseline):
+    from server.domains.gacha.skin_draw import UNAVAILABLE_ACTIVITY_IDS
+
+    return frozenset(
+        int(tid)
+        for tid, task in _data()[0]["versions"][baseline]["tasks"].items()
+        if int(task["activity_id"] or 0) in UNAVAILABLE_ACTIVITY_IDS
+    )
+
+
+def unavailable_task_ids(version=None):
+    return _unavailable_tasks(_baseline(version))
+
+
+def visible_tasks(rows, version=None):
+    if not rows:
+        return rows
+    hidden = unavailable_task_ids(version)
+    return [row for row in rows if int(row["task_id"]) not in hidden]
+
+
 def activity_is_open(activity, timestamp):
     if not activity or activity.get("state") != 1:
         return False
@@ -203,21 +227,26 @@ def activity_is_open(activity, timestamp):
     return 0 <= start <= timestamp and (stop == 0 or timestamp < stop)
 
 
-def closed_captured_task_ids(db, uid, rows, now, version=None):
+def closed_activity_task_ids(db, uid, rows, now, version=None):
+    hidden = unavailable_task_ids(version)
+    closed = {row["task_id"] for row in rows if int(row["task_id"]) in hidden}
     candidates = [
-        row for row in rows if row.get("task_type") in CAPTURED_ACTIVITY_TASK_TYPES
+        row
+        for row in rows
+        if row["task_id"] not in closed
+        and row.get("task_type") in CAPTURED_ACTIVITY_TASK_TYPES
     ]
     if not candidates:
-        return set()
+        return closed
     scope = db.get_system_config(CAPTURED_TASK_ACTIVITY_KEY)
     if not scope:
-        return set()
+        return closed
     scoped_activities = set(json.loads(scope))
     candidates = [
         row for row in candidates if row.get("activity_id") in scoped_activities
     ]
     if not candidates:
-        return set()
+        return closed
     from server.engine.generator import get_activity_list
 
     opened = {
@@ -225,7 +254,7 @@ def closed_captured_task_ids(db, uid, rows, now, version=None):
         for row in get_activity_list(db, uid, version, now_ts=now)
         if row["activity_id"] in scoped_activities and activity_is_open(row, now)
     }
-    return {
+    return closed | {
         row["task_id"]
         for row in candidates
         if row["activity_id"] not in opened or 0 < (row.get("expired_ts") or 0) <= now

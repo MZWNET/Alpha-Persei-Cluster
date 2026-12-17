@@ -441,6 +441,11 @@ def gen_28001(pkt, db, uid, *, now_ts=None, res_version=None):
     tasks = visible_osiris_tasks(db, uid, visible_pub_tasks(db, uid, tasks))
     tasks = visible_plot_tasks(db, uid, visible_skuld_tasks(db, uid, tasks), plot_phase)
     tasks = _fresh.visible_captured_newbie_tasks(db, tasks)
+    from server.domains.activities.content import (
+        visible_tasks as visible_activity_tasks,
+    )
+
+    tasks = visible_activity_tasks(tasks, res_version)
     assignment_list = []
     for t in tasks:
         is_claimed = bool(t.get("claimed_ts"))

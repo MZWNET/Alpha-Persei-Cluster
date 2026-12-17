@@ -10,7 +10,42 @@ from server.domains.inventory.service import InventoryService
 
 BASE = Path(__file__).resolve().parent
 DRAW_STATE_COMMANDS = frozenset((68151, 68161, 68185, 68155))
-UNAVAILABLE_ACTIVITY_IDS = frozenset((4042301, 4042401, 4042402, 4014602))
+# Stripped oath_104903 and historical T0 runs superseded by v5.3 reruns
+UNAVAILABLE_ACTIVITY_IDS = frozenset(
+    (
+        182211,
+        182221,
+        182222,
+        180048,
+        181462,
+        182231,
+        182233,
+        272211,
+        272221,
+        272222,
+        270046,
+        271462,
+        272231,
+        272233,
+        292211,
+        292221,
+        292222,
+        292223,
+        290046,
+        291463,
+        292231,
+        332211,
+        332221,
+        332222,
+        330041,
+        331461,
+        332231,
+        4042301,
+        4042401,
+        4042402,
+        4014602,
+    )
+)
 
 
 class DrawError(ValueError):

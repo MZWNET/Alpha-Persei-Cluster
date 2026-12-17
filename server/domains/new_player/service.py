@@ -870,6 +870,11 @@ def payload(db, uid, cmd, *, res_version=None):
         rows = visible_plot_tasks(
             db, uid, visible_skuld_tasks(db, uid, rows), plot_phase
         )
+        from server.domains.activities.content import (
+            visible_tasks as visible_activity_tasks,
+        )
+
+        rows = visible_activity_tasks(rows, res_version)
 
         def phase(kind):
             return max(

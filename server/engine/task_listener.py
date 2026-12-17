@@ -156,8 +156,14 @@ def _trigger_task_condition(
     5. 返回变化列表: [{id: tid, progress: new_prog, complete_flag: 0}]
     """
     cond_int = int(condition)
-    rows = _task_condition_candidates(
-        db, uid, cond_int, task_type_filter, activity_zero_only
+    from server.domains.activities.content import (
+        visible_tasks as visible_activity_tasks,
+    )
+
+    rows = visible_activity_tasks(
+        _task_condition_candidates(
+            db, uid, cond_int, task_type_filter, activity_zero_only
+        )
     )
     if cond_int == 329001:
         return []  # Skuld projects persistent logical nodes.
