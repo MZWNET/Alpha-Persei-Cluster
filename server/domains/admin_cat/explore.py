@@ -140,7 +140,6 @@ EXPLORE_MEOW_CFG: dict[int, dict[str, Any]] = {
         "skill": 10001,
         "inborn": 10001,
         "area_recommend": [10001],
-        "consume": [],
         "unlock_condition": [],
     },
     10002: {
@@ -149,7 +148,6 @@ EXPLORE_MEOW_CFG: dict[int, dict[str, Any]] = {
         "skill": 10002,
         "inborn": 10002,
         "area_recommend": [10002],
-        "consume": [[56, 600]],
         "unlock_condition": [[56, 400]],
     },
     10003: {
@@ -158,7 +156,6 @@ EXPLORE_MEOW_CFG: dict[int, dict[str, Any]] = {
         "skill": 10003,
         "inborn": 10003,
         "area_recommend": [10003],
-        "consume": [[56, 700]],
         "unlock_condition": [[56, 2400]],
     },
     10004: {
@@ -167,7 +164,6 @@ EXPLORE_MEOW_CFG: dict[int, dict[str, Any]] = {
         "skill": 10004,
         "inborn": 10004,
         "area_recommend": [10004],
-        "consume": [[56, 800]],
         "unlock_condition": [[56, 6000]],
     },
     10005: {
@@ -176,7 +172,6 @@ EXPLORE_MEOW_CFG: dict[int, dict[str, Any]] = {
         "skill": 10005,
         "inborn": 10005,
         "area_recommend": [10005],
-        "consume": [[56, 900]],
         "unlock_condition": [[56, 16000]],
     },
 }
@@ -668,32 +663,18 @@ class AdminCatExploreService:
         exp_data = self.get_or_create_explore_data(db, uid)
         cats = {c["mimir_id"]: c for c in db.get_admin_cat_list(uid)}
         if mimir_id in cats:
-            return AdminCatExploreConst.SUCCESS  # 已解锁幂等
+            return AdminCatExploreConst.SUCCESS
 
         level, _ = self.calculate_level(db, uid)
         if mimir_id not in EXPLORE_LEVEL_CFG[level]["meow"]:
             return AdminCatExploreConst.ERR_CONDITION_NOT_MET
 
-        cfg = EXPLORE_MEOW_CFG[mimir_id]
-        tot_c = exp_data.get("total_explore_c", 0)
+        if any(
+            exp_data["total_explore_c"] < required_c
+            for _, required_c in EXPLORE_MEOW_CFG[mimir_id]["unlock_condition"]
+        ):
+            return AdminCatExploreConst.ERR_CONDITION_NOT_MET
 
-        # 检查解锁门槛 (total_explore_c >= requirement)
-        unlock_cond = cfg.get("unlock_condition", [])
-        if unlock_cond:
-            req_c = int(unlock_cond[0][1])
-            if tot_c < req_c:
-                return AdminCatExploreConst.ERR_CONDITION_NOT_MET
-
-        # 检查并扣除消耗材料
-        consume = cfg.get("consume", [])
-        if consume:
-            cost_id, cost_num = int(consume[0][0]), int(consume[0][1])
-            _, bal = InventoryService.get_item_balance(db, uid, cost_id)
-            if bal < cost_num:
-                return AdminCatExploreConst.ERR_MATERIAL_NOT_ENOUGH
-            InventoryService.cost_item(ctx, uid, cost_id, cost_num)
-
-        # 解锁猫咪
         db.unlock_admin_cat(uid, mimir_id, skill_level=1)
         return AdminCatExploreConst.SUCCESS
 

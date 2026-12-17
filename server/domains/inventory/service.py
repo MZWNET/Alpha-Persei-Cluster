@@ -119,24 +119,35 @@ def _get_drop_cfg():
 
 
 _ITEM_EXCHANGE_CFG_CACHE = None
+_ITEM_EXCHANGE_RECIPES_CACHE = None
+
+
+def _load_inventory_json(filename):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", filename)
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception as e:
+        logger.error(f"加载 {filename} 失败: {e}")
+        return {}
 
 
 def _get_exchange_cfg():
     global _ITEM_EXCHANGE_CFG_CACHE
     if _ITEM_EXCHANGE_CFG_CACHE is None:
-        p = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "data", "item_exchange_cfg.json"
-        )
-        if os.path.exists(p):
-            try:
-                with open(p, encoding="utf-8") as f:
-                    _ITEM_EXCHANGE_CFG_CACHE = json.load(f)
-            except Exception as e:
-                logger.error(f"加载 item_exchange_cfg.json 失败: {e}")
-                _ITEM_EXCHANGE_CFG_CACHE = {}
-        else:
-            _ITEM_EXCHANGE_CFG_CACHE = {}
+        _ITEM_EXCHANGE_CFG_CACHE = _load_inventory_json("item_exchange_cfg.json")
     return _ITEM_EXCHANGE_CFG_CACHE
+
+
+def _get_exchange_recipes():
+    global _ITEM_EXCHANGE_RECIPES_CACHE
+    if _ITEM_EXCHANGE_RECIPES_CACHE is None:
+        _ITEM_EXCHANGE_RECIPES_CACHE = _load_inventory_json(
+            "item_exchange_recipes.json"
+        )
+    return _ITEM_EXCHANGE_RECIPES_CACHE
 
 
 _STICKER_ITEM_MAP_CACHE = None
@@ -1348,6 +1359,35 @@ class InventoryService:
         return cls.grant_item(ctx or target_db, uid, item_id, count=count)
 
     @classmethod
+    def exchange_item(cls, ctx, uid, exchange_id, count=1):
+        """按配方兑换、合成或分解道具"""
+        from server.engine.core import OperationError
+
+        recipe = _get_exchange_recipes().get(str(exchange_id))
+        if not recipe:
+            raise OperationError(2, f"未知兑换配方: {exchange_id}")
+
+        costs: dict[int, int] = {}
+        for raw_id, unit_cost in recipe["cost"]:
+            cost_id = int(raw_id)
+            costs[cost_id] = costs.get(cost_id, 0) + int(unit_cost) * count
+        for cost_id, needed in costs.items():
+            cls.deduct_item(ctx, uid, cost_id, needed)
+
+        target_id = int(recipe["item_id"])
+        target_num = int(recipe["num"]) * count
+        summary = cls.grant_item(
+            ctx, uid, target_id, target_num, source="item_exchange"
+        )
+        reward_list = [
+            {"id": iid, "num": amt}
+            for iid, amt in cls.rewards_after_overflow(
+                [(target_id, target_num)], summary
+            )
+        ]
+        return {"exchange_id": exchange_id, "num": count, "reward_list": reward_list}
+
+    @classmethod
     def use_item(cls, ctx, uid, item_id, count=1, use_list=None):
         """单道具使用统一入口"""
         item_req = {
@@ -1874,3 +1914,7 @@ def use_item(ctx, uid, item_id, count=1, use_list=None):
 
 def use_items(ctx, uid, use_item_list):
     return InventoryService.use_items(ctx, uid, use_item_list)
+
+
+def exchange_item(ctx, uid, exchange_id, count=1):
+    return InventoryService.exchange_item(ctx, uid, exchange_id, count=count)

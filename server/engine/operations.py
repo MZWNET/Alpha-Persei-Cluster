@@ -2643,19 +2643,38 @@ class BuyFatigueOp(Operation):
 
 @operation
 class ExchangeItemOp(Operation):
-    """[Fix by Gemini 3.7-flash] 道具兑换：cs_15022 {exchange_id, num} → sc_15023 {result} + _refresh_frames。"""
+    """道具兑换与合成：cs_15022 {exchange_id, num} → sc_15023 {result, reward_list} + _refresh_frames"""
 
     cmd = 15022
     sc = 15023
+    prepare_response_in_transaction = True
+
+    def validate(self, data, ctx):
+        for key in ("exchange_id", "num"):
+            val = data.get(key)
+            if isinstance(val, bool) or not isinstance(val, int) or val <= 0:
+                raise OperationError(2, f"兑换参数无效: {key}")
+        return data
 
     def apply(self, data, ctx):
-        return {"data": data}
+        import server.domains.inventory.service as inventory_service
+
+        return inventory_service.exchange_item(
+            ctx, self.uid, int(data["exchange_id"]), int(data["num"])
+        )
 
     def respond(self, result, data, ctx):
-        payload = (
-            ctx.codec_encode("sc_15023", {"result": 0}) or b"\x08\x00\x12\x00\x18\x00"
+        payload = ctx.codec_encode(
+            "sc_15023", {"result": 0, "reward_list": result["reward_list"]}
         )
-        return _refresh_frames(ctx, self.uid) + [DownFrame(self.sc, payload)]
+        if not payload:
+            raise ValueError("道具兑换回执为空")
+        ctx.log(
+            f"cs_15022 -> 道具兑换完成: exchange_id={result['exchange_id']} num={result['num']} rewards={result['reward_list']}"
+        )
+        return _refresh_frames(ctx, self.uid, strict=True) + [
+            DownFrame(self.sc, payload)
+        ]
 
 
 # ---------------- 68152 服装/场景卡池抽卡 ----------------

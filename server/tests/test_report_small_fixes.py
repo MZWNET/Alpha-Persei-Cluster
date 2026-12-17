@@ -83,7 +83,7 @@ class CatTests(MemoryTests):
         self.assertNotEqual(self.upgrade(10001)[0]["result"], 0)
         self.assertEqual(self.balance(56), 1700)
 
-    def prepare_unlock(self, mid, level):
+    def prepare_unlock(self, mid, level, chips=101):
         cfg: dict[str, Any] = cat.EXPLORE_MEOW_CFG[mid]
         level_cfg: dict[int, dict[str, Any]] = cat.EXPLORE_LEVEL_CFG
         data = self.db.get_admin_cat_explore_data(UID)
@@ -91,7 +91,7 @@ class CatTests(MemoryTests):
         self.db.save_admin_cat_explore_data(UID, data)
         total_exp = sum(level_cfg[i]["exp"] for i in range(1, level))
         self.db.set_currency(UID, 53, total_exp)
-        self.db.set_currency(UID, 56, 2000)
+        self.db.set_currency(UID, 56, chips)
 
     def unlock(self, mid):
         return self.call(67010, dict(mimir_id=mid), 67011)[0]["result"]
@@ -105,23 +105,19 @@ class CatTests(MemoryTests):
                 self.assertEqual(self.state(), before)
                 self.prepare_unlock(mid, level)
                 self.assertEqual(self.unlock(mid), 0)
-                meow_cfg: dict[str, Any] = cat.EXPLORE_MEOW_CFG[mid]
-                self.assertEqual(self.balance(56), 2000 - meow_cfg["consume"][0][1])
+                self.assertEqual(self.balance(56), 101)
                 self.db.set_currency(UID, 53, 0)
                 before = self.state()
                 self.assertEqual(self.unlock(mid), 0)
                 self.assertEqual(self.state(), before)
 
-    def test_unlock_cost_total_and_write_failure_retry(self):
+    def test_unlock_milestone_gate_and_write_failure_retry(self):
         self.prepare_unlock(10002, 2)
         data = self.db.get_admin_cat_explore_data(UID)
         data["total_explore_c"] = 399
         self.db.save_admin_cat_explore_data(UID, data)
         self.assertNotEqual(self.unlock(10002), 0)
-        self.prepare_unlock(10002, 2)
-        self.db.set_currency(UID, 56, 599)
-        self.assertEqual(self.unlock(10002), 402)
-        self.prepare_unlock(10002, 2)
+        self.prepare_unlock(10002, 2, chips=0)
         before = self.state()
         with patch.object(
             self.db,
@@ -131,7 +127,7 @@ class CatTests(MemoryTests):
             self.assertNotEqual(self.unlock(10002), 0)
         self.assertEqual(self.state(), before)
         self.assertEqual(self.unlock(10002), 0)
-        self.assertEqual(self.balance(56), 1400)
+        self.assertEqual(self.balance(56), 0)
 
     def test_exact_ceiling_reward_persistence_receipt_and_retry(self):
         self.db.save_admin_cat_queue(UID, 10001, 10001, NOW - 14400, NOW, 4, [])

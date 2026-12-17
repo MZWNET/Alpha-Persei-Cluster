@@ -273,6 +273,7 @@
     "server/domains/heroes/data/hero_trust_rewards.json",
     "server/data/progression/illustrated_meta.json",
     "server/domains/inventory/data/item_exchange_cfg.json",
+    "server/domains/inventory/data/item_exchange_recipes.json",
     "server/domains/inventory/data/item_usable_cfg.json",
     "server/network/protocol/data/lua_proto_messages.json",
     "server/domains/mail/data/mail_templates.json",

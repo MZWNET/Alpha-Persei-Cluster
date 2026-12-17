@@ -46,7 +46,7 @@ class SettlementTests(MemoryTests):
                 "DELETE FROM admin_cat_list WHERE uid=? AND mimir_id=10002", (UID,)
             )
             self.db.set_currency(UID, 53, 2400)
-            self.db.set_currency(UID, 56, 600)
+            self.db.set_currency(UID, 56, 101)
             data = self.svc.get_or_create_explore_data(self.db, UID)
             data["total_explore_c"] = 400
             self.db.save_admin_cat_explore_data(UID, data)
@@ -123,10 +123,10 @@ class SettlementTests(MemoryTests):
         self.assertFalse(state.get("explore_queue"))
         self.assertEqual(self.svc.calculate_level(self.db, UID)[0], 2)
 
-    def test_weekly_skill_and_unlock_assets_before_ack_keep_callback_snapshot_order(
+    def test_weekly_skill_assets_before_ack_and_unlock_snapshot_order(
         self,
     ):
-        for cmd in (67008, 67002, 67010):
+        for cmd in (67008, 67002):
             self.prepare(cmd)
             packet, response = self.call_kind(cmd)
             self.assertEqual(packet["result"], 0)
@@ -134,13 +134,23 @@ class SettlementTests(MemoryTests):
             delta = codec.decode(response.frames[0]["payload"], "sc_17023")
             for item in delta["normal_items"]:
                 self.assertEqual(item["num"], self.balance(item["id"]))
-            if cmd in (67002, 67010):
+            if cmd == 67002:
                 self.assertEqual(self.balance(56), 0)
         self.assertEqual(self.db.get_admin_cat_list(UID)[0]["skill_level"], 2)
 
+        self.prepare(67010)
+        packet, response = self.call_kind(67010)
+        self.assertEqual(packet["result"], 0)
+        self.assertEqual(response.scs, [67011, 67001])
+        self.assertEqual(self.balance(56), 101)
+        state = codec.decode(response.frames[-1]["payload"], "sc_67001")
+        cats = {c["mimir_id"]: c["skill"] for c in state["mimir"]}
+        self.assertEqual(cats[10002], [dict(skill_id=10002, skill_level=1)])
+
     def test_required_ack_state_or_delta_failure_rolls_back_all_four_mutators(self):
         for cmd in (67006, 67008, 67002, 67010):
-            for target in ("ack", "state", "delta"):
+            targets = ("ack", "state") if cmd == 67010 else ("ack", "state", "delta")
+            for target in targets:
                 self.prepare(cmd)
                 before = self.state()
                 ctx = self.conn.to_handler_ctx()
