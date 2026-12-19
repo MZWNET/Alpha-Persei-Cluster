@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797529847,
-        "narHash": "sha256-aJE9G45AKkkmIp5PYmYJd0Qtpdq2MTyi5c3vkQifd4c=",
+        "lastModified": 1797655506,
+        "narHash": "sha256-OanrT09AQ9YjTUyAigqsISSi2IHqxVKs2NezrcR3i+E=",
         "owner": "so1ve",
         "repo": "js-toolchain-overlay",
-        "rev": "ad744104aa758acc2b0270306d7d0e336843a09e",
+        "rev": "a3f03e61b498f6e8f1e3f77c6cf1883668c08e08",
         "type": "github"
       },
       "original": {
