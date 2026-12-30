@@ -13,8 +13,18 @@ permissions:
 jobs:
   server:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
+      - name: Report job start to unici
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: LiteUni/unici@master
+        with:
+          server: https://ci.service.mzwing.eu.org
+          mode: job
+          job-name: check-server
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.10"
@@ -23,14 +33,29 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ty check .
       - run: uv run python -m unittest discover -s server/tests -t .
+      - name: Report job status to unici
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: LiteUni/unici/status@master
+        with:
+          status: ${{ job.status }}
 
   web:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: server/web
     steps:
       - uses: actions/checkout@v7
+      - name: Report job start to unici
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: LiteUni/unici@master
+        with:
+          server: https://ci.service.mzwing.eu.org
+          mode: job
+          job-name: check-web
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: server/web/package.json
@@ -46,12 +71,32 @@ jobs:
       - run: pnpm knip
       - run: pnpm test
       - run: pnpm build
+      - name: Report job status to unici
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: LiteUni/unici/status@master
+        with:
+          status: ${{ job.status }}
 
   launcher:
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
+      - name: Report job start to unici
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: LiteUni/unici@master
+        with:
+          server: https://ci.service.mzwing.eu.org
+          mode: job
+          job-name: check-launcher
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
       - run: dotnet build launcher/LocalServer.csproj
+      - name: Report job status to unici
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: LiteUni/unici/status@master
+        with:
+          status: ${{ job.status }}

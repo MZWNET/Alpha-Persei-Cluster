@@ -19,12 +19,8 @@ jobs:
             system: x86_64-linux
           - platform: ubuntu-24.04-arm
             system: aarch64-linux
-          - platform: macos-latest
-            system: aarch64-darwin
 
     runs-on: ${{ matrix.platform }}
-    # GitHub's hosted macOS arm64 pool regularly drops jobs before acquiring a runner
-    continue-on-error: ${{ matrix.system == 'aarch64-darwin' }}
 
     permissions:
       contents: read
@@ -35,6 +31,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Report job start to unici
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: LiteUni/unici@master
+        with:
+          server: https://ci.service.mzwing.eu.org
+          mode: job
+          job-name: nix-${{ matrix.system }}
+          build-log-file: ${{ runner.temp }}/nix-build.log
+
       - name: Install Nix
         uses: cachix/install-nix-action@v32
 
@@ -44,4 +49,57 @@ jobs:
           server: https://nix-cache.service.mzwing.eu.org
 
       - name: Build
-        run: nix build .#packages.${{ matrix.system }}.default --print-build-logs --print-out-paths >> "$FIRN_PATHS_FILE"
+        shell: bash
+        run: |
+          { nix build .#packages.${{ matrix.system }}.default --print-build-logs --print-out-paths >> "$FIRN_PATHS_FILE"; } 2>&1 | tee "$RUNNER_TEMP/nix-build.log" >&2
+
+      - name: Report job status to unici
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: LiteUni/unici/status@master
+        with:
+          status: ${{ job.status }}
+
+  # Split from the Linux matrix because GitHub Actions forbids matrix context in job-level if
+  nix-macos:
+    name: Build Nix Package (aarch64-darwin)
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    # GitHub's hosted macOS arm64 pool regularly drops jobs before acquiring a runner
+    continue-on-error: true
+
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Report job start to unici
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: LiteUni/unici@master
+        with:
+          server: https://ci.service.mzwing.eu.org
+          mode: job
+          job-name: nix-macos
+          build-log-file: ${{ runner.temp }}/nix-build.log
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+
+      - name: Use and populate the firn cache
+        uses: so1ve/firn@v1
+        with:
+          server: https://nix-cache.service.mzwing.eu.org
+
+      - name: Build
+        shell: bash
+        run: |
+          { nix build .#packages.aarch64-darwin.default --print-build-logs --print-out-paths >> "$FIRN_PATHS_FILE"; } 2>&1 | tee "$RUNNER_TEMP/nix-build.log" >&2
+
+      - name: Report job status to unici
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: LiteUni/unici/status@master
+        with:
+          status: ${{ job.status }}
