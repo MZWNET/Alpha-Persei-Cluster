@@ -1,23 +1,9 @@
-r"""
-fetch_manifests.py — 客户端资源清单文件下载与多平台物理隔离准备工具
-
-职责：
-1. 从官方 CDN (download-eo.ys4fun.com / download.ys4fun.com)
-   精准下载各平台专属的最新资源清单与语音清单文件：
-   - PC: assethash_307_229_3807d27e1a6e26853f1fccfa8b7681d0.bytes, voice_package_list_307_229.bytes (md5: 7fa2f2...), voice_hash_ja_30700229.bytes (51KB)
-   - iOS: assethash_307_229_29e8f745e8ec6032937a65a0bfd3a9cf.bytes, voice_package_list_307_229.bytes (md5: 95b0ff...), voice_hash_ja_30700229.bytes (311KB)
-   - Android: assethash_307_229_3807d27e1a6e26853f1fccfa8b7681d0.bytes, voice_package_list_307_229.bytes
-2. 分别保存到 resources/pc/, resources/ios/, resources/android/
-   以及 D:\PC_DATA, D:\iOS_DATA, D:\Android_DATA，确保各端 100% 独立隔离！
-3. 启动优先复用本平台本地清单；Android 缺失项仅告警，不自动下载。
-"""
+"""Build 334 (v5.3.6) per-platform manifest preparation tool"""
 
 import contextlib
 import http.client
 import os
-import shutil
 import sys
-import time
 
 import server.resource_delivery.cdn.integrity as integrity
 import server.resource_delivery.cdn.proxy as cdn_proxy
@@ -28,44 +14,28 @@ HOST = "download-eo.ys4fun.com"
 
 PLATFORM_MANIFESTS = {
     "pc": [
-        "assethash_307_321_a66c600ea8c72f003e03969fdd352250.bytes",
-        "voice_package_list_307_321.bytes",
-        "voice_hash_zh_30700321.bytes",
-        "voice_hash_ja_30700321.bytes",
-        "assethash_307_311_738463f12c9b762e6650822b949bd091.bytes",
-        "voice_package_list_307_311.bytes",
-        "voice_hash_zh_30700311.bytes",
-        "voice_hash_ja_30700311.bytes",
-        "assethash_307_229_3807d27e1a6e26853f1fccfa8b7681d0.bytes",
-        "voice_package_list_307_229.bytes",
-        "voice_hash_zh_30700229.bytes",
-        "voice_hash_ja_30700229.bytes",
-        "assethash_307_227_4af2a0111d0669c5b209324c615eae51.bytes",
-        "voice_package_list_307_227.bytes",
-        "voice_hash_zh_30700227.bytes",
-        "voice_hash_ja_30700227.bytes",
+        "assethash_307_334_9511a7ad55656197cbd72ac532c867ea.bytes",
+        "voice_package_list_307_334.bytes",
+        "voice_hash_zh_30700334.bytes",
+        "voice_hash_ja_30700334.bytes",
     ],
     "ios": [
-        "assethash_307_321_fd5db716ec33e1924528de483faca2ce.bytes",
-        "voice_package_list_307_321.bytes",
-        "voice_hash_zh_30700321.bytes",
-        "voice_hash_ja_30700321.bytes",
-        "assethash_307_229_29e8f745e8ec6032937a65a0bfd3a9cf.bytes",
-        "voice_package_list_307_229.bytes",
-        "voice_hash_zh_30700229.bytes",
-        "voice_hash_ja_30700229.bytes",
+        "assethash_307_334_8d8bb11b7248b17a32dbb406f2bc6782.bytes",
+        "voice_package_list_307_334.bytes",
+        "voice_hash_zh_30700334.bytes",
+        "voice_hash_ja_30700334.bytes",
     ],
     "android": [
-        "assethash_307_321_da9ef437b47a66311f0e2e89e7318388.bytes",
-        "voice_package_list_307_321.bytes",
-        "voice_hash_zh_30700321.bytes",
-        "voice_hash_ja_30700321.bytes",
+        "assethash_307_334_0caabb3da445f29a6ca6446b1c6f0083.bytes",
+        "voice_package_list_307_334.bytes",
+        "voice_hash_zh_30700334.bytes",
+        "voice_hash_ja_30700334.bytes",
     ],
 }
 
 
 def download_single_manifest(platform, fn, output_path, log=print):
-    """Use the common validated publication path, including TLS verification."""
+    """Use the common validated publication path, including TLS verification"""
     try:
         if os.path.basename(output_path) != fn:
             raise integrity.IntegrityError("Manifest target identity mismatch")
@@ -76,11 +46,6 @@ def download_single_manifest(platform, fn, output_path, log=print):
     except (OSError, ValueError, http.client.HTTPException) as error:
         log(f"[WARN] [{platform}] 清单校验/下载失败: {fn} ({type(error).__name__})")
         return False
-
-
-def _backup_existing_manifest(path):
-    if os.path.isfile(path):
-        shutil.copy2(path, f"{path}.before_prepare_{time.time_ns()}")
 
 
 def _copy_manifest(source, destination):
@@ -94,7 +59,7 @@ def _copy_manifest(source, destination):
 
 
 def prepare_manifests(res_dir=None, force_download=False, log=print):
-    """优先复用本平台缓存；Android 仅用本地清单，缺失只告警。"""
+    """Prefer per-platform local manifests; missing Android files only warn"""
     res_dir = res_dir or DEFAULT_RES_DIR
     os.makedirs(res_dir, exist_ok=True)
     total = 0
@@ -123,7 +88,6 @@ def prepare_manifests(res_dir=None, force_download=False, log=print):
                 continue
 
             if use_local:
-                # 严格只取当前平台，静态目录缺失不代表本地专属盘/缓存也缺失。
                 candidates = (
                     target_data,
                     os.path.join(STATE_ROOT, "cdn_cache", plat, fn),

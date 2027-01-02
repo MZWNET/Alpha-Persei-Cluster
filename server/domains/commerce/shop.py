@@ -44,6 +44,8 @@ from server.engine.operation_notifications import (
 )
 from server.network.protocol.codec import encode
 
+DEPRECATED_SHOPS = frozenset({16, 18, 24, 25, 34, 35, 36, 42})
+
 logger = logging.getLogger("shop_service")
 
 POOL_PATH = os.path.join(
@@ -609,9 +611,7 @@ class ShopService:
 
         from server.domains.activities.content import filter_static_shop_config
         from server.domains.gacha.skin_draw import merge_ticket_shop_config
-        from server.resource_delivery.versions import get_version_config
 
-        deprecated = set(get_version_config(res_version).get("deprecated_shops", []))
         return {
             "shop_item_cfg_list": [
                 shop
@@ -621,7 +621,7 @@ class ShopService:
                         res_version,
                     )
                 )
-                if int(shop.get("shop_id", 0)) not in deprecated
+                if int(shop.get("shop_id", 0)) not in DEPRECATED_SHOPS
             ]
         }
 

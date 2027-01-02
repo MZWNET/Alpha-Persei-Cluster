@@ -24,7 +24,6 @@ FIELDS = (
     "dns_upstream",
     "cdn_mode",
     "db_path",
-    "client_assets_dir",
     "log_level",
     "replay_enabled",
     "replay_path",
@@ -173,7 +172,6 @@ def values_from_args(args):
         if args.capture_cdn
         else args.cdn_mode,
         db_path=args.db,
-        client_assets_dir=args.client_assets_dir,
         log_level=args.log_level,
         replay_enabled=bool(args.replay),
         replay_path=args.replay,
@@ -202,17 +200,7 @@ def _apply(args, values):
 def parse_args(parser, argv, *, launcher_arg_count=None):
     raw = list(sys.argv[1:] if argv is None else argv)
     # Parse help and standalone diagnostics without touching saved launch values.
-    if any(
-        arg in raw
-        for arg in (
-            "-h",
-            "--help",
-            "--check-update",
-            "--sync-update",
-            "--list-resource-profiles",
-            "--self-check",
-        )
-    ):
+    if any(arg in raw for arg in ("-h", "--help", "--self-check")):
         return parser.parse_args(raw)
     if launcher_arg_count is None:
         launcher_arg_count = len(raw) if supervisor() in ("windows", "cli") else 0
@@ -268,7 +256,7 @@ def _validate(changes, merged, replays):
             or not (0 if key in ("http_port", "battle_port") else 1) <= value <= 65535
         ):
             raise ValueError(f"{key} 端口范围无效")
-    for key in ("host_ip", "web_bind", "db_path", "client_assets_dir", "replay_path"):
+    for key in ("host_ip", "web_bind", "db_path", "replay_path"):
         value = merged[key]
         if (
             not isinstance(value, str)
@@ -276,15 +264,6 @@ def _validate(changes, merged, replays):
             or any(ord(ch) < 32 for ch in value)
         ):
             raise ValueError(f"{key} 格式无效")
-    client_dir = merged["client_assets_dir"].strip()
-    if "client_assets_dir" in changes and os.name == "nt" and client_dir:
-        from server.resource_delivery.versions import detect_client_resource_version
-
-        info = detect_client_resource_version(
-            client_dir, installed_only=True, remember=False
-        )
-        if not info["detected"]:
-            raise ValueError(info["detail"])
     if merged["host_ip"]:
         IPv4Address(merged["host_ip"])
     IPv4Address(merged["web_bind"])

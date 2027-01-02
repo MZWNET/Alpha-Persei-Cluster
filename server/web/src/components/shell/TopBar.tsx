@@ -21,7 +21,6 @@ import {
   Wrench,
 } from '@lucide/solid'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
-import { cn } from '../../lib/classes'
 import { useServer } from '../../state/server'
 import { useTheme } from '../../state/theme'
 import { IconButton } from '../ui/Button'
@@ -61,10 +60,10 @@ const searchIndex: SearchEntry[] = [
   {
     id: 'resources',
     title: '资源分发',
-    desc: 'PC、Android、iPhone清单分发、安装包兼容副本与资源更新',
+    desc: 'PC、Android、iPhone 共享资源下载队列、限速与存储目录',
     category: '导航',
     tabId: 'resources',
-    keywords: ['资源分发', 'iOS', 'iPhone', '清单', '307', '308', '331', '版本', '更新'],
+    keywords: ['资源分发', '资源下载', 'iOS', 'iPhone', '存储', '限速', '下载'],
     icon: Boxes,
   },
   {
@@ -319,26 +318,6 @@ export function TopBar(props: { onSelectTab?: (key: string) => void }) {
             class="h-8 text-xs"
           />
         </div>
-
-        <button
-          type="button"
-          title={`缺少渠道信息时的默认业务版本；游戏连接按渠道原生BASE独立判定 (Build ${server.resVersionInfo()?.current_version || '229'})`}
-          onClick={() => {
-            const list = server.resVersionInfo()?.supported_versions || ['229', '311', '321']
-            const current = server.resVersionInfo()?.current_version || '229'
-            const next = list[(list.indexOf(current) + 1) % list.length] || '229'
-            void server.switchVersion(next)
-          }}
-          class={cn(
-            'hidden shrink-0 cursor-pointer select-none rounded-md px-1.5 py-0.5 text-xs font-medium leading-4 transition-opacity duration-[var(--duration-fast)] hover:opacity-85 md:block',
-            server.resVersionInfo()?.current_version !== '229'
-              ? 'bg-accent-soft text-accent-soft-foreground'
-              : 'bg-muted/10 text-foreground',
-          )}
-        >
-          默认业务: Build {server.resVersionInfo()?.current_version || '229'}
-          <Show when={server.resVersionLoading()}> 切换中...</Show>
-        </button>
 
         <div class="ms-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <div ref={searchContainer} class="relative hidden w-[260px] xl:block">

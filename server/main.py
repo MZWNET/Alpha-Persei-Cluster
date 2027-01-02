@@ -212,43 +212,6 @@ def main(argv=None, *, launcher_arg_count=None):
         help="指定挂载的数据库文件路径或名称 (默认: account.db)",
     )
     ap.add_argument(
-        "--res-version",
-        default="auto",
-        help="资源选择预设：auto=各渠道默认（Windows可读本机PC清单），或原生构建号；精确方案用--resource-profile",
-    )
-    ap.add_argument(
-        "--game-version",
-        default="",
-        help="缺少渠道信息时的业务默认版本；游戏连接按渠道及原生BASE独立判定",
-    )
-    ap.add_argument(
-        "--resource-profile",
-        action="append",
-        default=[],
-        metavar="渠道=方案",
-        help="可重复指定 pc/ios/android=方案名称或短ID（支持中文）",
-    )
-    ap.add_argument(
-        "--list-resource-profiles",
-        action="store_true",
-        help="列出原生/派生清单名称与短ID并退出",
-    )
-    ap.add_argument(
-        "--check-update",
-        action="store_true",
-        help="主动检查官方服务器最新版本及差异文件并退出",
-    )
-    ap.add_argument(
-        "--sync-update",
-        action="store_true",
-        help="主动检查并下载官方最新版本资源与清单并退出",
-    )
-    ap.add_argument(
-        "--client-assets-dir",
-        default="",
-        help="指定客户端 StreamingAssets 资源目录（用于自动版本探测，留空使用默认官方路径）",
-    )
-    ap.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARN", "ERROR"],
         default=os.environ.get("LOG_LEVEL", "INFO").upper(),
@@ -269,28 +232,6 @@ def main(argv=None, *, launcher_arg_count=None):
     )
     if args.supervised:
         ap.error("--supervised 必须放在首位")
-
-    if args.list_resource_profiles:
-        import server.resource_delivery.manifests as resource_manifests
-
-        for profile in resource_manifests.get_status()["profiles"]:
-            if not profile.get("removed"):
-                print(
-                    f"{profile['platform']}={profile['id']}  {profile['label']}  {'可用' if profile['ready'] else '未就绪'}"
-                )
-        return 0
-
-    if args.check_update:
-        import server.resource_delivery.versions as res_version_manager
-
-        res_version_manager.check_and_print_update(sync=False)
-        sys.exit(0)
-
-    if args.sync_update:
-        import server.resource_delivery.versions as res_version_manager
-
-        result = res_version_manager.check_and_print_update(sync=True)
-        sys.exit(result or 0)
 
     for name in ("https_port", "http_port", "gw_port", "game_port", "battle_port"):
         minimum = 0 if name in ("http_port", "battle_port") else 1
@@ -351,24 +292,7 @@ def main(argv=None, *, launcher_arg_count=None):
     except Exception as _e:
         _logger.log(f"多存档管理器初始化异常: {_e}", "WARN", module="SAVE")
 
-    # Resource channel selections and global gameplay are independent.
-    import server.resource_delivery.manifests as resource_manifests
     import server.resource_delivery.versions as res_version_manager
-
-    target_res_ver = str(args.res_version).strip()
-    client_dir = args.client_assets_dir.strip() if args.client_assets_dir else None
-    game_version = args.game_version.strip()
-    if not game_version and target_res_ver.isdigit():
-        game_version = (
-            target_res_ver  # compatibility with existing numeric CMD commands
-        )
-    if game_version:
-        changed, reason = res_version_manager.set_current_version(game_version)
-        if not changed:
-            raise ValueError(reason)
-    resource_manifests.configure_startup(
-        target_res_ver, client_dir, args.resource_profile
-    )
 
     # 记录服务启动时间戳
     server_start_ts = int(time.time())
@@ -432,13 +356,7 @@ def main(argv=None, *, launcher_arg_count=None):
     log = _logger.log
 
     curr_ver = res_version_manager.get_current_version()
-    log(f"业务版本 Build {curr_ver}；资源按各渠道清单选择独立分发", module="VERSION")
-    client_info = res_version_manager.get_detected_client_info()
-    if client_info.get("detected"):
-        log(
-            f"PC本机资源提示: {client_info.get('matched_file')}（仅PC渠道）",
-            module="VERSION",
-        )
+    log(f"业务版本 Build {curr_ver}", module="VERSION")
 
     import server.network.certificates as gen_cert
     import server.resource_delivery.cdn.proxy as cdn_proxy
@@ -470,15 +388,8 @@ def main(argv=None, *, launcher_arg_count=None):
         print(f"工作目录: {os.path.dirname(os.path.abspath(__file__))}")
         print("网络核心: OK (network.server)")
         curr_ver = res_version_manager.get_current_version()
-        curr_cfg = res_version_manager.get_version_config(curr_ver)
-        client_info = res_version_manager.get_detected_client_info()
+        curr_cfg = res_version_manager.get_version_config()
         print(f"分发版本: {curr_ver} ({curr_cfg['display_name']})")
-        if client_info.get("detected"):
-            print(
-                f"资源对齐: [已对齐] 命中客户端 Build {client_info['version']} ({client_info['matched_file']})"
-            )
-        else:
-            print(f"资源对齐: [未对齐/兜底] {client_info.get('detail')}")
         print(
             f"CDN 抓包: {'[已开启]' if cdn_proxy.is_capture_enabled() else '[已关闭]'}"
         )
@@ -570,20 +481,6 @@ def main(argv=None, *, launcher_arg_count=None):
     log(f"默认登录账号 UID={owner_uid}", module="MAIN")
     log(f"CORE 装配完成，操作注册 {len(core_mod.OPERATIONS)} 个", module="MAIN")
 
-    # 挂载版本守卫：若当前客户端资源分发版本为 229，执行幂等清洗下架 311 专属卡池
-    try:
-        from server.domains.gacha.draw import DrawService
-
-        draw_svc = DrawService.get_instance(db=db)
-        cleaned = draw_svc.sanitize_pools_for_version(curr_ver)
-        if cleaned > 0:
-            log(
-                f"启动版本守卫拦截: 已自动下架 {cleaned} 个 Build 311 专属卡池并同步活动状态",
-                module="GACHA",
-            )
-    except Exception as _e_sanitize:
-        log(f"启动版本守卫异常: {_e_sanitize}", "WARN", module="GACHA")
-
     # 装配全局时间与周期事件订阅器
     import server.engine.timer_listeners as timer_listeners
 
@@ -607,7 +504,6 @@ def main(argv=None, *, launcher_arg_count=None):
         slot_mgr.registered_save_paths if slot_mgr else lambda: (),
         curr_ver,
         log,
-        include_channel_versions=True,
     )
 
     def _shutdown_server(signum=None):
@@ -814,23 +710,12 @@ def main(argv=None, *, launcher_arg_count=None):
     )
 
     curr_ver = res_version_manager.get_current_version()
-    curr_cfg = res_version_manager.get_version_config(curr_ver)
-    client_info = res_version_manager.get_detected_client_info()
+    curr_cfg = res_version_manager.get_version_config()
 
     print("=" * 64, flush=True)
     print("  [*] 深空之眼单机服务核心已启动：", flush=True)
     print(f"  - 宿主机局域网 IP : {host_ip}", flush=True)
     print(f"  - 客户端分发版本   : {curr_ver} ({curr_cfg['display_name']})", flush=True)
-    if client_info.get("detected"):
-        print(
-            f"  - 客户端资源对齐   : [已对齐] 命中客户端 Build {client_info['version']} ({client_info['matched_file']})",
-            flush=True,
-        )
-    else:
-        print(
-            f"  - 客户端资源对齐   : [未对齐/兜底] {client_info.get('detail')}",
-            flush=True,
-        )
     web_base = (
         (f"http://{host_ip}" + (f":{args.http_port}" if args.http_port != 80 else ""))
         if args.http_port

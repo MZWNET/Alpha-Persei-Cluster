@@ -25,7 +25,7 @@ TASKS = json.loads(
     (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
         "utf-8"
     )
-)["versions"]["229"]["tasks"]
+)["versions"]["311"]["tasks"]
 NORMAL = [v["stage_id"] for v in ash.STAGES.values() if v["type"] == 1]
 ENDLESS = 5280327
 
@@ -95,7 +95,6 @@ class AshTests(MemoryTests):
         self.db.upsert(
             "hero", UID, hero_codec.initial_hero_row(1084, 100), keys=("uid", "id")
         )
-        self.conn.resource_version = "229"
 
     def state(self):
         return {
@@ -514,9 +513,7 @@ class AshTests(MemoryTests):
     def test_static_captures_rebuilt_for_both_account_pushes_in_actual_login(self):
         flood(self, commands=(68181, 12119), dynamic=0)
 
-    def test_actual_229_311_catalog_uses_parent_state_not_version_number(self):
-        import server.resource_delivery.versions as versions
-
+    def test_actual_334_catalog_uses_parent_state_not_version_number(self):
         self.activity_patch.stop()
         for aid in [
             ash.CFG["parent_activity"],
@@ -527,18 +524,16 @@ class AshTests(MemoryTests):
                 "INSERT INTO activity(uid,activity_id,state,start_time,stop_time,template,theme) VALUES(?,?,?,1,?,4,36)",
                 (UID, aid, 0 if aid == ash.CFG["parent_activity"] else 1, NOW + 86400),
             )
-        for version in ["229", "311"]:
-            with versions.connection_version(version):
-                rows = generator.get_activity_list(self.db, UID)
-                self.assertFalse(ash.limited_context(rows))
-                self.assertEqual(
-                    {
-                        r["state"]
-                        for r in rows
-                        if r["activity_id"] in ash.CFG["limited_activities"]
-                    },
-                    {0},
-                )
+        rows = generator.get_activity_list(self.db, UID)
+        self.assertFalse(ash.limited_context(rows))
+        self.assertEqual(
+            {
+                r["state"]
+                for r in rows
+                if r["activity_id"] in ash.CFG["limited_activities"]
+            },
+            {0},
+        )
         self.assertTrue(ash.limited_context(self.activities))
         next(
             r for r in self.activities if r["activity_id"] == ash.CFG["parent_activity"]

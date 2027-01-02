@@ -102,7 +102,7 @@ class PolyhedronLoginTests(MemoryTests):
         facade = NS(build_frame=generator.build_frame, gen_payload=generate)
         with (
             patch.dict(sys.modules, stubs),
-            patch.object(versions, "get_current_version", return_value="229"),
+            patch.object(versions, "get_current_version", return_value="334"),
             patch.object(
                 versions,
                 "get_version_config",

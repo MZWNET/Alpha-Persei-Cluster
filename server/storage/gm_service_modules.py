@@ -130,15 +130,8 @@ SERVICE_MODULES = (
         id="client_version",
         module="network.client_version",
         layer="gateway",
-        code="客户端底包与资源版本协商",
-        desc="版本对齐与协议兼容性检查",
-    ),
-    dict(
-        id="res_version_manager",
-        module="resource_delivery.versions",
-        layer="gateway",
-        code="渠道资源版本与兼容基线调度",
-        desc="Theme 43/44 热切换与版本约束",
+        code="客户端平台识别",
+        desc="PC/Android/iOS 登录与 HTTP 平台判定",
     ),
     dict(
         id="http_streaming",

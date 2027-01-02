@@ -101,7 +101,7 @@ def flood(
         patch.dict(sys.modules, stubs),
         patch.object(new_player_service, "enabled", return_value=fresh),
         patch.object(login, "reconcile_oath_rights_before_login", return_value=False),
-        patch.object(versions, "get_current_version", return_value="229"),
+        patch.object(versions, "get_current_version", return_value="334"),
         patch.object(
             versions, "get_version_config", return_value={"sign_activity_id": 4400101}
         ),

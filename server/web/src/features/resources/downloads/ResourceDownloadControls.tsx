@@ -1,4 +1,4 @@
-import type { ResourceDownloadSettings, UpdateProgressData } from '../../../api/resources'
+import type { ResourceDownloadSettings } from '../../../api/resources'
 import { Gauge, RefreshCw, Save } from '@lucide/solid'
 import { createEffect, createSignal } from 'solid-js'
 import { fetchResourceDownloadSettings, saveResourceDownloadSettings } from '../../../api/resources'
@@ -8,7 +8,7 @@ import { Card } from '../../../components/ui/Card'
 import { Field, Input } from '../../../components/ui/Field'
 import { errorMessage } from '../../../lib/errors'
 
-export function ResourceDownloadControls(props: { online: boolean; progress: UpdateProgressData | null }) {
+export function ResourceDownloadControls(props: { online: boolean }) {
   const [settings, setSettings] = createSignal<ResourceDownloadSettings | null>(null)
   const [value, setValue] = createSignal(32)
   const [bandwidth, setBandwidth] = createSignal('0')
@@ -80,11 +80,9 @@ export function ResourceDownloadControls(props: { online: boolean; progress: Upd
       current !== null && (value() !== current.max_concurrency || bandwidthKiB() !== (current.max_bandwidth_kibps ?? 0))
     )
   }
-  const busy = () =>
-    props.progress && ['checking', 'downloading', 'cancelling', 'registering'].includes(props.progress.status)
 
   return (
-    <Card class="space-y-4 p-5 lg:col-span-2">
+    <Card class="space-y-4 p-5">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
           <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent">
@@ -115,7 +113,6 @@ export function ResourceDownloadControls(props: { online: boolean; progress: Upd
                     : '正在读取…'}
             </Badge>
             <span class="text-muted">默认 {settings()?.default_concurrency ?? 32} 路</span>
-            {busy() && <span class="text-accent">正在处理 {props.progress?.active_downloads ?? 0} 项</span>}
           </div>
           <input
             type="range"

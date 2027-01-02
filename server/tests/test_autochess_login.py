@@ -159,7 +159,7 @@ class LoginTests(MemoryTests):
         raw, logs = [], []
         with (
             patch.dict(sys.modules, stubs),
-            patch.object(versions, "get_current_version", return_value="229"),
+            patch.object(versions, "get_current_version", return_value="334"),
             patch.object(
                 versions,
                 "get_version_config",

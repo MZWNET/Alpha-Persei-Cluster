@@ -79,71 +79,43 @@ def voice_manifest_status(folder, filename):
     return states
 
 
-def resolve_source(platform, profile_id=None, filename=None, languages=()):
-    integrity.platform(platform)
-    if not profile_id and (
-        not isinstance(filename, str) or not MANIFEST_NAME.fullmatch(filename)
-    ):
+def resolve_source(platform, filename=None):
+    import server.resource_delivery.manifests as manifests
+
+    plat = integrity.platform(platform)
+    src = manifests.native_source(plat)
+    if filename is None:
+        filename = src["assethash"]
+    elif not isinstance(filename, str) or not MANIFEST_NAME.fullmatch(filename):
         raise ValueError("请选择本渠道已保存的完整主清单")
-    if profile_id or languages:
-        import server.resource_delivery.manifests as manifests
-
-        with manifests._LOCK:
-            rows = manifests._records(manifests._state())
-            candidates = [
-                row
-                for row in rows.values()
-                if row["platform"] == platform
-                and not row.get("removed")
-                and (
-                    row["id"] == profile_id
-                    if profile_id
-                    else row["assethash"] == filename
-                )
-            ]
-            ready = [row for row in candidates if row["ready"]]
-            if len(ready) > 1:
-                raise ValueError("同名主清单有多个已登记来源，请选择具体清单方案")
-            if ready:
-                row = ready[0]
-                base = None
-                if languages:
-                    base = row if row["origin"] == "native" else rows[row["base_id"]]
-                return manifests._main_path(row), row["label"], base
-            if profile_id or candidates:
-                raise ValueError("清单方案不属于本渠道或不可用")
-    folder = Path(cdn_proxy.DEFAULT_STATIC_DIR) / platform
+    pin = src if filename == src["assethash"] else None
+    folder = Path(cdn_proxy.DEFAULT_STATIC_DIR) / plat
     path = Path(integrity.safe_path(folder, filename))
-    return path, filename, None
+    return path, filename, pin
 
 
-def freeze_source(root, platform, profile_id=None, filename=None, languages=()):
-    source, label, base = resolve_source(platform, profile_id, filename, languages)
+def freeze_source(root, platform, filename=None, languages=()):
+    import server.resource_delivery.manifests as manifests
+
+    source, label, pin = resolve_source(platform, filename)
     spec = integrity.ObjectSpec(source.name)
-    if not integrity.valid_file(state_or_shipped(source), spec):
+    resolved = Path(state_or_shipped(source))
+    if not integrity.valid_file(resolved, spec):
         raise ValueError("主清单缺失或校验失败，请先准备清单")
+    if pin:
+        manifests.verify_sha256(resolved, pin["sha256"])
     result = dict(
         platform=platform,
         label=label,
-        **_freeze_manifest(root, platform, state_or_shipped(source), spec),
+        **_freeze_manifest(root, platform, resolved, spec),
     )
     if languages:
-        package, hashes = voice_manifest_names(
-            base["assethash"] if base else source.name, languages
-        )
+        package, hashes = voice_manifest_names(source.name, languages)
         snapshots = {}
         for name in (package, *hashes.values()):
-            if base:
-                import server.resource_delivery.manifests as manifests
-
-                expected_sha256 = base["voice_files"].get(name)
-                if not expected_sha256:
-                    raise ValueError(f"原生来源缺少配套语音清单：{name}")
-                path = manifests._source_file(base, name)
-            else:
-                expected_sha256 = None
-                path = state_or_shipped(integrity.safe_path(source.parent, name))
-            if not base and not os.path.lexists(path):
+            expected_sha256 = pin["voice_files"].get(name) if pin else None
+            path = Path(state_or_shipped(integrity.safe_path(source.parent, name)))
+            if not os.path.lexists(path):
                 raise MissingVoiceManifests(
                     f"缺少 {name}，请先准备主清单和配套语音清单"
                 )
@@ -153,7 +125,7 @@ def freeze_source(root, platform, profile_id=None, filename=None, languages=()):
                 raw = handle.read(integrity.MAX_MANIFEST_BYTES + 1)
             data = integrity.decode_manifest(raw, name)
             if expected_sha256 and hashlib.sha256(raw).hexdigest() != expected_sha256:
-                raise ValueError(f"语音清单与原生来源登记不一致：{name}")
+                raise ValueError(f"语音清单与 Build 334 来源登记不一致：{name}")
             if name == package:
                 listed = {entry["name"] for entry in data["infos"]}
                 if not set(languages).issubset(listed):

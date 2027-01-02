@@ -142,15 +142,8 @@ class DownloadQueue:
         prepare_manifest = data.get("prepare_manifest", False)
         if type(prepare_manifest) is not bool:
             raise ValueError("清单补齐选项无效")
-        for_distribution = data.get("for_distribution", False)
-        if type(for_distribution) is not bool or (
-            for_distribution and kind != "manifest"
-        ):
-            raise ValueError("只有清单任务可以登记分发方案")
         if type(approved) is not bool:
             raise ValueError("请选择分析或下载")
-        if for_distribution:
-            languages = list(VOICE_LANGUAGES)
         with self._condition:
             self._claim()
             if sum(j["state"] not in TERMINAL for j in self._jobs) >= 100:
@@ -158,48 +151,46 @@ class DownloadQueue:
             if len(self._jobs) >= 500:
                 raise ValueError("任务记录已达500条，请先移除已完成记录")
             if kind != "manifest":
+                import server.resource_delivery.manifests as manifests
+
+                filename = data.get("filename")
+                if filename is None:
+                    filename = manifests.native_source(platform)["assethash"]
                 try:
-                    source = freeze_source(
-                        self.root,
-                        platform,
-                        data.get("profile_id"),
-                        data.get("filename"),
-                        languages,
-                    )
+                    source = freeze_source(self.root, platform, filename, languages)
                 except MissingVoiceManifests:
-                    if not prepare_manifest or data.get("profile_id"):
+                    if not prepare_manifest:
                         raise
-                    source = freeze_source(
-                        self.root, platform, filename=data["filename"]
-                    )
+                    source = freeze_source(self.root, platform, filename=filename)
                     source["pending_voice"] = True
                 except ValueError:
-                    name = data.get("filename")
                     if (
                         not prepare_manifest
-                        or data.get("profile_id")
-                        or not isinstance(name, str)
-                        or not MANIFEST_NAME.fullmatch(name)
+                        or not isinstance(filename, str)
+                        or not MANIFEST_NAME.fullmatch(filename)
                     ):
                         raise
                     path = state_or_shipped(
                         integrity.safe_path(
-                            os.path.join(cdn_proxy.DEFAULT_STATIC_DIR, platform), name
+                            os.path.join(cdn_proxy.DEFAULT_STATIC_DIR, platform),
+                            filename,
                         )
                     )
                     if os.path.lexists(path):
                         raise
                     source = dict(
                         platform=platform,
-                        filename=name,
-                        label=name,
+                        filename=filename,
+                        label=filename,
                         pending_official=True,
                     )
             else:
-                name = data.get("filename")
-                if not isinstance(name, str) or not MANIFEST_NAME.fullmatch(name):
+                filename = data.get("filename")
+                if not isinstance(filename, str) or not MANIFEST_NAME.fullmatch(
+                    filename
+                ):
                     raise ValueError("请提供官方完整主清单文件名")
-                source = dict(platform=platform, filename=name, label=name)
+                source = dict(platform=platform, filename=filename, label=filename)
             job = dict(
                 id=uuid.uuid4().hex,
                 platform=platform,
@@ -216,8 +207,6 @@ class DownloadQueue:
             )
             if languages:
                 job["voice_languages"] = languages
-            if for_distribution:
-                job["for_distribution"] = True
             self._normalize_idle_pause()
             self._jobs.append(job)
             try:
@@ -448,11 +437,7 @@ class DownloadQueue:
                         continue
                     if job["kind"] == "manifest":
                         if not job["approved"]:
-                            languages = (
-                                VOICE_LANGUAGES
-                                if job.get("for_distribution")
-                                else job.get("voice_languages", [])
-                            )
+                            languages = job.get("voice_languages", [])
                             job.update(
                                 state="ready",
                                 message="等待确认开始准备清单",
@@ -664,35 +649,20 @@ class DownloadQueue:
             if job["state"] != "downloading":
                 return
             valid = result["valid"]
-            languages = (
-                VOICE_LANGUAGES
-                if job.get("for_distribution")
-                else job.get("voice_languages", [])
-            )
-            for_distribution = set(languages) == set(VOICE_LANGUAGES)
+            languages = job.get("voice_languages", [])
             voice_total = 1 + len(languages) if languages else 0
-            if valid and for_distribution and not result.get("official_verified"):
-                versions._check_official_manifest_target(
-                    job["platform"], job["source"]["filename"]
-                )
             voice_done = 0
             if valid and languages:
                 voice_done = versions.prepare_voice_manifests(
                     job["platform"],
                     job["source"]["filename"],
                     languages,
-                    target_checked=for_distribution
-                    or result.get("official_verified", False),
                 )
             integrity.checkpoint(session)
             with self._condition:
                 integrity.checkpoint(session)
                 if job["state"] != "downloading":
                     return
-                if valid and for_distribution:
-                    versions.register_downloaded_distribution(
-                        job["platform"], job["source"]["filename"]
-                    )
                 downloaded = int(result["downloaded"]) + voice_done
                 message = (
                     "主清单与所选语音清单已就绪"
@@ -701,8 +671,6 @@ class DownloadQueue:
                     if downloaded
                     else "主清单已存在，已跳过"
                 )
-                if for_distribution:
-                    message = "分发方案已就绪，可手动应用"
                 job.update(
                     state="completed" if valid else "failed",
                     message=message if valid else "同名文件异常，未覆盖",

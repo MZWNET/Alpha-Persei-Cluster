@@ -405,65 +405,6 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(len(conns), 3)
         self.assertTrue(all(c.closed for c in conns))
 
-    def test_15_update_failures_not_completed_or_registered(self):
-        name, _ = manifest()
-        info = dict(
-            version="321", version_name="v5.3.1", app_version="307", assethash=name
-        )
-        manager = versions.UpdateTaskManager()
-        with (
-            patch.object(
-                versions, "probe_official_latest", return_value=(True, info, "")
-            ),
-            patch.object(
-                versions,
-                "calculate_manifest_diff",
-                return_value={"success": True, "diff_summary": {}},
-            ),
-            patch(
-                "server.resource_delivery.manifests.get_platform_config",
-                return_value={"version": "321"},
-            ),
-            patch.object(
-                cdn, "download_verified", side_effect=core.IntegrityError("503")
-            ),
-            patch.object(versions, "register_version") as register,
-        ):
-            manager._run_worker(None, True, ("ios",))
-        self.assertEqual(manager.get_progress()["status"], "error")
-        self.assertEqual(manager.get_progress()["downloaded_files"], 0)
-        register.assert_not_called()
-
-    def test_16_cancel_waits_until_worker_terminates(self):
-        entered, release = threading.Event(), threading.Event()
-        name, _ = manifest()
-        info = dict(
-            version="321", version_name="v5.3.1", app_version="307", assethash=name
-        )
-
-        def blocked_probe(**_):
-            entered.set()
-            release.wait(3)
-            return True, info, ""
-
-        manager = versions.UpdateTaskManager()
-        with (
-            patch.object(versions, "probe_official_latest", side_effect=blocked_probe),
-            patch.object(versions, "register_version") as register,
-        ):
-            self.assertTrue(manager.start_sync(platforms=("pc",))[0])
-            self.assertTrue(entered.wait(1))
-            manager.cancel()
-            self.assertEqual(manager.get_progress()["status"], "cancelling")
-            self.assertFalse(manager.start_sync(platforms=("pc",))[0])
-            release.set()
-            thread = manager._thread
-            assert thread is not None
-            thread.join(3)
-        self.assertEqual(manager.get_progress()["status"], "cancelled")
-        self.assertFalse(manager.is_busy())
-        register.assert_not_called()
-
     def test_17_actual_manifest_loader_and_cli_parser(self):
         name, raw = manifest()
         static = self.root / "pc"
@@ -474,11 +415,6 @@ class FoundationTests(unittest.TestCase):
             tasks = core.load_platform_tasks("pc", self.root / "missing", static)
         self.assertEqual(tasks, {md5(b"GOOD"): ("thing.ys", 4)})
         self.assertNotIn("buildCode", tasks)
-        with patch.object(cdn, "download_verified") as download:
-            self.assertIsNone(
-                versions._load_manifest_content("pc", "../../escaped.json")
-            )
-            download.assert_not_called()
 
     def test_18_prepare_uses_common_verified_downloader(self):
         name, _ = manifest()
@@ -491,73 +427,6 @@ class FoundationTests(unittest.TestCase):
                 )
             )
         self.assertFalse((self.root / name).exists())
-
-    def test_19_web_single_platform_success_uses_engine(self):
-        name, raw = manifest()
-        info = dict(
-            version="321", version_name="v5.3.1", app_version="307", assethash=name
-        )
-        objects = {
-            name: raw,
-            "voice_package_list_307_321.bytes": b'{"infos":[]}',
-            "voice_hash_ja_30700321.bytes": b'{"version":30700321,"assetHashList":[]}',
-            "voice_hash_zh_30700321.bytes": b'{"version":30700321,"assetHashList":[]}',
-            md5(b"GOOD") + ".ys": b"GOOD",
-        }
-        requests = []
-        (self.root / "data" / "ios").mkdir(parents=True)
-
-        def get_dir(plat):
-            self.assertEqual(plat, "ios")
-            directory = self.root / "data" / plat
-            return str(directory)
-
-        def open_request(_host, path, **_):
-            requests.append(path)
-            self.assertTrue(path.startswith("/ios/resources/"))
-            return self.opener(Response(objects[path.rsplit("/", 1)[-1]]))[0]
-
-        diff = {
-            "success": True,
-            "diff_summary": {
-                "modified_files": [],
-                "added_files": [
-                    {"new_hash": md5(b"GOOD"), "new_size": 4, "path": "thing.ys"}
-                ],
-            },
-        }
-        manager = versions.UpdateTaskManager()
-        with (
-            patch.object(
-                versions, "probe_official_latest", return_value=(True, info, "")
-            ),
-            patch.object(versions, "calculate_manifest_diff", return_value=diff),
-            patch(
-                "server.resource_delivery.manifests.get_platform_config",
-                return_value={"version": "321"},
-            ),
-            patch.object(versions, "STATIC_RESOURCES_DIR", str(self.root / "static")),
-            patch.object(cdn, "get_data_dir", side_effect=get_dir),
-            patch.object(cdn, "_upstream_opener", side_effect=open_request),
-            patch(
-                "server.resource_delivery.manifests.commit_official_bundles",
-                side_effect=lambda _plans, commit: commit(),
-            ),
-            patch.object(versions, "register_version") as register,
-        ):
-            manager._run_worker(None, True, ("ios",))
-        self.assertEqual(
-            manager.get_progress()["status"],
-            "completed",
-            manager.get_progress().get("error"),
-        )
-        self.assertEqual(manager.get_progress()["downloaded_files"], 5)
-        self.assertEqual(len(requests), 5)
-        register.assert_called_once()
-        self.assertEqual(
-            (self.root / "data/ios" / (md5(b"GOOD") + ".ys")).read_bytes(), b"GOOD"
-        )
-        self.assertFalse((self.root / "data/pc").exists())
 
     def test_20_tls_sni_and_closed_handshake_failure(self):
 
@@ -635,21 +504,6 @@ class FoundationTests(unittest.TestCase):
                 )[0]
             )
             self.assertEqual(download.call_count, before)
-
-    def test_22_version_registration_failure_does_not_report_completed(self):
-        before = dict(versions.VERSION_CONFIGS)
-        supported = versions.supported_versions()
-        with (
-            patch.object(
-                versions,
-                "_save_persisted_dynamic_versions",
-                side_effect=OSError("disk full"),
-            ),
-            self.assertRaises(OSError),
-        ):
-            versions.register_version("9999", {"version_name": "v5.3.1"})
-        self.assertEqual(versions.VERSION_CONFIGS, before)
-        self.assertEqual(versions.supported_versions(), supported)
 
     def test_23_cancel_during_receive_does_not_publish(self):
         cancel = threading.Event()

@@ -39,7 +39,7 @@ cookie 名为 `__Host-v5_admin`，具有 `Secure`、`HttpOnly`、`SameSite=Stric
 
 ## 保护范围与限制
 
-应用级守卫覆盖 `/api/gm`、GM 蓝图及函数别名、旧资源版本入口和管理页面。控制台页面可加载登录界面，但管理数据与写操作仍受保护。SDK、游戏协议和普通游戏资源不使用该会话。
+应用级守卫覆盖 `/api/gm`、GM 蓝图及函数别名和管理页面。控制台页面可加载登录界面，但管理数据与写操作仍受保护。SDK、游戏协议和普通游戏资源不使用该会话。
 
 每个 IP 每 60 秒最多 5 次口令验证，全局每 60 秒最多 30 次，同时最多执行 2 次 PBKDF2 验证。活跃会话最多 64 个，超出时撤销最旧会话。常量和预算预占逻辑见 [`server/admin/session_auth.py` 的 `AuthState.reserve_attempt()`](../server/admin/session_auth.py)。
 

@@ -23,22 +23,6 @@ python -m server.storage.save_generator --name "进阶开局" --level 70 --skip-
 
 直接启动 Python 服务时用 `python -m server.main --db "存档名.db"` 挂载指定存档；Linux 保存配置或临时覆盖使用 `sh scripts/server.sh run --db "存档名.db"`。
 
-## 旧档升级
-
-先停止正在使用目标数据库的服务。在仓库根目录预览升级，`--db` 传入 `server/` 下的存档文件名：
-
-```sh
-python -m server.tools.saves.upgrade_legacy_saves --db account.db
-```
-
-确认报告后执行：
-
-```sh
-python -m server.tools.saves.upgrade_legacy_saves --db account.db --apply
-```
-
-`--apply` 会先备份再写入。只有显式传入 `--legacy-config` 或 `--legacy-env` 时才导入旧 AI 配置。工具会保留既有业务数据，不向输出打印密钥。
-
 ## AI 配置与问候
 
 在“AI 修正者”中新建或编辑 API 配置并保存，再选择当前存档的默认 API；角色可跟随默认配置或单独绑定。配置和密钥存入对应存档，新档不会继承其他存档的密钥。

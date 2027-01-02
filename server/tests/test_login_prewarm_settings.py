@@ -26,12 +26,12 @@ class ShopBaselineTests(MemoryTests):
                 "INSERT INTO shop_goods(goods_id, shop_id, item_id, cost_type, cost_id, cost, limit_num) VALUES(?,?,?,?,?,?,?)",
                 (goods_id, shop_id, 2, 2, 31, 100, 5),
             )
-        inputs = _shop_inputs(self.db, "321")
+        inputs = _shop_inputs(self.db, "334")
         cache = LoginPrewarm()
         self.db.path = "prewarm-test.db"
-        key = (os.path.normcase(os.path.abspath(self.db.path)), "321")
+        key = (os.path.normcase(os.path.abspath(self.db.path)), "334")
         cache._payloads[key] = (_fingerprint(inputs), _encode_shop(inputs))
-        payload = cache.shop_payload(self.db, "321")
+        payload = cache.shop_payload(self.db, "334")
         shops = codec.decode(payload, "sc_20007")["shop_item_cfg_list"]
         shop_ids = {shop["shop_id"] for shop in shops}
         self.assertIn(BASELINE_SHOP, shop_ids)

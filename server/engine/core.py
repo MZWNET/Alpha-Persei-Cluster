@@ -130,7 +130,6 @@ class Connection:
         "send_push",
         "login_ready",
         "client_platform",
-        "resource_version",
     )
 
     def __init__(
@@ -159,7 +158,6 @@ class Connection:
         self.send_push = None
         self.login_ready = False
         self.client_platform = None
-        self.resource_version = None
 
     def to_handler_ctx(self):
         """转 HandlerCtx（middleware handler 用）；懒创建并保持单例。"""
@@ -181,7 +179,6 @@ class Connection:
             self._ctx.send_push = getattr(self, "send_push", None)
         self._ctx.peer_ip = self.peer_ip
         self._ctx.client_platform = self.client_platform
-        self._ctx.resource_version = self.resource_version
         return self._ctx
 
 
@@ -325,10 +322,7 @@ class Core:
         self.log = log
 
     def dispatch(self, req, conn=None):
-        import server.resource_delivery.versions as versions
-
-        with versions.connection_version(getattr(conn, "resource_version", None)):
-            return self._dispatch(req, conn)
+        return self._dispatch(req, conn)
 
     def _dispatch(self, req, conn=None):
         """核心入口：一个 CoreRequest → CoreResponse。

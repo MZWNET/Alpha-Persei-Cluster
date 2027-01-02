@@ -1,6 +1,5 @@
 import type { AuthLoginResult, AuthSessionData } from '../api/auth'
 import type { OverviewStatusData } from '../api/overview'
-import type { ResVersionData } from '../api/resources'
 import type { SaveCatalog, SaveEntry } from '../api/saves'
 import type { JSX } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
@@ -14,7 +13,6 @@ import {
   setSelectedSave,
 } from '../api/client'
 import { fetchOverviewStatus } from '../api/overview'
-import { fetchResVersion, switchResVersion } from '../api/resources'
 import { fetchSaveCatalog } from '../api/saves'
 import { resolveMountedUid } from '../lib/mountedSave'
 
@@ -35,9 +33,6 @@ interface ServerContextValue {
   activeUid: Accessor<number>
   setActiveUid: (uid: number) => void
   refreshStatus: () => Promise<void>
-  resVersionInfo: Accessor<ResVersionData | null>
-  resVersionLoading: Accessor<boolean>
-  switchVersion: (version: string) => Promise<boolean>
   consoleName: Accessor<string>
   setConsoleName: (name: string) => void
   operatorName: Accessor<string>
@@ -61,8 +56,6 @@ export function ServerProvider(props: { children: JSX.Element }) {
   const [saveCatalogLoaded, setSaveCatalogLoaded] = createSignal(false)
   const [selectedSave, setSelectedSaveState] = createSignal(getSelectedSave())
   const [status, setStatus] = createSignal<OverviewStatusData | null>(null)
-  const [resVersionInfo, setResVersionInfo] = createSignal<ResVersionData | null>(null)
-  const [resVersionLoading, setResVersionLoading] = createSignal(false)
   const [loading, setLoading] = createSignal(false)
   const [isOnline, setIsOnline] = createSignal(
     typeof window !== 'undefined' &&
@@ -79,8 +72,6 @@ export function ServerProvider(props: { children: JSX.Element }) {
   let catalogRequest = 0
   let statusRequest = 0
   let authRequest = 0
-  let resVersionRequest = 0
-  let versionSwitchRequest = 0
 
   const checkAuth = async (): Promise<AuthSessionData> => {
     const request = ++authRequest
@@ -109,18 +100,6 @@ export function ServerProvider(props: { children: JSX.Element }) {
     setActiveUidState(uid)
   }
 
-  const refreshResVersion = async () => {
-    const request = ++resVersionRequest
-    try {
-      const res = await fetchResVersion()
-      if (request === resVersionRequest && res.code === 0 && res.data) {
-        setResVersionInfo(res.data)
-      }
-    } catch {
-      // 离线时不打断主流程
-    }
-  }
-
   const refreshStatus = async () => {
     const request = ++statusRequest
     const requestedSave = getSelectedSave()
@@ -136,7 +115,6 @@ export function ServerProvider(props: { children: JSX.Element }) {
       } else {
         setIsOnline(false)
       }
-      await refreshResVersion()
     } catch {
       if (request === statusRequest && requestedSave === getSelectedSave()) setIsOnline(false)
     } finally {
@@ -230,22 +208,6 @@ export function ServerProvider(props: { children: JSX.Element }) {
     setStatus(null)
   }
 
-  const switchVersion = async (targetVersion: string): Promise<boolean> => {
-    const switchId = ++versionSwitchRequest
-    const dataRequest = ++resVersionRequest
-    setResVersionLoading(true)
-    try {
-      const res = await switchResVersion(targetVersion)
-      const switched = res.code === 0 && Boolean(res.data)
-      if (switched && dataRequest === resVersionRequest) setResVersionInfo(res.data)
-      return switched
-    } catch {
-      return false
-    } finally {
-      if (switchId === versionSwitchRequest) setResVersionLoading(false)
-    }
-  }
-
   createEffect(
     () => selectedSave(),
     filename => {
@@ -306,9 +268,6 @@ export function ServerProvider(props: { children: JSX.Element }) {
         activeUid,
         setActiveUid,
         refreshStatus,
-        resVersionInfo,
-        resVersionLoading,
-        switchVersion,
         consoleName,
         setConsoleName,
         operatorName,

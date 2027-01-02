@@ -64,7 +64,7 @@ def build():
     catalog = (
         SERVER_ROOT / "domains" / "activities" / "data" / "activity_content_cfg.json"
     )
-    tasks = json.loads(catalog.read_text("utf-8"))["versions"]["229"]["tasks"]
+    tasks = json.loads(catalog.read_text("utf-8"))["versions"]["311"]["tasks"]
     limited = [
         int(i)
         for i, t in tasks.items()

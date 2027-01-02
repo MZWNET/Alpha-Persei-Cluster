@@ -1,4 +1,4 @@
-"""Use the real login and operation routes with an isolated Build 229 save."""
+"""Use the real login and operation routes with an isolated Build 334 save."""
 
 import time
 import unittest
@@ -14,7 +14,7 @@ from server.engine.event_bus import Events, bus
 from server.network.transport import unpack_down
 from server.tests.support.memory import UID, MemoryTests
 
-ACTIVITY = 4318901
+ACTIVITY = 4218901
 COIN = CATALOG[ACTIVITY]["coin_id"]
 
 
@@ -22,12 +22,12 @@ class CultivateHeroTests(MemoryTests):
     def setUp(self):
         super().setUp()
         version = patch(
-            "server.resource_delivery.versions.get_current_version", return_value="229"
+            "server.resource_delivery.versions.get_current_version", return_value="334"
         )
         version.start()
         self.addCleanup(version.stop)
         self.db.execute(
-            "INSERT INTO activity(uid,activity_id,state,theme,template) VALUES(?,?,1,43,189)",
+            "INSERT INTO activity(uid,activity_id,state,theme,template) VALUES(?,?,1,42,189)",
             (UID, ACTIVITY),
         )
         self.db.execute(

@@ -146,7 +146,7 @@ class GuidePersistenceTests(MemoryTests):
         with (
             patch(
                 "server.resource_delivery.versions.get_current_version",
-                return_value="229",
+                return_value="334",
             ),
             patch.object(login, "load_login_push", return_value=rows),
         ):

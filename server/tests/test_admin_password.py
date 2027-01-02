@@ -72,7 +72,6 @@ class PasswordTests(unittest.TestCase):
             raise RuntimeError("isolated failure")
 
         app.register_blueprint(bp, url_prefix="/api/gm")
-        app.add_url_rule("/api/system/res_version", "shell_res_version", secret)
 
         # An alias outside the normal namespace must still require CSRF.
         def alias():
@@ -159,7 +158,6 @@ class PasswordTests(unittest.TestCase):
         for path in (
             "/web//gm_console.html",
             "/web/./gm_console.html",
-            "/api/system/res_version",
             "/legacy-admin-alias",
         ):
             self.assertEqual(self.request("GET", path).status_code, 401, path)
@@ -610,10 +608,7 @@ class PasswordTests(unittest.TestCase):
             )
             count = 0
             for rule in app.url_map.iter_rules():
-                if (
-                    not rule.endpoint.startswith("gm_api.")
-                    and rule.endpoint != "shell_res_version"
-                ):
+                if not rule.endpoint.startswith("gm_api."):
                     continue
                 path = re.sub(r"<(?:[^:>]+:)?[^>]+>", "fixture", str(rule))
                 for method in sorted(rule.methods - {"OPTIONS", "HEAD"}):

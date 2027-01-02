@@ -17,11 +17,8 @@ def _data():
     return json.loads(raw), hashlib.sha256(raw).hexdigest()
 
 
-def _baseline(version=None):
-    import server.resource_delivery.versions as rvm
-
-    version = str(version or rvm.get_current_version())
-    return "311" if rvm.get_version_config(version).get("theme_id", 43) >= 44 else "229"
+def _baseline(_version=None):
+    return "311"
 
 
 def catalog(version=None):

@@ -15,7 +15,6 @@ import { cn } from '../../lib/classes'
 import { errorMessage } from '../../lib/errors'
 import { useServer } from '../../state/server'
 import {
-  activePoolIds,
   activePoolsInCategory,
   categories,
   categoryById,
@@ -23,12 +22,9 @@ import {
   filterPools,
   initialSelectedCategory,
   isCorrectedAnchor,
-  isPoolLocked,
-  isVersion311,
   poolsOfCategory,
   softPityStartFor,
   storageKeyGachaCat,
-  currentVersionLabel,
 } from './catalog'
 import { CategoryNav } from './CategoryNav'
 import { DrawModelPanel } from './DrawModelPanel'
@@ -56,9 +52,6 @@ export default function GachaPanel() {
       setModelState(settings ? { save: selectedSave(), settings } : null)
     }
   }
-
-  const currentVersion = () => currentVersionLabel(server.resVersionInfo()?.current_version)
-  const isVer311 = () => isVersion311(currentVersion())
 
   const [selectedCat, setSelectedCat] = createSignal<GachaCategory>(initialSelectedCategory())
 
@@ -134,13 +127,6 @@ export default function GachaPanel() {
 
   const handleTogglePool = async (poolId: number, targetEnabled: boolean) => {
     const currentPools = pools()
-    if (targetEnabled) {
-      const curPool = currentPools.find(p => p.id === poolId)
-      if (curPool && isPoolLocked(curPool, isVer311())) {
-        toast('warning', '当前处于 Build 229 兼容基线模式，禁止启用 Build 311 专属卡池！')
-        return
-      }
-    }
 
     // 渲染下限兜底：当前分类下在架卡池仅剩 1 个时强阻断下架
     if (!targetEnabled) {
@@ -172,26 +158,30 @@ export default function GachaPanel() {
   }
 
   const handleSavePity = async (targetCount: number, guaranteed: boolean) => {
+    const meta = curCatMeta()
+    const uid = server.activeUid()
+    const save = selectedSave()
     setSavingPity(true)
     try {
       const res = await setGachaPity(
-        curCatMeta().seriesKey,
+        meta.seriesKey,
         targetCount,
-        curCatMeta().id === 'precision_70' ? guaranteed : undefined,
-        server.activeUid(),
+        meta.id === 'precision_70' ? guaranteed : undefined,
+        uid,
       )
       if (res.code === 0) {
-        toast('success', `${curCatMeta().title} 垫抽数已保存为 ${targetCount}`)
+        if (server.activeUid() !== uid || selectedSave() !== save) return
+        toast('success', `${meta.title} 垫抽数已保存为 ${targetCount}`)
         setPityStates(prev => ({
           ...prev,
-          [curCatMeta().seriesKey]: {
-            ...prev[curCatMeta().seriesKey],
-            pool_group: curCatMeta().seriesKey,
+          [meta.seriesKey]: {
+            ...prev[meta.seriesKey],
+            pool_group: meta.seriesKey,
             since_ssr: targetCount,
             is_up_guaranteed: guaranteed ? 1 : 0,
-            pity_cap: prev[curCatMeta().seriesKey]?.pity_cap ?? curCatMeta().pityCap,
-            since_sr: prev[curCatMeta().seriesKey]?.since_sr ?? 0,
-            total_draws: prev[curCatMeta().seriesKey]?.total_draws ?? 0,
+            pity_cap: prev[meta.seriesKey]?.pity_cap ?? meta.pityCap,
+            since_sr: prev[meta.seriesKey]?.since_sr ?? 0,
+            total_draws: prev[meta.seriesKey]?.total_draws ?? 0,
           },
         }))
       } else {
@@ -205,13 +195,6 @@ export default function GachaPanel() {
   }
 
   const handleApplyPreset = async (presetKey: string) => {
-    if (!isVer311() && presetKey === 'theme44_pioneer') {
-      toast(
-        'warning',
-        '当前处于 Build 229 兼容基线模式，禁止应用 Build 311 专属先锋卡池预设！请先在版本管理中切换至 Build 311。',
-      )
-      return
-    }
     setPresetLoading(true)
     try {
       const res = await applyGachaPreset(presetKey)
@@ -228,9 +211,6 @@ export default function GachaPanel() {
     }
   }
 
-  const activeIds = createMemo(() => activePoolIds(pools()))
-  const isPioneer311Active = createMemo(() => activeIds().includes(5030601) && activeIds().includes(5030301))
-  const isBaseline229Active = createMemo(() => activeIds().includes(5020601) && activeIds().includes(5020301))
   const totalActivePoolsCount = createMemo(() => pools().filter(p => p.enabled || p.active).length)
   const categoryPools = createMemo(() => poolsOfCategory(pools(), curCatMeta().seriesKey))
   const activePoolsInCat = createMemo(() => activePoolsInCategory(pools(), curCatMeta().seriesKey))
@@ -268,15 +248,7 @@ export default function GachaPanel() {
 
       <DrawModelPanel save={selectedSave()} isOnline={server.isOnline()} onApplied={setModel} />
 
-      <VersionPresets
-        currentVersion={currentVersion()}
-        isVer311={isVer311()}
-        isPioneer311Active={isPioneer311Active()}
-        isBaseline229Active={isBaseline229Active()}
-        totalActivePoolsCount={totalActivePoolsCount()}
-        presetLoading={presetLoading()}
-        onApplyPreset={key => void handleApplyPreset(key)}
-      />
+      <VersionPresets presetLoading={presetLoading()} onApplyPreset={key => void handleApplyPreset(key)} />
 
       <CategoryNav
         categories={categories}
@@ -296,8 +268,6 @@ export default function GachaPanel() {
               softPityStart={softPityStartFor(curCatMeta(), model())}
               modelText={modelAnchorText()}
               activeUid={server.activeUid()}
-              hasPioneer90={activeIds().includes(5030601)}
-              hasPioneer70={activeIds().includes(5030301)}
               saving={savingPity()}
               onSave={(count, guaranteed) => void handleSavePity(count, guaranteed)}
             />
@@ -357,7 +327,6 @@ export default function GachaPanel() {
               filter={poolFilter()}
               activeInCat={activePoolsInCat().length}
               totalActive={totalActivePoolsCount()}
-              isVer311={isVer311()}
               operatingPid={operatingPid()}
               onFilterChange={setPoolFilter}
               onToggle={(poolId, enabled) => void handleTogglePool(poolId, enabled)}

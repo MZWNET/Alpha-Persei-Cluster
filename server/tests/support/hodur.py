@@ -13,7 +13,7 @@ TASKS = json.loads(
     (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
         "utf-8"
     )
-)["versions"]["229"]["tasks"]
+)["versions"]["311"]["tasks"]
 ITEM_CATALOG = ROOT / "server/web/src/data/items_catalog.json"
 ITEM_TYPES = {
     item["id"]: item["type"] for item in json.loads(ITEM_CATALOG.read_text("utf-8"))
@@ -59,7 +59,6 @@ class HodurFixture(MemoryTests):
         self.db.upsert(
             "hero", UID, hero_codec.initial_hero_row(1084, 100), keys=("uid", "id")
         )
-        self.conn.resource_version = "229"
 
     def add_task(self, t):
         self.db.execute(

@@ -163,7 +163,6 @@ class HandlerCtx:
         self.uid = 0
         self.send_push = None
         self.client_platform = None
-        self.resource_version = None
         self.regression_activity_loaded = False
         self.cfg = cfg or {}
         self.db = db

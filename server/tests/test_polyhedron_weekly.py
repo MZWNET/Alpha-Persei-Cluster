@@ -78,33 +78,27 @@ class WeeklyTests(unittest.TestCase):
             len(self.db.query("SELECT * FROM polyhedron_policy_claimed")), 1
         )
 
-    def test_activity_list_and_incremental_match_for_all_versions(self):
-        for version in ("229", "311", "321"):
-            with patch(
-                "server.domains.challenges.weekly.time.time", return_value=self.now
-            ):
-                activity = weekly.get_polyhedron_activity(version)
-                listed = generator.get_activity_list(self.db, 42, version)
-            matched = [a for a in listed if a["activity_id"] == activity["activity_id"]]
-            self.assertEqual(matched, [activity])
-            for cmd, data in (
-                (11001, dict(activity_list=listed)),
-                (11003, dict(activity=activity)),
-            ):
-                decoded = codec.decode(
-                    codec.encode("sc_" + str(cmd), data), "sc_" + str(cmd)
-                )
-                items = (
-                    decoded["activity_list"] if cmd == 11001 else [decoded["activity"]]
-                )
-                row = next(
-                    a for a in items if a["activity_id"] == activity["activity_id"]
-                )
-                self.assertEqual(row["stop_time"], self.now + 604800)
+    def test_activity_list_and_incremental_match_for_build_334(self):
+        version = "334"
+        with patch("server.domains.challenges.weekly.time.time", return_value=self.now):
+            activity = weekly.get_polyhedron_activity(version)
+            listed = generator.get_activity_list(self.db, 42, version)
+        matched = [a for a in listed if a["activity_id"] == activity["activity_id"]]
+        self.assertEqual(matched, [activity])
+        for cmd, data in (
+            (11001, dict(activity_list=listed)),
+            (11003, dict(activity=activity)),
+        ):
+            decoded = codec.decode(
+                codec.encode("sc_" + str(cmd), data), "sc_" + str(cmd)
+            )
+            items = decoded["activity_list"] if cmd == 11001 else [decoded["activity"]]
+            row = next(a for a in items if a["activity_id"] == activity["activity_id"])
+            self.assertEqual(row["stop_time"], self.now + 604800)
 
     def test_online_refresh_packets_and_failure_rollback(self):
         self.refresh(self.now)
-        ctx = SimpleNamespace(db=self.db, uid=42, res_version="321", pending_frames=[])
+        ctx = SimpleNamespace(db=self.db, uid=42, res_version="334", pending_frames=[])
         new = self.now + 604800
         with patch("server.domains.polyhedron.service.time.time", return_value=new):
             timer_listeners.on_polyhedron_weekly_reset(ctx, 42, now_ts=new)

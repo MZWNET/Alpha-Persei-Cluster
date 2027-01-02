@@ -14,20 +14,10 @@ def _version_rewards():
     )
 
 
-def versioned_seven_day_rewards(activity_id, res_version=None):
-    import server.resource_delivery.versions as res_version_manager
-
-    version = res_version_manager.get_version_config(res_version)
-    profiles = _version_rewards()["profiles"]
-    matching = [
-        int(build)
-        for build, data in profiles.items()
-        if int(build) <= int(version["version"])
-        and data["theme_id"] == int(version["theme_id"])
-    ]
-    if not matching:
-        return None
-    return profiles[str(max(matching))]["activities"].get(str(int(activity_id)))
+def versioned_seven_day_rewards(activity_id, _res_version=None):
+    return _version_rewards()["profiles"]["321"]["activities"].get(
+        str(int(activity_id))
+    )
 
 
 @lru_cache(maxsize=1)

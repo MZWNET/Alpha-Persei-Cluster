@@ -927,8 +927,6 @@ def handle_resource_request(
     query="",
     headers=None,
     log=_logger_log,
-    *,
-    local_pc=False,
 ):
     try:
         filename = integrity.basename(path.split("?")[0].rsplit("/", 1)[-1])
@@ -936,15 +934,8 @@ def handle_resource_request(
         range_header = headers.get("Range") if headers else None
         if host not in TRUSTED_UPSTREAM_HOSTS:
             return Response("Invalid upstream authority", status=400)
-        import server.resource_delivery.manifests as resource_manifests
-
-        handled, managed_path = resource_manifests.resolve_resource(
-            path, platform, local_pc=local_pc
-        )
-        if handled:
-            if managed_path is None:
-                return Response("Manifest profile unavailable", status=404)
-            return serve_local_stream(managed_path, range_header)
+        if "/resources/profiles/" in path:
+            return Response("Manifest profile unavailable", status=404)
         cached = find_cached_file(filename, platform)
         if cached:
             return serve_local_stream(cached, range_header)

@@ -3,11 +3,9 @@
 import contextlib
 import hashlib
 import io
-import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -220,14 +218,6 @@ class RelayTests(unittest.TestCase):
 
     def test_modes_legacy_switch_and_local_cache_precedence(self):
         with (
-            patch.dict(
-                sys.modules,
-                {
-                    "server.resource_delivery.manifests": SimpleNamespace(
-                        resolve_resource=lambda *a, **kw: (False, None)
-                    )
-                },
-            ),
             patch.object(cdn, "find_cached_file", return_value=None),
             patch.object(
                 cdn, "stream_upstream_and_cache", return_value="cache"
@@ -255,14 +245,6 @@ class RelayTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cdn.set_capture_mode("invalid")
         with (
-            patch.dict(
-                sys.modules,
-                {
-                    "server.resource_delivery.manifests": SimpleNamespace(
-                        resolve_resource=lambda *a, **kw: (False, None)
-                    )
-                },
-            ),
             patch.object(cdn, "find_cached_file", return_value="existing"),
             patch.object(cdn, "serve_local_stream", return_value="local"),
         ):

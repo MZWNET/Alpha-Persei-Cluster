@@ -87,15 +87,6 @@
       ]
     },
     {
-      "source": "server/tools/saves",
-      "target": "server/tools/saves",
-      "recursive": false,
-      "patterns": [
-        "__init__.py",
-        "upgrade_legacy_saves.py"
-      ]
-    },
-    {
       "source": "server/capture",
       "target": "server/capture",
       "recursive": false,
@@ -198,7 +189,6 @@
     "server/resource_delivery/data/native_manifest_sources.json",
     "server/resource_delivery/cdn/active_downloads.py",
     "server/resource_delivery/cdn/integrity.py",
-    "server/tools/saves/upgrade_legacy_saves.py",
     "server/storage/account_db.py",
     "server/domains/activities/data/accumulate_login_cfg.json",
     "server/domains/achievement/data/achievement_cfg.json",
@@ -258,7 +248,6 @@
     "server/storage/data/db_schema.sql",
     "server/domains/peripherals/data/decorations_catalog.json",
     "server/data/progression/drop_cfg.json",
-    "server/resource_delivery/data/dynamic_versions.json",
     "server/domains/challenges/data/equip_seizure_catalog.json",
     "server/data/heroes/equip_suit_pos_map.json",
     "server/network/protocol/formation_codec.py",
@@ -358,15 +347,6 @@
   "required_groups": {
     "server/domains/heroes/data/templates/hero_*.json": 84,
     "server/web/dist/extracted_assets/items/native/*.webp": 1,
-    "server/resources/pc/assethash_307_321_*.bytes": 1,
-    "server/resources/ios/assethash_307_321_*.bytes": 1,
-    "server/resources/android/assethash_307_321_*.bytes": 1,
-    "server/resources/pc/voice_hash_ja_30700321.bytes": 1,
-    "server/resources/pc/voice_hash_zh_30700321.bytes": 1,
-    "server/resources/ios/voice_hash_ja_30700321.bytes": 1,
-    "server/resources/ios/voice_hash_zh_30700321.bytes": 1,
-    "server/resources/android/voice_hash_ja_30700321.bytes": 1,
-    "server/resources/android/voice_hash_zh_30700321.bytes": 1,
     "server/resources/pc/assethash_307_334_*.bytes": 1,
     "server/resources/ios/assethash_307_334_*.bytes": 1,
     "server/resources/android/assethash_307_334_*.bytes": 1,
@@ -378,9 +358,7 @@
     "server/resources/ios/voice_hash_ja_30700334.bytes": 1,
     "server/resources/ios/voice_hash_zh_30700334.bytes": 1,
     "server/resources/android/voice_hash_ja_30700334.bytes": 1,
-    "server/resources/android/voice_hash_zh_30700334.bytes": 1,
-    "server/resources/pc/native/native-pc-4af2a0111d06/assethash_307_227_*.bytes": 1,
-    "server/resources/ios/native/native-ios-29e8f745e8ec/assethash_307_229_*.bytes": 1
+    "server/resources/android/voice_hash_zh_30700334.bytes": 1
   },
   "optional_dependencies": {
     ".backhome.bin": "登录采集运行时按名称生成的后宅合并归档后缀，不是发布输入。",
@@ -396,7 +374,6 @@
     "items_catalog.json": "GM 查询旧可选目录，当前不存在并有数据库回退。",
     "仓库条目总表.json": "开发目录的旧可选物品总表，运行时有数据库回退。",
     "ai_leaderboards_cache.json": "运行时缓存，不是发布静态配置。",
-    "resource_distribution.json": "服务器本机的平台资源分发配置；缺省使用内置版本，可由面板生成。",
     "cdn_download_settings.json": "本机主动下载并发设置，缺省32路，运行时按需生成，不分发开发机设置。",
     "queue.json": "本机主动下载队列和执行状态，运行时生成，不随存档和发行包分发。",
     "verified_assets.json": "server/runtime 下本机主动下载的已核验资源索引，运行时生成/更新，不随源码或发行包提供。"

@@ -137,15 +137,14 @@ class SweepTests(MemoryTests):
         from server.domains.challenges.core.special import ANCHOR
         from server.network.protocol.reserve_codec import build_sc_63005
 
-        self.conn.resource_version = "229"
         with patch("time.time", return_value=ANCHOR + 60):
             for index, chip in ((1, 102), (2, 103)):
                 self.challenge(
                     1284,
                     None,
                     kind=93,
-                    stage=3093111,
-                    activity=4343301,
+                    stage=3093121,
+                    activity=4443301,
                     options=[dict(key=2, value=[index])],
                     mimir=dict(
                         mimir_id=2,

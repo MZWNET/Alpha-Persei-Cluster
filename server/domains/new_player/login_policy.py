@@ -6,6 +6,8 @@ from pathlib import Path
 from server.domains.new_player.service import enabled
 from server.engine.event_bus import Events, bus
 
+SUPPRESSED_CMDS = frozenset({89013})
+
 # These packets establish the login barrier and the basic account caches.
 PROTECTED = frozenset(
     (
@@ -200,7 +202,6 @@ def build_unlock_frames(ctx, uid, group_names, *, policy=None, now_ts=None):
     import server.domains.new_player.service as new_player_service
     import server.engine.generator as generator
     import server.network.protocol.codec as codec
-    import server.resource_delivery.versions as versions
     from server.domains.gacha.skin_draw import login_packets as skin_login_packets
     from server.domains.polyhedron.flow import cold_settlement
 
@@ -211,7 +212,6 @@ def build_unlock_frames(ctx, uid, group_names, *, policy=None, now_ts=None):
     )
     encoder = getattr(ctx, "codec_encode", None) or codec.encode
     gen = getattr(ctx, "generator", None) or generator
-    suppressed = set(versions.get_version_config(version).get("suppressed_cmds", ()))
     if policy is None:
         policy = LoginPolicy(db, uid)
 
@@ -279,7 +279,7 @@ def build_unlock_frames(ctx, uid, group_names, *, policy=None, now_ts=None):
                 )
         else:
             for cmd in policy._groups[name]["commands"]:
-                if cmd in suppressed:
+                if cmd in SUPPRESSED_CMDS:
                     continue
                 payload = gen.gen_payload(
                     cmd,

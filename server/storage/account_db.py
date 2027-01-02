@@ -4306,15 +4306,6 @@ class AccountDB:
         )
         return True, got
 
-    # ---------- 任务周期重置与自愈（05:00 跨天/跨周） ----------
-
-    def check_and_refresh_periodic_tasks(self, uid):
-        """
-        [DEPRECATED] 该老时钟逻辑已由全局 LazyTimer (timer_listeners.py) 统一接管。
-        保留空方法以兼容旧代码调用，避免产生重复重置与多头累加冲突。
-        """
-        pass
-
     # ---------- 战令 / 通行证数据驱动与可靠落库 ----------
 
     def get_or_create_battlepass(self, uid):

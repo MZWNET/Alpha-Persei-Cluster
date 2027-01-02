@@ -56,7 +56,6 @@ export interface LaunchOptions {
   dns_upstream: string[]
   cdn_mode: 'off' | 'relay' | 'cache'
   db_path: string
-  client_assets_dir: string
 }
 
 export interface LaunchConfigData extends LaunchOptions {
@@ -66,8 +65,6 @@ export interface LaunchConfigData extends LaunchOptions {
   available_replays?: ReplayMaterialItem[]
   has_replay_material?: boolean
   detected_host_ip?: string
-  windows_client_paths?: boolean
-  detected_client_dir?: string
 }
 
 export async function fetchLaunchConfig(): Promise<ApiResponse<LaunchConfigData>> {

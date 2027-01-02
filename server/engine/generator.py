@@ -25,6 +25,7 @@ from server.storage.account_db import DEFAULT_DB, get_db
 
 LEGACY_UID = 2174928301
 DEFAULT_UID = LEGACY_UID  # Cold startup binds this to a single-account save owner.
+DEPRECATED_SHOPS = frozenset({16, 18, 24, 25, 34, 35, 36, 42})
 
 
 def uses_recorded_login(db, uid):
@@ -263,7 +264,6 @@ def gen_28001(pkt, db, uid, *, now_ts=None, res_version=None):
             db, uid, now_ts, data["assignment_list"], _assignment_phases()
         )
         return encode("sc_28001", data)
-    db.check_and_refresh_periodic_tasks(uid)
     from server.domains.admin_cat.dispatch_progress import (
         project_tasks as restore_cat_dispatch_tasks,
     )
@@ -970,10 +970,6 @@ def get_activity_list(db, uid, res_version=None, *, now_ts=None):
         4100402: {"theme": 41, "template": 4, "sub_activity_id_list": []},
         4114601: {"theme": 41, "template": 146, "sub_activity_id_list": []},
     }
-    theme44_native_ids = {
-        aid for aid, cfg in theme44_config.items() if int(cfg["theme"]) == 44
-    }
-
     act_rows = db.query(
         "SELECT activity_id, start_time, stop_time, state, theme, template, sub_activity_id_list FROM activity WHERE uid=?",
         (uid,),
@@ -983,10 +979,6 @@ def get_activity_list(db, uid, res_version=None, *, now_ts=None):
     for r in act_rows or []:
         aid = int(r["activity_id"])
         seen_acts.add(aid)
-        # 229 ActivityCfg 中根本不存在这 26 个 311 新增 ID。
-        # 即使 state=0 也可能诱发旧客户端索引 nil，因此 229 模式必须完全不下发。
-        if cur_ver == "229" and aid in theme44_native_ids:
-            continue
         is_sub = aid in needed_acts
         is_pool = aid in pool_act_map
 
@@ -1006,41 +998,28 @@ def get_activity_list(db, uid, res_version=None, *, now_ts=None):
         except Exception:
             sub_list = []
 
-        is_theme44_plus = version_cfg.get("theme_id", 43) >= 44
-        if is_theme44_plus:
-            # Theme 44+ 客户端版本自适应 (311, 321, 322...)
-            if aid in all_pool_aids:
-                # 卡池活动（包括 Theme 44 的 4400301/4400303 与历史/229卡池）权威受控于在架状态
-                state = 1 if is_pool else 0
-                et = far_future_ts
-                if aid in theme44_config:
-                    cfg = theme44_config[aid]
-                    theme = cfg["theme"]
-                    template = cfg["template"]
-                    sub_list = list(cfg["sub_activity_id_list"])
-            elif aid in theme44_config:
+        # Theme 44 client (Build 334)
+        if aid in all_pool_aids:
+            state = 1 if is_pool else 0
+            et = far_future_ts
+            if aid in theme44_config:
                 cfg = theme44_config[aid]
-                state = 1
-                et = far_future_ts
                 theme = cfg["theme"]
                 template = cfg["template"]
                 sub_list = list(cfg["sub_activity_id_list"])
-            elif aid == 4310001 or str(aid).startswith("43") or theme == 43:
-                # 在 311/321 下关闭 Theme 43 专属大厅与剧情关卡活动，确保大厅入口完全切换至 Theme 44
-                state = 0
-            else:
-                if is_sub:
-                    state = 1
-                    et = far_future_ts
-        else:
-            # 229 客户端版本自适应
-            if aid in all_pool_aids:
-                # 卡池活动严格受控于在架状态，未在架卡池置 0 消除白屏与噪点
-                state = 1 if is_pool else 0
-                et = far_future_ts
-            elif aid == 4310001 or str(aid).startswith("43") or theme == 43 or is_sub:
-                state = 1
-                et = far_future_ts
+        elif aid in theme44_config:
+            cfg = theme44_config[aid]
+            state = 1
+            et = far_future_ts
+            theme = cfg["theme"]
+            template = cfg["template"]
+            sub_list = list(cfg["sub_activity_id_list"])
+        elif aid == 4310001 or str(aid).startswith("43") or theme == 43:
+            # Close Theme 43 lobby/story entries so the lobby uses Theme 44
+            state = 0
+        elif is_sub:
+            state = 1
+            et = far_future_ts
 
         act_list.append(
             {
@@ -1054,33 +1033,26 @@ def get_activity_list(db, uid, res_version=None, *, now_ts=None):
             }
         )
 
-    # Theme 44+ 版本核心活动保底补齐（防止数据库缺失记录导致客户端判断崩溃）
-    if version_cfg.get("theme_id", 43) >= 44:
-        for caid, cfg in theme44_config.items():
-            if caid not in seen_acts:
-                seen_acts.add(caid)
-                # 卡池类活动依然严格遵从在架状态，非卡池类核心活动默认开启
-                if caid in all_pool_aids:
-                    c_state = 1 if (caid in pool_act_map) else 0
-                else:
-                    c_state = 1
-                act_list.append(
-                    {
-                        "activity_id": caid,
-                        "start_time": 1577836800,
-                        "stop_time": far_future_ts,
-                        "state": c_state,
-                        "theme": cfg["theme"],
-                        "template": cfg["template"],
-                        "sub_activity_id_list": list(cfg["sub_activity_id_list"]),
-                    }
-                )
+    for caid, cfg in theme44_config.items():
+        if caid not in seen_acts:
+            seen_acts.add(caid)
+            c_state = (
+                (1 if (caid in pool_act_map) else 0) if caid in all_pool_aids else 1
+            )
+            act_list.append(
+                {
+                    "activity_id": caid,
+                    "start_time": 1577836800,
+                    "stop_time": far_future_ts,
+                    "state": c_state,
+                    "theme": cfg["theme"],
+                    "template": cfg["template"],
+                    "sub_activity_id_list": list(cfg["sub_activity_id_list"]),
+                }
+            )
 
-    is_t44 = version_cfg.get("theme_id", 43) >= 44
     for aid in needed_acts:
-        if not is_t44 and aid in theme44_native_ids:
-            continue
-        if is_t44 and (aid == 4310001 or str(aid).startswith("43")):
+        if aid == 4310001 or str(aid).startswith("43"):
             continue
         if aid not in seen_acts:
             seen_acts.add(aid)
@@ -1097,9 +1069,7 @@ def get_activity_list(db, uid, res_version=None, *, now_ts=None):
             )
 
     for aid, pent in pool_act_map.items():
-        if not is_t44 and aid in theme44_native_ids:
-            continue
-        if is_t44 and aid == 4310001:
+        if aid == 4310001:
             continue
         if aid not in seen_acts:
             seen_acts.add(aid)
@@ -2785,19 +2755,16 @@ def gen_payload(cmd, uid=None, db=None, **kw):
         return encode("sc_20007", shop_cfg_data)
     if cmd == 20009:
         # 全量 116+ 商店购买状态与限购计数数据驱动 → sc_20009 (由 ShopService 统筹每日货架与刷新状态)
-        import server.resource_delivery.versions as res_version_manager
         from server.domains.commerce.shop import ShopService
 
         shop_data = ShopService.get_instance(db=db).get_shop_data_payload(
             uid, res_version=kw.get("res_version")
         )
-        ver_cfg = res_version_manager.get_version_config(kw.get("res_version"))
-        dep_shops = set(ver_cfg.get("deprecated_shops", []))
-        if dep_shops and "shop_item_list" in shop_data:
+        if "shop_item_list" in shop_data:
             shop_data["shop_item_list"] = [
                 s
                 for s in shop_data["shop_item_list"]
-                if int(s.get("shop_id", 0)) not in dep_shops
+                if int(s.get("shop_id", 0)) not in DEPRECATED_SHOPS
             ]
         return encode("sc_20009", shop_data)
     if cmd == 12029:

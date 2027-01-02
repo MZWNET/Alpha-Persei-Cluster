@@ -10,7 +10,6 @@ import server.domains.new_player.service as new_player_service
 import server.engine.core as core
 import server.engine.generator as generator
 import server.network.protocol.codec as codec
-import server.resource_delivery.versions as versions
 import server.tests.support.minigame_items as item_types
 from server.domains.inventory.service import InventoryService
 from server.engine.event_bus import Events, bus
@@ -22,7 +21,7 @@ TASKS = json.loads(
     (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
         "utf-8"
     )
-)["versions"]["229"]["tasks"]
+)["versions"]["311"]["tasks"]
 
 
 class VehicleTests(MemoryTests):
@@ -57,7 +56,6 @@ class VehicleTests(MemoryTests):
                 "INSERT OR REPLACE INTO item_catalog(id,type) VALUES(?,?)",
                 (iid, 1 if iid in (1, 2, 14) else item_types.ITEM_TYPES[iid][0]),
             )
-        self.conn.resource_version = "229"
 
     def add_task(self, t):
         self.db.execute(
@@ -358,21 +356,19 @@ class VehicleTests(MemoryTests):
                 "INSERT INTO activity(uid,activity_id,state,start_time,stop_time,template,theme) VALUES(?,?,?,1,?,4,42)",
                 (UID, aid, 0 if aid == 4210001 else 1, NOW + 86400),
             )
-        for version in ["229", "311"]:
-            with versions.connection_version(version):
-                rows = generator.get_activity_list(self.db, UID)
-                self.assertFalse(vehicle.limited_context(rows))
-                self.assertEqual(
-                    next(r["state"] for r in rows if r["activity_id"] == 4243101), 1
-                )
-                self.assertEqual(
-                    {
-                        r["state"]
-                        for r in rows
-                        if r["activity_id"] in vehicle.CFG["limited_activities"]
-                    },
-                    {0},
-                )
+        rows = generator.get_activity_list(self.db, UID)
+        self.assertFalse(vehicle.limited_context(rows))
+        self.assertEqual(
+            next(r["state"] for r in rows if r["activity_id"] == 4243101), 1
+        )
+        self.assertEqual(
+            {
+                r["state"]
+                for r in rows
+                if r["activity_id"] in vehicle.CFG["limited_activities"]
+            },
+            {0},
+        )
 
     def test_old_and_fresh_login_recover_facts_and_filter_limited(self):
         self.resident()

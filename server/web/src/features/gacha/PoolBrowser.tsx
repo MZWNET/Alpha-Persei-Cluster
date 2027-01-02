@@ -10,7 +10,7 @@ import { Card } from '../../components/ui/Card'
 import { Switch } from '../../components/ui/Checkbox'
 import { SearchInput, Select } from '../../components/ui/Field'
 import { cn } from '../../lib/classes'
-import { defaultPoolFilter, isPoolLocked } from './catalog'
+import { defaultPoolFilter } from './catalog'
 
 const gradeOptions = [
   { value: 'all', label: '全部评级' },
@@ -25,13 +25,6 @@ const statusOptions = [
   { value: 'inactive', label: '仅未在架' },
 ]
 
-const versionOptions = [
-  { value: 'all', label: '全部版本' },
-  { value: '311', label: 'Build 311 卡池' },
-  { value: '229', label: 'Build 229 卡池' },
-  { value: 'legacy', label: '历史旧池' },
-]
-
 export function PoolBrowser(props: {
   title: string
   description: string
@@ -40,21 +33,14 @@ export function PoolBrowser(props: {
   filter: PoolFilterState
   activeInCat: number
   totalActive: number
-  isVer311: boolean
   operatingPid: number | null
   onFilterChange: (filter: PoolFilterState) => void
   onToggle: (poolId: number, enabled: boolean) => void
 }) {
-  const isPoolActive = (pool: GachaPoolEntry) => {
-    if (isPoolLocked(pool, props.isVer311)) return false
-    return Boolean(pool.enabled || pool.active)
-  }
+  const isPoolActive = (pool: GachaPoolEntry) => Boolean(pool.enabled || pool.active)
 
   const filterDirty = () =>
-    props.filter.keyword !== '' ||
-    props.filter.grade !== 'all' ||
-    props.filter.status !== 'all' ||
-    props.filter.version !== 'all'
+    props.filter.keyword !== '' || props.filter.grade !== 'all' || props.filter.status !== 'all'
 
   return (
     <Section
@@ -97,16 +83,6 @@ export function PoolBrowser(props: {
             }
           />
 
-          <Select
-            aria-label="按版本来源筛选"
-            class="w-[125px]"
-            options={versionOptions}
-            value={props.filter.version}
-            onValueChange={version =>
-              props.onFilterChange({ ...props.filter, version: version as PoolFilterState['version'] })
-            }
-          />
-
           <Show when={filterDirty()}>
             <Button
               size="sm"
@@ -134,22 +110,18 @@ export function PoolBrowser(props: {
           >
             <For each={props.filteredPools}>
               {pool => {
-                const lockedByVersion = isPoolLocked(pool, props.isVer311)
                 const active = isPoolActive(pool)
-                const busy = props.operatingPid === pool.id
-                const is311Selectable = pool.id === 5030601 || pool.id === 5030301
+                const isAllSelect = pool.id === 5030601 || pool.id === 5030301
 
                 return (
                   <div
                     class={cn(
                       'flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors',
-                      lockedByVersion
-                        ? 'border-separator/40 bg-surface-secondary/20 opacity-60'
-                        : is311Selectable && active
-                          ? 'border-secondary/40 bg-secondary/5 shadow-xs ring-1 ring-secondary/20'
-                          : active
-                            ? 'border-accent/30 bg-accent/5 shadow-xs'
-                            : 'border-separator bg-surface hover:bg-surface-secondary/30',
+                      isAllSelect && active
+                        ? 'border-secondary/40 bg-secondary/5 shadow-xs ring-1 ring-secondary/20'
+                        : active
+                          ? 'border-accent/30 bg-accent/5 shadow-xs'
+                          : 'border-separator bg-surface hover:bg-surface-secondary/30',
                     )}
                   >
                     <div class="flex min-w-0 items-center gap-3">
@@ -157,7 +129,7 @@ export function PoolBrowser(props: {
                         when={pool.hero_id && pool.hero_id > 0}
                         fallback={
                           <Show
-                            when={is311Selectable}
+                            when={isAllSelect}
                             fallback={
                               <div class="flex size-9 shrink-0 items-center justify-center rounded-full border border-accent/20 bg-accent/10 text-accent">
                                 <Sparkles class="size-4" />
@@ -185,9 +157,9 @@ export function PoolBrowser(props: {
                           <span class="truncate text-sm font-semibold text-foreground">
                             {pool.hero_name || pool.pool_name}
                           </span>
-                          <Show when={is311Selectable}>
-                            <Badge tone={lockedByVersion ? 'default' : 'accent'} class="text-[10px] font-bold">
-                              Build 311 · 全自选
+                          <Show when={isAllSelect}>
+                            <Badge tone="accent" class="text-[10px] font-bold">
+                              全自选
                             </Badge>
                           </Show>
                           <Badge tone="default" class="text-[10px]">
@@ -222,19 +194,10 @@ export function PoolBrowser(props: {
                             </Show>
                           </div>
                         </Show>
-                        <Show when={is311Selectable}>
-                          <div
-                            class={cn(
-                              'mt-0.5 flex items-center gap-1 text-[11px] font-medium',
-                              lockedByVersion ? 'text-muted' : 'text-accent',
-                            )}
-                          >
+                        <Show when={isAllSelect}>
+                          <div class="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-accent">
                             <Sparkles class="size-3" />
-                            <span>
-                              {lockedByVersion
-                                ? 'Build 311 专属全自选卡池 · 当前 Build 229 基线下已锁定禁发'
-                                : '支持 26 位 S 级修正者全自选 · 独立保底序列'}
-                            </span>
+                            <span>支持 26 位 S 级修正者全自选 · 与同类型探测池共享保底</span>
                           </div>
                         </Show>
                       </div>
@@ -242,30 +205,21 @@ export function PoolBrowser(props: {
 
                     <div class="flex shrink-0 items-center gap-2.5">
                       <Show
-                        when={!lockedByVersion}
+                        when={active}
                         fallback={
-                          <Badge tone="default" class="text-[10px] font-medium text-muted">
-                            229锁定 (需311)
+                          <Badge tone="default" class="text-[10px] text-muted">
+                            未开放
                           </Badge>
                         }
                       >
-                        <Show
-                          when={active}
-                          fallback={
-                            <Badge tone="default" class="text-[10px] text-muted">
-                              未开放
-                            </Badge>
-                          }
-                        >
-                          <Badge tone={is311Selectable ? 'accent' : 'success'} class="text-[10px] font-semibold">
-                            在架中
-                          </Badge>
-                        </Show>
+                        <Badge tone={isAllSelect ? 'accent' : 'success'} class="text-[10px] font-semibold">
+                          在架中
+                        </Badge>
                       </Show>
                       <Switch
                         checked={active}
-                        label={lockedByVersion ? `卡池 ${pool.id} (229模式锁定禁用)` : `开启卡池 ${pool.id}`}
-                        disabled={busy || lockedByVersion}
+                        label={`开启卡池 ${pool.id}`}
+                        disabled={props.operatingPid === pool.id}
                         onCheckedChange={val => props.onToggle(pool.id, val)}
                       />
                     </div>

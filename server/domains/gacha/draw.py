@@ -578,31 +578,12 @@ class DrawService:
         # Give in-flight draws their original DB even when a new save is mounted.
         service = cls(db=db)
         cls._instance = service
-        if current is not None:
-            from server.resource_delivery.versions import (
-                unregister_version_change_listener,
-            )
-
-            unregister_version_change_listener(current._on_version_changed)
         return service
 
     def __init__(self, db: Any = None):
         self.db: Any = db
         self._pool_up_cfg = None
         self._init_db_schema()
-        try:
-            import server.resource_delivery.versions as res_version_manager
-
-            res_version_manager.register_version_change_listener(
-                self._on_version_changed
-            )
-        except Exception:
-            pass
-
-    def _on_version_changed(self, old_ver, new_ver):
-        """客户端资源版本变更事件响应"""
-        if str(new_ver) == "229":
-            self.sanitize_pools_for_version("229")
 
     def _init_db_schema(self):
         """确保持久化表存在"""
@@ -1299,27 +1280,13 @@ class DrawService:
     # ==================== 动态 sc_16015 组装与卡池管理 ====================
 
     def get_active_pools(self, uid=None, res_version=None):
-        """获取当前开放上架的卡池列表（返回卡池 ID 列表，支持按客户端版本过滤）"""
+        """获取当前开放上架的卡池列表"""
         if self.db is None:
-            pids = list(DEFAULT_ACTIVE_POOLS)
-        else:
-            rows = self.db.query(
-                "SELECT pool_id FROM active_draw_pool WHERE is_active=1 ORDER BY sort_order, pool_id"
-            )
-            pids = [r["pool_id"] for r in rows] if rows else list(DEFAULT_ACTIVE_POOLS)
-
-        if res_version is not None and str(res_version) == "229":
-            cfg = self.load_pool_activity_cfg()
-            # 过滤 311/Theme 44 专属卡池（5030601/5030301 等），229 客户端不存在该卡池配置，下发会导致 DrawData:ConvertUpId 崩溃
-            pids = [
-                pid
-                for pid in pids
-                if not (
-                    str(pid).startswith("503")
-                    or cfg.get(str(pid), {}).get("theme", 0) >= 44
-                )
-            ]
-        return pids
+            return list(DEFAULT_ACTIVE_POOLS)
+        rows = self.db.query(
+            "SELECT pool_id FROM active_draw_pool WHERE is_active=1 ORDER BY sort_order, pool_id"
+        )
+        return [r["pool_id"] for r in rows] if rows else list(DEFAULT_ACTIVE_POOLS)
 
     def set_active_pools(self, pool_ids):
         """设置上架的卡池列表（覆盖现有活跃池），并联动激活对应卡池活动"""
@@ -1438,45 +1405,6 @@ class DrawService:
                 except Exception as e:
                     logger.debug(f"[DrawService] 下架卡池活动状态置零异常: {e}")
 
-    def sanitize_pools_for_version(self, target_version):
-        """
-        全链路版本守卫：当目标客户端资源版本为 229 时，执行幂等清洗，
-        强制将 311 独有卡池（503 开头及 Theme >= 44）从 active_draw_pool 中下架（is_active=0），
-        并联动同步关闭 activity 表中对应的活动 Banner，防止老客户端在登录洪流与探测大厅崩溃。
-        返回被强制下架的卡池数量。
-        """
-        if self.db is None:
-            return 0
-        if str(target_version) != "229":
-            return 0
-
-        cfg = self.load_pool_activity_cfg()
-        disabled_count = 0
-        now = int(time.time())
-        try:
-            rows = self.db.query(
-                "SELECT pool_id FROM active_draw_pool WHERE is_active=1"
-            )
-            active_pids = [r["pool_id"] for r in rows] if rows else []
-            for pid in active_pids:
-                if (
-                    str(pid).startswith("503")
-                    or cfg.get(str(pid), {}).get("theme", 0) >= 44
-                ):
-                    self.db.execute(
-                        "UPDATE active_draw_pool SET is_active=0, update_ts=? WHERE pool_id=?",
-                        (now, pid),
-                    )
-                    disabled_count += 1
-            if disabled_count > 0:
-                self.sync_active_pool_activities()
-                logger.info(
-                    f"[DrawService] 触发 Build 229 版本守卫：已强制关停 {disabled_count} 个 311 专属卡池并下架关联活动。"
-                )
-        except Exception as e:
-            logger.warning(f"[DrawService] sanitize_pools_for_version 异常: {e}")
-        return disabled_count
-
     def apply_preset(self, preset_key):
         """应用卡池预设方案模板"""
         if preset_key not in POOL_PRESETS:
@@ -1487,27 +1415,16 @@ class DrawService:
         p = POOL_PRESETS[preset_key]
         ok, msg = self.set_active_pools(p["pool_ids"])
         if ok:
-            try:
-                import server.resource_delivery.versions as res_version_manager
-
-                cur_ver = res_version_manager.get_current_version()
-                if str(cur_ver) == "229":
-                    self.sanitize_pools_for_version("229")
-            except Exception:
-                pass
             return True, f"已切换至预设「{p['name']}」: {msg}"
         return False, msg
 
     def build_16015_payload(self, uid, res_version=None):
         """为特定 UID 动态构建下发给客户端的 sc_16015 协议载荷"""
         if res_version is None:
-            try:
-                import server.resource_delivery.versions as res_version_manager
+            import server.resource_delivery.versions as res_version_manager
 
-                res_version = res_version_manager.get_current_version()
-            except Exception:
-                res_version = "229"
-        active_ids = self.get_active_pools(uid, res_version=res_version)
+            res_version = res_version_manager.get_current_version()
+        active_ids = self.get_active_pools(uid, res_version)
         draw_info_list = []
 
         for pid in active_ids:

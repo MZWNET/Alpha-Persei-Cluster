@@ -1,8 +1,4 @@
-"""Bind shared gameplay services to a connection's actual resource baseline."""
-
-import re
-
-import server.resource_delivery.versions as versions
+"""Platform detection for client login and HTTP requests."""
 
 # GameToSDK: 0 Android, 1 iOS (IDFA/iOS-currency branch), 4 PC payment branch.
 PLATFORM_TYPES = {"0": "android", "1": "ios", "4": "pc"}
@@ -18,39 +14,6 @@ def platform_from_login(data):
     if kind in ("pc", "android", "ios"):
         return kind
     return PLATFORM_TYPES.get(kind) or CHANNELS.get(str(data.get("channel_id", "")))
-
-
-def resolve(data, *, local_pc=False):
-    data = data if isinstance(data, dict) else {}
-    platform = platform_from_login(data)
-    reported = str(data.get("resource_vs") or "").strip()
-    if platform is None:
-        # Old callers without a platform retain the configured fallback, but a
-        # known real resource build is still stronger than the process default.
-        version = (
-            reported
-            if reported in versions.VERSION_CONFIGS
-            else versions.get_default_version()
-        )
-        return dict(
-            platform=None,
-            version=version,
-            reported=reported,
-            advertised="",
-            reason="legacy_login",
-        )
-    import server.resource_delivery.manifests as resource_manifests
-
-    return resource_manifests.resolve_connection_version(
-        platform, reported, local_pc=local_pc
-    )
-
-
-def parse_app_version(value):
-    if type(value) not in (str, int):
-        return None
-    value = str(value).strip()
-    return value if re.fullmatch(r"[1-9][0-9]{0,3}", value) else None
 
 
 def http_platform(request, *, default="pc"):

@@ -185,6 +185,7 @@ class BiliSdkAndManifestTests(unittest.TestCase):
         self.assertEqual(logout.get_json(), {"errorCode": "0"})
 
         expected_pc = resource_manifests.get_platform_config("pc")
+        self.assertEqual(expected_pc["version"], "334")
         latest = self.client.get(
             "/mix-sdk-api/pass/game/updateversion/getLatest?platformType=pc&channelId=10",
             headers={"Host": "open.ys4fun.com"},

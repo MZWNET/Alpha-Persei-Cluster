@@ -97,30 +97,6 @@ export function initialSelectedCategory(): GachaCategory {
   return 'precision_90'
 }
 
-export function currentVersionLabel(version: string | undefined): string {
-  return version || '229'
-}
-
-export function isVersion311(currentVersion: string): boolean {
-  return currentVersion === '311'
-}
-
-// 全链路版本守卫：判定目标卡池是否属于 Build 311 独有卡池
-function isPool311Exclusive(pool: GachaPoolEntry): boolean {
-  return Boolean(
-    pool.is_version_locked || String(pool.id).startsWith('503') || pool.id === 5030601 || pool.id === 5030301,
-  )
-}
-
-// 判定当前运行环境下是否受版本锁定禁止开启
-export function isPoolLocked(pool: GachaPoolEntry, isVer311: boolean): boolean {
-  return !isVer311 && isPool311Exclusive(pool)
-}
-
-export function activePoolIds(pools: GachaPoolEntry[]): number[] {
-  return pools.filter(p => p.enabled || p.active).map(p => p.id)
-}
-
 export function poolsOfCategory(pools: GachaPoolEntry[], seriesKey: string): GachaPoolEntry[] {
   return pools.filter(p => p.type === seriesKey)
 }
@@ -133,14 +109,12 @@ export interface PoolFilterState {
   keyword: string
   grade: 'all' | 'A' | 'B' | 'C'
   status: 'all' | 'active' | 'inactive'
-  version: 'all' | '311' | '229' | 'legacy'
 }
 
 export const defaultPoolFilter: PoolFilterState = {
   keyword: '',
   grade: 'all',
   status: 'all',
-  version: 'all',
 }
 
 export function filterPools(pools: GachaPoolEntry[], filter: PoolFilterState): GachaPoolEntry[] {
@@ -159,12 +133,6 @@ export function filterPools(pools: GachaPoolEntry[], filter: PoolFilterState): G
       })
       if (!matchAll) return false
     }
-
-    // 版本来源过滤
-    if (filter.version === '311' && ![5030601, 5030301].includes(p.id)) return false
-    if (filter.version === '229' && ![5020301, 5020302, 5020303, 5020601].includes(p.id)) return false
-    if (filter.version === 'legacy' && [5030601, 5030301, 5020301, 5020302, 5020303, 5020601].includes(p.id))
-      return false
 
     // 安全评级过滤
     if (filter.grade !== 'all' && p.grade !== filter.grade) return false

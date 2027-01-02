@@ -133,21 +133,6 @@ def build_sc_63005(db, uid):
     )
     team_rows = [dict(r) for r in cur.fetchall()]
 
-    from server.network.team import legacy_reserve_key
-
-    native_keys = {
-        (row["stage_type"], row["activity_id"], row["team_index"]) for row in team_rows
-    }
-    for row in sorted(
-        team_rows, key=lambda item: item.get("update_ts") or 0, reverse=True
-    ):
-        key = legacy_reserve_key(row["stage_type"], row["activity_id"])
-        if key and key not in native_keys:
-            team_rows.append(
-                dict(row, stage_type=key[0], activity_id=key[1], team_index=key[2])
-            )
-            native_keys.add(key)
-
     # 2. 英雄次序化（hero_json 有序数组，[0]=队长位；槽位从 1 起）
     for tr in team_rows:
         try:

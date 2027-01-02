@@ -21,6 +21,8 @@ from server.network.protocol.codec import decode
 from server.network.protocol.codec import encode as _codec_encode
 from server.storage.save_generator import CAPTURE_IMPORT_PROFILE
 
+SUPPRESSED_CMDS = frozenset({89013})
+
 
 class _LoginPerformance:
     """Collect timings for one login without logging inside the frame loop"""
@@ -478,13 +480,8 @@ def _send_login_flood(
     import server.resource_delivery.versions as _rvm
 
     login_res_version = _rvm.get_current_version()
-    performance.version = login_res_version
-    # 311_CORE_VERIFICATION_GUARD:
-    # Theme 44+ (Build 311, 321, 322...) 的活动根 111 只开放 template=433 (Mode 4)。旧登录表仍含 sc_89013
-    # (Mode 1)；若让它回退到库内 blob，311+ 会在 CoreVerificationChallengeData.InitTaskInfo
-    # 中索引 ActivityCfg[nil] 并卡死大厅 Loading。这里必须跳过整帧，不能返回 None 走 blob 兜底。
     login_ver_cfg = _rvm.get_version_config(login_res_version)
-    suppressed_cmds = set(login_ver_cfg.get("suppressed_cmds", set()))
+    performance.version = login_res_version
     performance.phase("登录策略")
     sent = dyn_hit = 0
     sent_bytes = 0
@@ -669,7 +666,7 @@ def _send_login_flood(
         special_rows = []
         for group in active_groups(login_res_version, special_now):
             cmd = special_commands[group.mode]
-            if login_policy.allows(cmd) and cmd not in suppressed_cmds:
+            if login_policy.allows(cmd) and cmd not in SUPPRESSED_CMDS:
                 payload = performance.generate(
                     generator,
                     cmd,
@@ -713,7 +710,7 @@ def _send_login_flood(
 
     def allowed(cmd):
         return (
-            cmd not in suppressed_cmds
+            cmd not in SUPPRESSED_CMDS
             and login_policy.allows(cmd)
             and not blocks_command(cmd)
         )
@@ -897,7 +894,7 @@ def _send_login_flood(
         )
         owned_payloads[11003] = payload
 
-    if login_policy.allows(73007) and 73007 not in suppressed_cmds:
+    if login_policy.allows(73007) and 73007 not in SUPPRESSED_CMDS:
         try:
             claimed_rows = (
                 db.query(
@@ -963,7 +960,7 @@ def _send_login_flood(
                 # GatewayHandler already supplies the actual endpoint/session.
                 # Never replay or zero this authentication response on game TCP.
                 continue
-            if cmd in suppressed_cmds:
+            if cmd in SUPPRESSED_CMDS:
                 log(
                     f"[login] version={login_res_version} 跳过不兼容推送 sc_{cmd} "
                     "(THEME44_CORE_VERIFICATION_GUARD)",

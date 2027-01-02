@@ -131,7 +131,6 @@ class LoginPolicyRuntimeUnlockTests(MemoryTests):
         return self.call(54032, {"battle_id": bid}, 54033)
 
     def test_level_45_unlocks_polyhedron_and_matrix_mid_session_on_334(self):
-        self.conn.resource_version = "334"
         self._set_level(44, margin_to_next=10)
         omitted = LoginPolicy(self.db, UID).omitted
         for cmd in (18001, 11003, 48001, 48003):
@@ -174,7 +173,6 @@ class LoginPolicyRuntimeUnlockTests(MemoryTests):
             self.assertNotIn(cmd, next_resp.scs)
 
     def test_level_gated_unlocks_and_boss_dedup(self):
-        self.conn.resource_version = "334"
 
         self._set_level(29, margin_to_next=5)
         _, resp30 = self._grant_exp_via_task(10)
@@ -204,7 +202,6 @@ class LoginPolicyRuntimeUnlockTests(MemoryTests):
         self.assertEqual(resp65.scs.count(75017), 1)
 
     def test_stage_gated_unlocks(self):
-        self.conn.resource_version = "334"
         self._set_level(35)
 
         _, skin_resp = self._clear_stage_via_battle(1030107, story=True)
@@ -227,42 +224,13 @@ class LoginPolicyRuntimeUnlockTests(MemoryTests):
             "VALUES(?,4310701,1577836800,4102444800,1,43,107,'[]')",
             (UID,),
         )
-        self.conn.resource_version = "229"
-
-        # 1) Stage clear below level 20 does not push; reaching level 20 later pushes once
-        self._set_level(19, margin_to_next=50)
-        _, stage_first = self._clear_stage_via_battle(1030306, story=True)
-        self.assertNotIn(11035, stage_first.scs)
-        _, lv_second = self._grant_exp_via_task(60)
-        self.assertEqual(lv_second.scs.count(11035), 1)
-        trial_pkt = codec.decode(
-            next(f["payload"] for f in lv_second.frames if f["sc"] == 11035),
-            "sc_11035",
-        )
-        self.assertEqual(trial_pkt["activity_id"], 4310701)
-
-        # 2) Same settlement first-clears 1030306 AND levels 19 -> 20
-        self.db.execute("DELETE FROM chapter WHERE uid=?", (UID,))
-        self._set_level(19, margin_to_next=5)
-        _, both_resp = self._clear_stage_via_battle(1030306, story=True)
-        self.assertEqual(both_resp.scs.count(11035), 1, both_resp.scs)
-
-        # 3) Already level 20 while also leveling 20 -> 21 during 1030306 first-clear
-        self.db.execute("DELETE FROM chapter WHERE uid=?", (UID,))
-        self._set_level(20, margin_to_next=5)
-        _, already_lv_resp = self._clear_stage_via_battle(1030306, story=True)
-        self.assertEqual(already_lv_resp.scs.count(11035), 1, already_lv_resp.scs)
-
-        # 4) Inactive root activity under Build 334 omits 11035
-        self.db.execute("DELETE FROM chapter WHERE uid=?", (UID,))
-        self.conn.resource_version = "334"
+        # Inactive root activity under Build 334 omits 11035
         self._set_level(20)
         _, theme44_resp = self._clear_stage_via_battle(1030306, story=True)
         self.assertNotIn(11035, theme44_resp.scs)
 
     def test_legacy_save_behavior_and_unlock_rollback_safety(self):
         # Rollback when sc_18001 fails to encode
-        self.conn.resource_version = "334"
         self._set_level(44, margin_to_next=5)
 
         def fail_18001(name, *args, **kwargs):
@@ -287,7 +255,6 @@ class LoginPolicyRuntimeUnlockTests(MemoryTests):
             self.assertNotIn(cmd, legacy_45.scs)
 
     def test_cs_66000_uses_connection_resource_version_334(self):
-        self.conn.resource_version = "334"
         self.db.set_currency(UID, 45, 100)
         pkt, resp = self.call(66000, {"type": 1, "level": 1}, 66001)
         self.assertEqual(pkt["result"], 0)

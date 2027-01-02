@@ -43,8 +43,6 @@ cmd = [
     "8102",
     "--game-port",
     "8105",
-    "--res-version",
-    "229",
     "--db",
     "account.db",
 ]

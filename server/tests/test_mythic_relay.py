@@ -6,7 +6,6 @@ import server.domains.challenges.mythic.final as service
 import server.engine.generator as generator
 import server.engine.middleware as mw
 import server.network.protocol.codec as codec
-import server.resource_delivery.versions as versions
 from server.engine.event_bus import bus
 from server.tests.support.memory import UID
 from server.tests.support.mythic_cycle import MythicCycleFixture
@@ -16,8 +15,7 @@ from server.tests.support.recovery import deny_once
 class RelayTests(MythicCycleFixture):
     def setUp(self):
         super().setUp()
-        self.version = "321"
-        self.conn.resource_version = self.version
+        self.version = "334"
         self.db.set_mythic_final_difficulty(UID, 20)
 
     def choose(self, diff):
@@ -27,8 +25,7 @@ class RelayTests(MythicCycleFixture):
         return self.call(44026, {}, 44027)
 
     def start(self, team=1, *, native=True, dest=None, activity=105):
-        with versions.connection_version(self.version):
-            route = service.stages(self.read()["now_difficulty"])
+        route = service.stages(self.read()["now_difficulty"])
         if dest is None:
             dest = team if native else route[team - 1]
         packet, response = self.call(
@@ -76,32 +73,22 @@ class RelayTests(MythicCycleFixture):
         self.assertEqual(self.state(), before)
 
     def test_native_105_team_dest_relay_and_cold_restore_all_versions(self):
-        for version in ("229", "311", "321"):
-            with self.subTest(version=version):
-                self.version = version
-                self.conn.resource_version = version
-                self.reset()
-                self.choose(20)
-                self.assertEqual(self.complete(1)[0]["result"], 0)
-                first = self.progress(2, [45, 0])
-                self.assertEqual(len(first["challenge_info"]), 2)
-                if version == "229":
-                    self.assertEqual(
-                        mw.get_battle_session(self.bid)["mythic_context"]["stage_id"],
-                        3028020,
-                    )
-                else:
-                    self.assertIn(
-                        mw.get_battle_session(self.bid)["mythic_context"]["stage_id"],
-                        (3028051, 3028053, 3028055, 3028057),
-                    )
-                with versions.connection_version(version):
-                    cold = codec.decode(
-                        generator.gen_payload(44023, uid=UID, db=self.db), "sc_44023"
-                    )
-                self.assertEqual(cold["challenge_info"], first["challenge_info"])
-                self.assertEqual(self.complete(2, 60)[0]["result"], 0)
-                self.assertIn(20, self.progress(0, [45, 60])["clear_list"])
+        self.version = "334"
+        self.reset()
+        self.choose(20)
+        self.assertEqual(self.complete(1)[0]["result"], 0)
+        first = self.progress(2, [45, 0])
+        self.assertEqual(len(first["challenge_info"]), 2)
+        self.assertIn(
+            mw.get_battle_session(self.bid)["mythic_context"]["stage_id"],
+            (3028051, 3028053, 3028055, 3028057),
+        )
+        cold = codec.decode(
+            generator.gen_payload(44023, uid=UID, db=self.db), "sc_44023"
+        )
+        self.assertEqual(cold["challenge_info"], first["challenge_info"])
+        self.assertEqual(self.complete(2, 60)[0]["result"], 0)
+        self.assertIn(20, self.progress(0, [45, 60])["clear_list"])
 
     def test_physical_stage_id_resolves_against_selected_difficulty_in_311(self):
         self.assertEqual(self.complete(1, native=False)[0]["result"], 0)

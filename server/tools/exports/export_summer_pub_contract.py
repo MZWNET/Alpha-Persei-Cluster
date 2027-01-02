@@ -78,7 +78,7 @@ def build():
         if num(b, "activity_id") == 3539101
     ]
     path = SERVER_ROOT / "domains" / "activities" / "data" / "activity_content_cfg.json"
-    tasks = json.loads(path.read_text("utf-8"))["versions"]["229"]["tasks"]
+    tasks = json.loads(path.read_text("utf-8"))["versions"]["311"]["tasks"]
     limited = sorted(
         t["id"]
         for t in tasks.values()

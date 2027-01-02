@@ -45,11 +45,7 @@ export function Sidebar(props: { active: string; onSelectTab: (id: string) => vo
           <div class="truncate text-[13px] font-semibold" title={workspaceName()}>
             {workspaceName()}
           </div>
-          <div class="truncate font-mono text-[11px] text-muted">
-            {server.resVersionInfo()?.current_version
-              ? `Build ${server.resVersionInfo()?.current_version} · 存档工作区`
-              : '存档工作区'}
-          </div>
+          <div class="truncate font-mono text-[11px] text-muted">存档工作区</div>
         </div>
       </div>
 

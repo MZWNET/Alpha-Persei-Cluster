@@ -10,7 +10,6 @@ import server.engine.core as core
 import server.engine.generator as generator
 import server.engine.middleware as mw
 import server.network.protocol.codec as codec
-import server.resource_delivery.versions as versions
 from server.engine.event_bus import Events, bus
 from server.storage.account_db import AccountDB
 from server.tests.support.hodur import HodurFixture
@@ -290,18 +289,16 @@ class HodurTests(HodurFixture):
                 "INSERT INTO activity(uid,activity_id,state,start_time,stop_time,template,theme) VALUES(?,?,?,1,?,4,39)",
                 (UID, aid, 0 if aid == 3910001 else 1, NOW + 86400),
             )
-        for ver in ["229", "311"]:
-            with versions.connection_version(ver):
-                rows = generator.get_activity_list(self.db, UID)
-                self.assertFalse(hodur.limited_context(rows))
-                self.assertEqual(
-                    {
-                        r["state"]
-                        for r in rows
-                        if r["activity_id"] in hodur.CFG["limited_activities"]
-                    },
-                    {0},
-                )
+        rows = generator.get_activity_list(self.db, UID)
+        self.assertFalse(hodur.limited_context(rows))
+        self.assertEqual(
+            {
+                r["state"]
+                for r in rows
+                if r["activity_id"] in hodur.CFG["limited_activities"]
+            },
+            {0},
+        )
         self.assertTrue(hodur.limited_context(self.activities))
         self.activities[0]["stop_time"] = NOW
         self.assertFalse(hodur.limited_context(self.activities))

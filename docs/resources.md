@@ -1,19 +1,14 @@
 # 资源分发与下载
 
-## 选择分发方案
+## 资源清单与分发
 
-Web 控制面板的资源分发页分为「渠道分发」「资源下载」「清单与更新」三个页签（[`ResourcesPanel`](../server/web/src/features/resources/ResourcesPanel.tsx)）。在「渠道分发」中分别设置 PC、Android 和 iOS 的清单与保险方案，每个渠道独立保存选择，应用渠道选择后才生效。
-
-各渠道默认选项 `auto` 会选用同渠道最新已就绪的原生清单。在 Windows 服务端上，「启动配置」提供「PC 游戏安装目录」设置及快捷方式探测/目录校验（[`versions.find_client_installations()`](../server/resource_delivery/versions.py)、[`LaunchForm`](../server/web/src/features/launch-settings/LaunchForm.tsx)）；当本机 PC 客户端连接服务端时，若该目录中的 `AssetHash_Info.bytes` 摘要与已登记的原生 PC 清单匹配，`auto` 会优先选用匹配的原生 PC 清单（[`manifests._selection()`](../server/resource_delivery/manifests.py)）。
-
-在「清单与更新」中生成兼容副本时，选择同渠道已核验的原生 BASE，填写目标安装包版本、资源版本和名称，先预览再生成。派生副本复用 BASE 的语音内容，不能再次作为 BASE；生成副本不会自动改变渠道选择。副本可移入回收区或恢复，回收区中的派生副本可进一步确认「彻底删除」以清理对应的生成目录与回收记录（[`manifests.delete_manifest()`](../server/resource_delivery/manifests.py)）。仓库同时内置了恢复的 iOS 229（`native-ios-29e8f745e8ec`）与 PC 227（`native-pc-4af2a0111d06`）等原生清单快照（登记清单见 [`native_manifest_sources.json`](../server/resource_delivery/data/native_manifest_sources.json)）。
+Web 控制面板的资源分发页（[`ResourcesPanel`](../server/web/src/features/resources/ResourcesPanel.tsx)）统一管理 PC、Android 和 iOS 的主动下载任务与资源存储位置，服务端对外固定分发内置的单版本资源清单（`versions.BUILD_334_CONFIG`）。
 
 以下事实直接从代码读取，不在文档中复制版本或文件名清单：
 
-- 当前业务版本与版本配置：[`versions.get_current_version()` 和 `get_version_config()`](../server/resource_delivery/versions.py)。
-- 官方版本探测、清单下载与差异：[`versions.probe_official_latest()`、`download_official_manifest()` 和 `calculate_manifest_diff()`](../server/resource_delivery/versions.py)。
-- 渠道选择、有效清单与客户端分发条目：[`manifests.get_status()`、`get_platform_config()` 和 `distribution_entries()`](../server/resource_delivery/manifests.py)。
-- 派生文件名与内容摘要：[`manifests.preview_profile()`](../server/resource_delivery/manifests.py)。
+- 业务版本与静态配置：[`versions.CURRENT_VERSION`、`BUILD_334_CONFIG`、`get_current_version()` 和 `get_version_config()`](../server/resource_delivery/versions.py)。
+- 内置清单元数据、渠道配置与客户端分发条目：[`manifests.native_source()`、`get_platform_config()` 和 `distribution_entries()`](../server/resource_delivery/manifests.py)，原始记录见 [`native_manifest_sources.json`](../server/resource_delivery/data/native_manifest_sources.json)。
+- 清单下载状态与语音清单准备：[`versions.manifest_download_status()`、`download_official_manifest()` 和 `prepare_voice_manifests()`](../server/resource_delivery/versions.py)。
 
 ## 资源存储位置
 
@@ -23,7 +18,7 @@ Web 控制面板的资源分发页分为「渠道分发」「资源下载」「�
 
 ## 主动下载
 
-在「资源下载」页签的“主动下载管理”中选择渠道、清单和范围：
+在资源分发页的“主动下载管理”中选择渠道、清单（留空时默认使用对应渠道的内置清单）和范围：
 
 - **必须**：主清单中的非延迟资源。
 - **扩展**：清单声明的延迟资源。
@@ -39,8 +34,8 @@ Web 控制面板的资源分发页分为「渠道分发」「资源下载」「�
 
 ```sh
 python -m server.tools.assets.download_assets --platform pc --scope all
-python -m server.tools.assets.download_assets --platform ios --profile "方案短ID" --scope extended --analyze
-python -m server.tools.assets.download_assets --platform pc --profile "方案短ID" --voice zh --voice ja --scope all --analyze
+python -m server.tools.assets.download_assets --platform ios --scope extended --analyze
+python -m server.tools.assets.download_assets --platform pc --voice zh --voice ja --scope all --analyze
 python -m server.tools.assets.download_assets --platform ios --manifest "完整清单名.bytes" --manifest-only --voice zh --voice ja
 ```
 

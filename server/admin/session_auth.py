@@ -390,7 +390,6 @@ def install(app, config):
             is_admin_path(request.path)
             or request.blueprint == "gm_api"
             or getattr(view, "__module__", None) == "gm_api"
-            or request.endpoint == "shell_res_version"
         )
 
     def is_api():
@@ -399,7 +398,6 @@ def install(app, config):
             request.path.startswith("/api/")
             or request.blueprint == "gm_api"
             or getattr(view, "__module__", None) == "gm_api"
-            or request.endpoint == "shell_res_version"
         )
 
     @app.before_request

@@ -1017,23 +1017,6 @@ def get_core_verification_challenge_data(uid, db, activity_id=None):
     ]
 
     if mode_num == 1:
-        from server.domains.challenges.core.special import DAWN_CLEAR_TASKS, LEGACY
-
-        if activity_id == LEGACY[1].stage:
-            claimed = set(claimed_tasks)
-            if db and hasattr(db, "get_core_verification_cl_claimed_tasks"):
-                claimed.update(
-                    db.get_core_verification_cl_claimed_tasks(uid, LEGACY[1].main)
-                )
-            ready = {
-                tid
-                for tid, sid in DAWN_CLEAR_TASKS.items()
-                if prog.get(sid, {}).get("is_cleared")
-            }
-            task_items = [
-                {"assignment_id": tid, "state": 2 if tid in claimed else 1}
-                for tid in sorted(claimed | ready)
-            ]
         sc_obj = {
             "challenge_stage": {
                 "stage_id": main_sid,

@@ -162,11 +162,9 @@
                                         <StackPanel Spacing="10">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <FontIcon Glyph="&#xE7FC;" FontSize="15" Foreground="{ThemeResource AccentAAFillColorDefaultBrush}"/>
-                                                <TextBlock Text="客户端运行环境与协议基线" FontWeight="SemiBold" FontSize="14"/>
+                                                <TextBlock Text="客户端运行环境" FontWeight="SemiBold" FontSize="14"/>
                                             </StackPanel>
                                             <TextBlock x:Name="TxtDashClientDir" Text="客户端基准路径: 自动嗅探中..." FontSize="12" TextWrapping="Wrap"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                            <TextBlock x:Name="TxtDashResVersion" Text="协议对齐基线: auto (客户端自动协商)" FontSize="12"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                             <Button Click="OnGoSettingsClick" Content="配置环境参数 (Settings)" HorizontalAlignment="Left" Style="{StaticResource DefaultButtonStyle}" Padding="12,6"/>
                                         </StackPanel>
@@ -306,7 +304,7 @@
                                         BorderThickness="1" CornerRadius="10" Padding="18">
                                     <StackPanel Spacing="10">
                                         <TextBlock Text="🎮 客户端安装基准路径 (Client Deployment Directory)" FontWeight="SemiBold" FontSize="14"/>
-                                        <TextBlock Text="服务端只读比对客户端 StreamingAssets 下的 AssetHash 校验清单以自动协商协议版本 (Build 229 / 311 / 321+ 两级基线)，不修改客户端任何文件。"
+                                        <TextBlock Text="记录本地 PC 客户端安装目录，不修改客户端任何文件。"
                                                    FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                         <Grid ColumnDefinitions="*, Auto, Auto">
                                             <TextBox x:Name="TxtClientPath" Margin="0,0,8,0" PlaceholderText="例如: D:\AtherGazer\AetherGazerLauncher\AetherGazer"/>
@@ -331,23 +329,6 @@
                                             <Button Grid.Column="2" Click="OnBrowseCdnClick" Content="浏览定位 (Browse...)"/>
                                         </Grid>
                                         <TextBlock x:Name="TxtCdnDriveResult" Text="就绪" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- 资产清单协商策略 -->
-                                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                        BorderThickness="1" CornerRadius="10" Padding="18">
-                                    <StackPanel Spacing="10">
-                                        <TextBlock Text="🏷️ 资产清单协商策略 (Asset Manifest Alignment Policy)" FontWeight="SemiBold" FontSize="14"/>
-                                        <TextBlock Text="指定服务端对外分发的资源哈希基线版本。建议选择 auto 模式以自动与客户端探测版本保持一致。"
-                                                   FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                        <ComboBox x:Name="CmbResVersion" SelectedIndex="0" Width="360" SelectionChanged="OnResVersionSelectionChanged">
-                                            <ComboBoxItem Content="auto (自动按客户端清单协商 · 推荐)" Tag="auto"/>
-                                            <ComboBoxItem Content="Build 229 (v5.2.1 兼容基线 · Theme 43)" Tag="229"/>
-                                            <ComboBoxItem Content="Build 311 (v5.3.0 演进基线 · Theme 44)" Tag="311"/>
-                                            <ComboBoxItem Content="Build 321 (v5.3.1 官方最新 · Theme 44)" Tag="321"/>
-                                        </ComboBox>
                                     </StackPanel>
                                 </Border>
 

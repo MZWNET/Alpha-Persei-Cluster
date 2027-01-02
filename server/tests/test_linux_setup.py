@@ -35,32 +35,10 @@ class LinuxSetupTests(unittest.TestCase):
     def folder(self):
         return Path(tempfile.mkdtemp(dir=self.sandbox))
 
-    def test_v1_migrates_in_memory_without_auth_or_version(self):
-        old = dict(
-            lm.DEFAULTS,
-            schema=1,
-            res_version="229",
-            username="admin",
-            password_hash="old-hash",
-        )
-        path = self.folder() / "linux_config.json"
-        original = json.dumps(old)
-        lm.backup_write(path, original)
-        config = lm.load_config(path)
-        self.assertEqual(config["schema"], 2)
-        self.assertNotIn("res_version", config)
-        self.assertNotIn("password_hash", config)
-        self.assertEqual(path.read_text(), original)
-        lm.backup_write(path, json.dumps(config))
-        self.assertEqual(
-            next((path.parent / "archive").iterdir()).read_text(), original
-        )
-
     def test_config_values_and_unicode_arguments(self):
         config = dict(self.config(), db="新存档 空格.db", host_ip="127.0.0.1")
         args = lm.config_args(lm.validate_config(config))
         self.assertEqual(args[args.index("--db") + 1], config["db"])
-        self.assertNotIn("--res-version", args)
         self.assertNotIn("--game-version", args)
         self.assertNotIn("--usage", args)
         self.assertNotIn("--nginx", args)
@@ -383,7 +361,6 @@ class LinuxSetupTests(unittest.TestCase):
         argv, auth = observed[0]
         self.assertIsNone(auth)
         self.assertLess(argv.index("--dns"), argv.index("--no-dns"))
-        self.assertNotIn("--res-version", argv)
         self.assertEqual(argv[-4:], ["--https-port", "19443", "--db", "中文.db"])
 
     def test_termux_prepare_never_invokes_pip_or_venv(self):

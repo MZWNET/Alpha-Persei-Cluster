@@ -19,22 +19,23 @@ ROOT = 111
 COMMANDS = {1: 89013, 2: 89025, 3: 89431, 4: 89801}
 BATTLE_MODES = {88: 1, 90: 2, 91: 3, 93: 4}
 TEMPLATES = {1: 393, 2: 403, 3: 417, 4: 433}
-LEGACY = (
-    Group(4, 4243301, 4243401, 4243501),
-    Group(1, 4339301, 4339401, 4339501),
-    Group(4, 4343301, 4343401, 4343501),
+LEGACY_IDS = frozenset(
+    {
+        4243301,
+        4243401,
+        4243501,
+        4339301,
+        4339401,
+        4339501,
+        4343301,
+        4343401,
+        4343501,
+    }
 )
 MODERN = tuple(Group(4, 4443300 + i, 4443400 + i, 4443500 + i) for i in range(1, 5))
 NATIVE_TEMPLATES = {base + i for base in TEMPLATES.values() for i in range(3)}
-NATIVE_IDS = {aid for group in LEGACY + MODERN for aid in group[1:]}
-RANK_HISTORY = {
-    4243401: (4140401, 4241801),
-    4339401: (4241801, 4243401),
-    4343401: (4243401, 4339401),
-}
-HISTORICAL_RANK_TEMPLATES = {4140401: 404, 4241801: 418}
-# Native ConditionCfg 1441301 through 1441303.
-DAWN_CLEAR_TASKS = {50201: 3092101, 50202: 3092102, 50203: 3093101}
+# Keep legacy IDs so overlay_activities strips stale rows in account_seed.sql
+NATIVE_IDS = LEGACY_IDS | {aid for group in MODERN for aid in group[1:]}
 # First period preserves the currently served Mode 4 group in either baseline.
 ANCHOR = int(datetime(2026, 11, 19, 5, tzinfo=ZONE).timestamp())
 PERIOD_SECONDS = 4 * WEEK
@@ -47,19 +48,13 @@ def period(now_ts=None):
     return start, start + PERIOD_SECONDS, index
 
 
-def pool(version=None):
-    from server.resource_delivery.versions import get_current_version
-
-    build = str(get_current_version() if version is None else version)
-    return MODERN if build.isdigit() and int(build) >= 311 else LEGACY
+def pool(_version=None):
+    return MODERN
 
 
-def active_groups(version=None, now_ts=None):
+def active_groups(_version=None, now_ts=None):
     _, _, index = period(now_ts)
-    groups = pool(version)
-    if groups == LEGACY:
-        return LEGACY[1], (LEGACY[2], LEGACY[0])[index % 2]
-    return (groups[index % len(groups)],)
+    return (MODERN[index % len(MODERN)],)
 
 
 def activity_rows(version=None, now_ts=None):
@@ -67,9 +62,6 @@ def activity_rows(version=None, now_ts=None):
     start, end, _ = period(now_ts)
     groups = pool(version)
     active = active_groups(version, now_ts)
-    historical_ranks = {
-        aid for group in active for aid in RANK_HISTORY.get(group.rank, ())
-    }
     rows = [
         dict(
             activity_id=ROOT,
@@ -98,10 +90,10 @@ def activity_rows(version=None, now_ts=None):
                     activity_id=group.rank,
                     start_time=start,
                     stop_time=end,
-                    state=int(group in active or group.rank in historical_ranks),
+                    state=int(group in active),
                     theme=group.rank // 100000,
                     template=template + 1,
-                    sub_activity_id_list=list(RANK_HISTORY.get(group.rank, ())),
+                    sub_activity_id_list=[],
                 ),
                 dict(
                     activity_id=group.stage,
@@ -114,19 +106,6 @@ def activity_rows(version=None, now_ts=None):
                 ),
             )
         )
-    for aid, template in HISTORICAL_RANK_TEMPLATES.items():
-        if aid in historical_ranks:
-            rows.append(
-                dict(
-                    activity_id=aid,
-                    start_time=start,
-                    stop_time=end,
-                    state=1,
-                    theme=aid // 100000,
-                    template=template,
-                    sub_activity_id_list=[],
-                )
-            )
     return rows
 
 

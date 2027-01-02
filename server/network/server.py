@@ -232,22 +232,6 @@ def run_while_save_offline(
         return action()
 
 
-def active_version_for_save(path):
-    if not path:
-        return None
-    expected = os.path.normcase(os.path.abspath(path))
-    with _online_conns_lock:
-        values = {
-            getattr(conn, "resource_version", None)
-            for group in _online_game_conns.values()
-            for conn in group
-            if getattr(getattr(conn, "db", None), "path", None)
-            and os.path.normcase(os.path.abspath(conn.db.path)) == expected
-            and getattr(conn, "resource_version", None)
-        }
-    return next(iter(values)) if len(values) == 1 else None
-
-
 def _online_conns_for_save(uid, expected_db):
     with _online_conns_lock:
         return [
@@ -258,13 +242,10 @@ def _online_conns_for_save(uid, expected_db):
 
 
 def _push_save_packets(uid, expected_db, build_packets, label):
-    import server.resource_delivery.versions as versions
-
     pushed = 0
     for conn in _online_conns_for_save(uid, expected_db):
         try:
-            with versions.connection_version(getattr(conn, "resource_version", None)):
-                packets = build_packets()
+            packets = build_packets()
             for cmd, payload in packets:
                 if not payload:
                     raise ValueError(f"{label}刷新sc_{cmd}为空")
@@ -549,9 +530,6 @@ class GameHandler(socketserver.StreamRequestHandler):
         register_game_conn(conn, conn.uid)
         fp = FrameParser("up")
         self.request.settimeout(1.0)
-        import server.resource_delivery.versions as _versions
-
-        version_scope = _versions.enter_connection_version()
         try:
             while True:
                 try:
@@ -601,7 +579,7 @@ class GameHandler(socketserver.StreamRequestHandler):
                         "DEBUG",
                     )
                     # 注入客户端活跃心跳脉冲（滑动时间窗口记录在线时长）
-                    if conn.uid and conn.resource_version:
+                    if conn.uid and conn.login_ready:
                         heartbeat_started_ns = (
                             time.perf_counter_ns() if 10200 in commands else None
                         )
@@ -645,6 +623,13 @@ class GameHandler(socketserver.StreamRequestHandler):
                         # [Boss Directive] 登录洪流下发完毕，广播/注册激活在线体力主动定时器与长连接连接池
                         register_game_conn(conn, conn.uid)
                         conn.login_ready = True
+                        if conn.uid and conn.db is not None:
+                            with contextlib.suppress(Exception):
+                                conn.db.update_timer_watermark(
+                                    conn.uid,
+                                    last_heartbeat_ts=int(time.time()),
+                                    is_online=1,
+                                )
                         push_pending_ai_stickers(conn.uid, conn.db)
                         try:
                             from server.engine.event_bus import Events, bus
@@ -677,37 +662,9 @@ class GameHandler(socketserver.StreamRequestHandler):
                                     register_game_conn(conn, conn.uid)
                         except Exception:
                             pass
-                        try:
-                            from server.network.client_version import resolve
+                        from server.network.client_version import platform_from_login
 
-                            binding = resolve(
-                                dec_up,
-                                local_pc=gen_cert.is_loopback_ip(
-                                    self.client_address[0]
-                                ),
-                            )
-                            conn.client_platform = binding["platform"]
-                            conn.resource_version = binding["version"]
-                            _versions.enter_connection_version(conn.resource_version)
-                            self.server.core.log(
-                                f"[CLIENT-VERSION] uid={conn.uid} platform={conn.client_platform or 'legacy'} "
-                                f"reported={binding['reported'] or '-'} advertised={binding['advertised'] or '-'} "
-                                f"native={conn.resource_version} reason={binding['reason']}",
-                                "INFO",
-                            )
-                        except (ValueError, OSError) as error:
-                            self.server.core.log(
-                                f"[CLIENT-VERSION] 无法绑定登录资源版本: {error}",
-                                "ERROR",
-                            )
-                            failure = pack_down(
-                                10043,
-                                self.server.codec_encode("sc_10043", {"result": 2}),
-                                up["index"],
-                                up["server_idx"] + 1,
-                            )
-                            self.request.sendall(failure)
-                            return
+                        conn.client_platform = platform_from_login(dec_up)
                         d_10043 = {
                             "result": 0,
                             "register_timestamp": 1690000000,
@@ -819,12 +776,9 @@ class GameHandler(socketserver.StreamRequestHandler):
                     lazy_timer.on_disconnect(conn.to_handler_ctx(), conn.uid)
                 except Exception:
                     pass
-            try:
-                self.server.core.log(
-                    f"[TCP:{self.server.game_port}] [{peer}] 连接关闭", "INFO"
-                )
-            finally:
-                _versions.leave_connection_version(version_scope)
+            self.server.core.log(
+                f"[TCP:{self.server.game_port}] [{peer}] 连接关闭", "INFO"
+            )
 
 
 class ThreadedServer(socketserver.ThreadingTCPServer):
@@ -1374,14 +1328,6 @@ def build_https_app(
             start_time=start_time,
         )
         app.register_blueprint(gm_bp, url_prefix="/api/gm")
-        # Existing launcher versions poll this legacy URL every 1.5 seconds.
-        # Reuse the read-only GM endpoint instead of the noisy SDK catch-all.
-        app.add_url_rule(
-            "/api/system/res_version",
-            endpoint="shell_res_version",
-            view_func=app.view_functions["gm_api.get_res_version"],
-            methods=["GET"],
-        )
         print("[V5] GM API 统一蓝图已成功挂载到 /api/gm", flush=True)
     except Exception as _e:
         print(f"[V5] 挂载 GM API 蓝图异常: {_e}", flush=True)

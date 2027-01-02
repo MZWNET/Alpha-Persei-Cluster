@@ -93,8 +93,6 @@ public sealed partial class MainPage : Page
 
         UpdateUIState(ServerSupervisor.Instance.IsRunning);
 
-        LoadDynamicVersions();
-
         // 优先加载已持久化的配置文件，未配置项再执行环境推测
         bool configLoaded = LoadConfigFromFile();
         if (!configLoaded || string.IsNullOrEmpty(TxtClientPath.Text))
@@ -106,7 +104,6 @@ public sealed partial class MainPage : Page
             RecommendCdnDrive();
         }
 
-        UpdateDashboardResVersionDisplay();
         CheckPortStatuses();
         CheckHostsStatus();
         await CheckCertificateStatusAsync(logToTerminal: true);
@@ -233,23 +230,7 @@ public sealed partial class MainPage : Page
                 return;
             }
 
-            // 装配启动参数（若有自定义配置）
-            var argsList = new List<string>();
-            string clientPath = TxtClientPath?.Text?.Trim() ?? "";
-            if (!string.IsNullOrEmpty(clientPath))
-            {
-                argsList.Add("--client-assets-dir");
-                argsList.Add(clientPath);
-            }
-
-            string resVer = (CmbResVersion?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "auto";
-            if (!string.IsNullOrEmpty(resVer))
-            {
-                argsList.Add("--res-version");
-                argsList.Add(resVer);
-            }
-
-            bool started = await ServerSupervisor.Instance.StartServerAsync(argsList);
+            bool started = await ServerSupervisor.Instance.StartServerAsync();
 
             BtnToggleServer.IsEnabled = true;
             UpdateUIState(started);
@@ -516,8 +497,6 @@ public sealed partial class MainPage : Page
 
             TxtCdnStateStatus.Text = "🟢 缓存就绪";
             TxtCdnStateStatus.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x10, 0xB9, 0x81));
-
-            QueryServerActiveVersionAsync();
         }
         else
         {
@@ -540,8 +519,6 @@ public sealed partial class MainPage : Page
 
             TxtCdnStateStatus.Text = "待命";
             TxtCdnStateStatus.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-
-            UpdateDashboardResVersionDisplay(null);
         }
     }
 
@@ -572,152 +549,6 @@ public sealed partial class MainPage : Page
 
     #endregion
 
-    #region 协议版本协商与两级基线管理
-
-    private void OnResVersionSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        UpdateDashboardResVersionDisplay();
-    }
-
-    private void LoadDynamicVersions()
-    {
-        try
-        {
-            string? srvDir = ServerSupervisor.Instance.FindServerDir();
-            if (string.IsNullOrEmpty(srvDir)) return;
-            string dynPath = Path.Combine(srvDir, "resource_delivery", "data", "dynamic_versions.json");
-            if (!File.Exists(dynPath)) return;
-
-            string json = File.ReadAllText(dynPath);
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.ValueKind == JsonValueKind.Object)
-            {
-                var existingTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var item in CmbResVersion.Items)
-                {
-                    if (item is ComboBoxItem cbi && cbi.Tag != null)
-                        existingTags.Add(cbi.Tag.ToString()!);
-                }
-
-                foreach (var prop in doc.RootElement.EnumerateObject())
-                {
-                    string verKey = prop.Name;
-                    if (!existingTags.Contains(verKey))
-                    {
-                        string displayName = $"Build {verKey} (动态注册)";
-                        if (prop.Value.TryGetProperty("display_name", out var dnElem))
-                        {
-                            displayName = dnElem.GetString() ?? displayName;
-                        }
-                        CmbResVersion.Items.Add(new ComboBoxItem
-                        {
-                            Content = displayName,
-                            Tag = verKey
-                        });
-                        existingTags.Add(verKey);
-                    }
-                }
-            }
-        }
-        catch { }
-    }
-
-    private static string? InspectClientResourceBuild(string clientRoot)
-    {
-        try
-        {
-            if (string.IsNullOrWhiteSpace(clientRoot) || !Directory.Exists(clientRoot)) return null;
-
-            string[] candidates = [
-                Path.Combine(clientRoot, "AetherGazer_Data", "StreamingAssets", "Windows"),
-                Path.Combine(clientRoot, "StreamingAssets", "Windows"),
-                Path.Combine(clientRoot, "AetherGazer_Data", "StreamingAssets"),
-                Path.Combine(clientRoot, "StreamingAssets"),
-                clientRoot
-            ];
-
-            foreach (var c in candidates)
-            {
-                if (!Directory.Exists(c)) continue;
-                var files = Directory.GetFiles(c, "assethash_307_*.bytes");
-                int maxBuild = -1;
-                foreach (var f in files)
-                {
-                    string fname = Path.GetFileName(f);
-                    var parts = fname.Split('_');
-                    if (parts.Length >= 4 && int.TryParse(parts[2], out int b))
-                    {
-                        if (b > maxBuild) maxBuild = b;
-                    }
-                }
-                if (maxBuild > 0)
-                {
-                    return maxBuild.ToString();
-                }
-            }
-        }
-        catch { }
-        return null;
-    }
-
-    private void UpdateDashboardResVersionDisplay(string? liveVersion = null)
-    {
-        if (TxtDashResVersion == null) return;
-
-        if (!string.IsNullOrEmpty(liveVersion))
-        {
-            string themeDesc = (int.TryParse(liveVersion, out int b) && b >= 311) ? "Theme 44 演进基线" : "Theme 43 兼容基线";
-            TxtDashResVersion.Text = $"协议对齐基线: Build {liveVersion} ({themeDesc} · 活跃运行)";
-            return;
-        }
-
-        string selectedVer = (CmbResVersion?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "auto";
-        if (selectedVer == "auto")
-        {
-            string clientPath = TxtClientPath?.Text?.Trim() ?? "";
-            string? detectedBuild = InspectClientResourceBuild(clientPath);
-            if (!string.IsNullOrEmpty(detectedBuild))
-            {
-                string themeDesc = (int.TryParse(detectedBuild, out int db) && db >= 311) ? "Theme 44 演进基线" : "Theme 43 兼容基线";
-                TxtDashResVersion.Text = $"协议对齐基线: auto → 预期匹配 Build {detectedBuild} ({themeDesc})";
-            }
-            else
-            {
-                TxtDashResVersion.Text = "协议对齐基线: auto (客户端自动协商)";
-            }
-        }
-        else
-        {
-            string themeDesc = (int.TryParse(selectedVer, out int sb) && sb >= 311) ? "Theme 44 演进基线" : "Theme 43 兼容基线";
-            TxtDashResVersion.Text = $"协议对齐基线: Build {selectedVer} ({themeDesc} · 待命就绪)";
-        }
-    }
-
-    private async void QueryServerActiveVersionAsync()
-    {
-        try
-        {
-            using var res = await _httpClient.GetAsync(new Uri(ServerSupervisor.Instance.ConsoleBaseUri, "/api/system/res_version"));
-            if (res.IsSuccessStatusCode)
-            {
-                string json = await res.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(json);
-                if (doc.RootElement.TryGetProperty("data", out var dataElem) &&
-                    dataElem.TryGetProperty("current_version", out var verElem))
-                {
-                    string? curVer = verElem.GetString();
-                    if (!string.IsNullOrEmpty(curVer))
-                    {
-                        DispatcherQueue.TryEnqueue(() => UpdateDashboardResVersionDisplay(curVer));
-                    }
-                }
-            }
-        }
-        catch { }
-    }
-
-    #endregion
-
     #region 智能探测与部署配置
 
     private void TryQuickDetectEnvironment()
@@ -728,16 +559,7 @@ public sealed partial class MainPage : Page
         {
             TxtClientPath.Text = clientDir;
             TxtDashClientDir.Text = $"客户端: {clientDir}";
-            string? buildVer = InspectClientResourceBuild(clientDir);
-            if (!string.IsNullOrEmpty(buildVer))
-            {
-                TxtClientDetectionResult.Text = $"✔️ 已匹配客户端，资源版本: Build {buildVer} (v5.{(int.TryParse(buildVer, out int bv) && bv >= 311 ? "3" : "2")})";
-            }
-            else
-            {
-                TxtClientDetectionResult.Text = $"✔️ 已从桌面快捷方式/常见盘符自动匹配";
-            }
-            UpdateDashboardResVersionDisplay();
+            TxtClientDetectionResult.Text = "✔️ 已从桌面快捷方式或常见盘符自动识别客户端目录。";
         }
 
         // 2. 自动推荐 CDN 磁盘
@@ -819,16 +641,7 @@ public sealed partial class MainPage : Page
         {
             TxtClientPath.Text = client;
             TxtDashClientDir.Text = $"客户端: {client}";
-            string? buildVer = InspectClientResourceBuild(client);
-            if (!string.IsNullOrEmpty(buildVer))
-            {
-                TxtClientDetectionResult.Text = $"✔️ 自动探测成功，已识别客户端 (资源构建: Build {buildVer} · v5.{(int.TryParse(buildVer, out int bv) && bv >= 311 ? "3" : "2")})";
-            }
-            else
-            {
-                TxtClientDetectionResult.Text = "自动探测完成，已识别客户端运行时目录。";
-            }
-            UpdateDashboardResVersionDisplay();
+            TxtClientDetectionResult.Text = "自动探测完成，已识别客户端运行时目录。";
         }
         else
         {
@@ -843,16 +656,7 @@ public sealed partial class MainPage : Page
         {
             TxtClientPath.Text = folder;
             TxtDashClientDir.Text = $"客户端: {folder}";
-            string? buildVer = InspectClientResourceBuild(folder);
-            if (!string.IsNullOrEmpty(buildVer))
-            {
-                TxtClientDetectionResult.Text = $"✔️ 已选定自定义路径 (资源构建: Build {buildVer} · v5.{(int.TryParse(buildVer, out int bv) && bv >= 311 ? "3" : "2")})";
-            }
-            else
-            {
-                TxtClientDetectionResult.Text = "已选定自定义路径。";
-            }
-            UpdateDashboardResVersionDisplay();
+            TxtClientDetectionResult.Text = "已选定自定义路径。";
         }
     }
 
@@ -1124,23 +928,6 @@ public sealed partial class MainPage : Page
                         }
                     }
 
-                    if (root.TryGetProperty("network", out var networkElem) &&
-                        networkElem.TryGetProperty("default_res_version", out var resVerElem))
-                    {
-                        string? resVer = resVerElem.GetString();
-                        if (!string.IsNullOrWhiteSpace(resVer))
-                        {
-                            foreach (var item in CmbResVersion.Items)
-                            {
-                                if (item is ComboBoxItem cbi && string.Equals(cbi.Tag?.ToString(), resVer, StringComparison.OrdinalIgnoreCase))
-                                {
-                                    CmbResVersion.SelectedItem = cbi;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-
                     if (root.TryGetProperty("lifecycle", out var lcElem) &&
                         lcElem.TryGetProperty("on_close_action", out var actionElem))
                     {
@@ -1237,7 +1024,6 @@ public sealed partial class MainPage : Page
             var patch = new
             {
                 client = new { game_install_dir = TxtClientPath.Text.Trim() },
-                network = new { default_res_version = (CmbResVersion.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "auto" },
                 lifecycle = new { on_close_action = (CmbCloseAction.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ask" },
                 presentation = new {
                     has_completed_initial_splash = AppConfigManager.HasCompletedInitialSplash,
@@ -1247,7 +1033,6 @@ public sealed partial class MainPage : Page
             await SharedServerConfig.SaveAsync(srvDir, patch, TxtCdnDir.Text.Trim(), ServerSupervisor.Instance.IsRunning);
             TxtSaveResult.Text = "配置已合并保存；资源根目录下按 pc / android / ios 分类，旧缓存保留读取。";
             OnLogReceived($"[ConfigManager] 共享配置已保存至 {SharedServerConfig.ConfigPath(srvDir)}");
-            UpdateDashboardResVersionDisplay();
         }
         catch (Exception ex) { TxtSaveResult.Text = $"保存失败: {ex.Message}"; }
         finally { if (sender is Button buttonAfter) buttonAfter.IsEnabled = true; }

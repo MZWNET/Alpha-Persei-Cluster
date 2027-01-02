@@ -16,7 +16,6 @@ export function buildLaunchArguments(config: LaunchOptions): string[] {
   add('--cdn-mode', config.cdn_mode)
   add('--db', config.db_path)
   add('--log-level', config.log_level)
-  add('--client-assets-dir', config.client_assets_dir)
   add('--replay', config.replay_enabled ? config.replay_path : '')
   return args
 }

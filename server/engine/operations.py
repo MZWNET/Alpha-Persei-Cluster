@@ -1559,10 +1559,6 @@ class TaskOneKeySubmitOp(Operation):
 
         all_touched_heroes = []
         all_touched_scenes = []
-        shows_box_currency_from_packet = (
-            getattr(ctx, "client_platform", None) == "ios"
-            and str(getattr(ctx, "resource_version", "")) == "229"
-        )
         import server.domains.activities.lottery as activity_lottery
 
         for pt_id in target_pt_ids:
@@ -1589,8 +1585,7 @@ class TaskOneKeySubmitOp(Operation):
                     rws = box_rewards.get(str(target_need), [])
                     for rw in rws:
                         _item_add(ctx, uid, rw["id"], rw["num"], source="activity_box")
-                        # PC 会从本地配置回显箱子的移转之辉，iOS 229 需要显式回包。
-                        if rw["id"] != 1 or shows_box_currency_from_packet:
+                        if rw["id"] != 1:
                             merged[rw["id"]] = merged.get(rw["id"], 0) + rw["num"]
 
                     # 活跃度宝箱额外神装/大场景抽奖彩蛋
@@ -8694,10 +8689,7 @@ class CoreVerificationChallengeGetRewardOp(Operation):
 
     def apply(self, data, ctx):
         import server.domains.challenges.weekly as _wcs
-        from server.domains.challenges.core.special import (
-            DAWN_CLEAR_TASKS,
-            group_for_activity,
-        )
+        from server.domains.challenges.core.special import group_for_activity
 
         group = group_for_activity(
             int(data.get("activity_id") or 0), 1, getattr(ctx, "resource_version", None)
@@ -8714,7 +8706,6 @@ class CoreVerificationChallengeGetRewardOp(Operation):
         claimed.update(
             ctx.db.get_core_verification_cl_claimed_tasks(self.uid, group.main)
         )
-        progress = ctx.db.get_core_verification_cl_progress(self.uid, group.stage)
         granted_items = []
         for tid in ass_id:
             r_info = rewards_map.get(str(tid)) or {}
@@ -8723,10 +8714,6 @@ class CoreVerificationChallengeGetRewardOp(Operation):
                 raise OperationError(2, "奇点演算任务不属于当前活动")
             if tid in claimed:
                 raise OperationError(2013, "奇点演算任务已领取")
-            if tid in DAWN_CLEAR_TASKS and not progress.get(
-                DAWN_CLEAR_TASKS[tid], {}
-            ).get("is_cleared"):
-                raise OperationError(2005, "奇点演算任务尚未达成")
             for it in items:
                 _item_add(ctx, self.uid, it["id"], it["num"])
                 granted_items.append(it)

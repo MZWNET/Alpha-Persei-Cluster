@@ -1,4 +1,4 @@
-"""Unified PC/Android/iOS queue CLI. Running servers own the queue via HTTP."""
+"""Unified PC/Android/iOS queue CLI. Running servers own the queue via HTTP"""
 
 import argparse
 import json
@@ -28,9 +28,9 @@ def main(argv=None, default_platform=None):
     parser.add_argument(
         "--platform", choices=("pc", "android", "ios"), default=default_platform or "pc"
     )
-    source = parser.add_mutually_exclusive_group()
-    source.add_argument("--profile", help="清单方案短ID")
-    source.add_argument("--manifest", help="本渠道完整主清单文件名")
+    parser.add_argument(
+        "--manifest", help="本渠道完整主清单文件名（省略时默认 Build 334）"
+    )
     parser.add_argument(
         "--scope", choices=("required", "extended", "all"), default="all"
     )
@@ -56,35 +56,23 @@ def main(argv=None, default_platform=None):
     kind = (
         "manifest" if args.manifest_only else "voice" if args.voice_only else "assets"
     )
-    payload = dict(
-        platform=args.platform,
-        scope=args.scope,
-        kind=kind,
-        profile_id=args.profile,
-        filename=args.manifest,
-        download=not args.analyze,
-        voice_languages=args.voice or [],
-    )
+    payload = {
+        "platform": args.platform,
+        "scope": args.scope,
+        "kind": kind,
+        "filename": args.manifest,
+        "download": not args.analyze,
+        "voice_languages": args.voice or [],
+    }
     manager = None
+    base = args.server_url.rstrip("/") + "/api/gm/system/"
     try:
         import server.resource_delivery.cdn.active_downloads as active
 
         if args.workers is not None:
             active.validate_concurrency(args.workers)
-        if not args.manifest and not args.profile:
-            if args.manifest_only:
-                raise ValueError("仅准备清单需要指定--manifest")
-            if args.standalone:
-                import server.resource_delivery.manifests as resource_manifests
-
-                distribution = resource_manifests.get_status()
-            else:
-                distribution = request_json(
-                    args.server_url.rstrip("/") + "/api/gm/system/resource_distribution"
-                )
-            payload["profile_id"] = distribution["platforms"][args.platform][
-                "effective_id"
-            ]
+        if args.manifest_only and not args.manifest:
+            raise ValueError("仅准备清单需要指定--manifest")
         if args.standalone:
             from server.resource_delivery.cdn.download_queue import DownloadQueue
 
@@ -93,11 +81,10 @@ def main(argv=None, default_platform=None):
                 active.settings.save(args.workers)
             result = manager.enqueue(payload)
         else:
-            base = args.server_url.rstrip("/") + "/api/gm/system/"
             if args.workers is not None:
                 request_json(
                     base + "resource_download_settings",
-                    dict(max_concurrency=args.workers),
+                    {"max_concurrency": args.workers},
                 )
             result = request_json(base + "download_queue", payload)
         task_id = result["task_id"]
@@ -127,7 +114,7 @@ def main(argv=None, default_platform=None):
             manager.action("pause_all")
         elif "task_id" in locals():
             request_json(
-                base + "download_queue/action", dict(action="pause", task_id=task_id)
+                base + "download_queue/action", {"action": "pause", "task_id": task_id}
             )
         return 130
     except (ValueError, OSError, URLError, HTTPError) as error:

@@ -12,7 +12,6 @@ import unittest
 import uuid
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any
 from unittest.mock import patch
 
 from flask import Flask
@@ -763,8 +762,6 @@ class QueueChecks(unittest.TestCase):
         self.assertNotIn(f"/pc/resources/{files[2]}", self.opens)
 
     def test_27_prepare_companion_indexes_after_confirmation(self):
-        import server.resource_delivery.versions as versions
-
         main, _, companions = self.voice_fixture(write_companions=False)
         ident = self.queue.enqueue(
             dict(
@@ -781,24 +778,8 @@ class QueueChecks(unittest.TestCase):
             ("ready", 4),
         )
         self.assertEqual(self.opens, [])
-        with (
-            patch.object(
-                versions,
-                "probe_official_latest",
-                return_value=(
-                    True,
-                    dict(
-                        channel_id="9", assethash=main, app_version="307", version="321"
-                    ),
-                    "",
-                ),
-            ) as probe,
-            patch.object(versions, "register_downloaded_distribution") as register,
-        ):
-            self.queue.action("start", ident)
-            self.queue.run_once()
-        probe.assert_called_once_with(platform="pc")
-        register.assert_called_once_with("pc", main)
+        self.queue.action("start", ident)
+        self.queue.run_once()
         job = self.job(ident)
         self.assertEqual(
             (job["state"], job["stats"]["cached_files"], job["stats"]["done_files"]),
@@ -815,7 +796,6 @@ class QueueChecks(unittest.TestCase):
 
     def test_saved_main_only_can_prepare_one_voice_language_after_approval(self):
         import server.resource_delivery.cdn.download_queue as cdn_download_queue
-        import server.resource_delivery.versions as versions
 
         main, files, _ = self.voice_fixture(write_companions=False)
         app = Flask(__name__)
@@ -832,14 +812,7 @@ class QueueChecks(unittest.TestCase):
             )
 
         self.assertEqual(status(), {"zh": "missing", "ja": "missing"})
-        with (
-            patch.object(cdn_download_queue, "get_manager", return_value=self.queue),
-            patch.object(
-                versions,
-                "probe_official_latest",
-                side_effect=AssertionError("Saved main does not need a latest probe"),
-            ),
-        ):
+        with patch.object(cdn_download_queue, "get_manager", return_value=self.queue):
             result = client.post(
                 api,
                 json=dict(
@@ -938,69 +911,6 @@ class QueueChecks(unittest.TestCase):
         fetch.assert_not_called()
         self.assertEqual(self.job(ident)["state"], "ready")
         self.assertEqual(self.opens, [])
-
-    def test_28_derived_profile_uses_native_voice_snapshot(self):
-        import server.resource_delivery.manifests as manifests
-
-        main, files, companions = self.voice_fixture("ios")
-        folder = self.root / "static/ios"
-        base: dict[str, Any] = dict(
-            id="native-ios-fixture",
-            platform="ios",
-            origin="native",
-            ready=True,
-            label="base",
-            assethash=main,
-            voice_files={
-                name: hashlib.sha256(self.payloads[name]).hexdigest()
-                for name in companions
-            },
-        )
-        raw = json.loads((folder / main).read_bytes())
-        raw["appVersion"] = 308
-        raw = json.dumps(raw).encode()
-        derived: dict[str, Any] = dict(
-            id="derived-fixture",
-            platform="ios",
-            origin="derived",
-            ready=True,
-            label="alias",
-            assethash="assethash_308_321_" + hashlib.md5(raw).hexdigest() + ".bytes",
-            base_id=base["id"],
-        )
-        snapshot = folder / "native" / base["id"]
-        snapshot.mkdir(parents=True)
-        for name in companions:
-            (folder / name).rename(snapshot / name)
-        path = folder / "generated" / derived["id"] / derived["assethash"]
-        path.parent.mkdir(parents=True)
-        path.write_bytes(raw)
-        with (
-            patch.object(manifests, "_state", return_value={}),
-            patch.object(
-                manifests,
-                "_records",
-                return_value={base["id"]: base, derived["id"]: derived},
-            ),
-            patch.object(manifests, "_folder", return_value=folder),
-        ):
-            ident = self.queue.enqueue(
-                dict(
-                    platform="ios",
-                    kind="voice",
-                    profile_id=derived["id"],
-                    voice_languages=["ja"],
-                    download=True,
-                )
-            )["task_id"]
-        self.queue.run_once()
-        job = self.job(ident)
-        self.assertEqual(job["state"], "completed", job)
-        self.assertEqual(
-            job["source"]["voice_hashes"]["ja"]["filename"],
-            "voice_hash_ja_30700321.bytes",
-        )
-        self.assertEqual(self.opens, [f"/ios/resources/{files[2]}"])
 
     def test_29_missing_and_tampered_voice_indexes_fail_without_download(self):
         main, _, _ = self.voice_fixture(write_companions=False)

@@ -247,8 +247,6 @@ def is_admin_path(path: str) -> bool:
 
     if path == "/api/gm" or path.startswith("/api/gm/"):
         return True
-    if path == "/api/system/res_version":
-        return True
     if path in {
         "/",
         # These aliases are redirects to the same console in the current

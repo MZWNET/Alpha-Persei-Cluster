@@ -10,8 +10,7 @@
     "notes": "客户端安装目录（留空则自动探测常见路径）"
   },
   "network": {
-    "capture_cdn": true,
-    "default_res_version": "auto"
+    "capture_cdn": true
   },
   "lifecycle": {
     "on_close_action": "ask"

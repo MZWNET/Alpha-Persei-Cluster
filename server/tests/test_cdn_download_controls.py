@@ -18,7 +18,6 @@ import server.admin.api as gm_api
 import server.resource_delivery.cdn.active_downloads as active
 import server.resource_delivery.cdn.integrity as core
 import server.resource_delivery.cdn.proxy as cdn_proxy
-import server.resource_delivery.versions as versions
 from server.tests.support.write_guard import guard_writes
 
 SERVER = Path(__file__).resolve().parents[2]
@@ -254,14 +253,6 @@ class ControlChecks(unittest.TestCase):
             cancel.set()
             thread.join(3)
         self.assertTrue(drained.is_set())
-
-    def test_08_progress_reads_current_setting(self):
-        with patch.object(active, "settings", self.settings):
-            manager = versions.UpdateTaskManager()
-            self.assertEqual(manager.get_progress()["max_concurrency"], 32)
-            self.settings.save(64)
-            self.assertEqual(manager.get_progress()["max_concurrency"], 64)
-            self.assertEqual(manager.get_progress()["active_downloads"], 0)
 
     def mock_upstream(self, payloads, reads, on_read=None):
         def opener(_host, path):

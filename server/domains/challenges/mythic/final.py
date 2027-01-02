@@ -24,9 +24,7 @@ def catalog():
 
 
 def profile():
-    import server.resource_delivery.versions as versions
-
-    return "311" if int(versions.get_version_config()["theme_id"]) >= 44 else "229"
+    return "311"
 
 
 def definition(difficulty):

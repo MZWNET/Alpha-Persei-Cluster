@@ -84,21 +84,6 @@ def own_hero_ids(heroes):
     return result
 
 
-def legacy_reserve_key(stage_type, dest):
-    """Recover old saved rows when the original submission identifies the native slot."""
-    if stage_type == 67 and dest > 2:
-        from server.domains.challenges.weekly import get_core_verification_catalog
-
-        stage = get_core_verification_catalog().get("cycle_info", {}).get(str(dest))
-        if stage:
-            return 67, stage["boss_type"], 0
-    if stage_type == 53 and 3070101 <= dest <= 3070126:
-        return 11, 0, 0
-    if stage_type == 88 and 3092001 <= dest <= 3093199:
-        return 431, 4 if dest >= 3093001 else dest % 10, 0
-    return None
-
-
 class TeamServer:
     """关卡现役编队服务单例"""
 

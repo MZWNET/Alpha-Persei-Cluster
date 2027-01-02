@@ -21,7 +21,7 @@ CATALOG = json.loads(
     .parents[1]
     .joinpath("domains/activities/data/activity_content_cfg.json")
     .read_text("utf-8")
-)["versions"]["229"]["tasks"]
+)["versions"]["311"]["tasks"]
 
 
 class RogueCardTaskTests(RogueCardFixture):

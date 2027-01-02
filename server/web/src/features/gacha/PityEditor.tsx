@@ -1,6 +1,6 @@
 import type { PityGroupState } from '../../api/gacha'
 import type { CategoryMeta } from './catalog'
-import { AlertCircle, CheckCircle2, Lock, ShieldAlert, ShieldCheck, Sparkles } from '@lucide/solid'
+import { AlertCircle, CheckCircle2, Lock, ShieldAlert, ShieldCheck } from '@lucide/solid'
 import { Show, createEffect, createSignal } from 'solid-js'
 import { IconBadge } from '../../components/layout/IconBadge'
 import { Section } from '../../components/layout/Section'
@@ -17,8 +17,6 @@ export function PityEditor(props: {
   softPityStart: number
   modelText: string
   activeUid: number
-  hasPioneer90: boolean
-  hasPioneer70: boolean
   saving: boolean
   onSave: (count: number, guaranteed: boolean) => void
 }) {
@@ -180,23 +178,6 @@ export function PityEditor(props: {
               <CheckCircle2 class="size-3.5 text-accent" /> 90 抽保底规则
             </div>
             <div>{props.modelText}</div>
-            <Show when={props.hasPioneer90}>
-              <div class="border-t border-separator/60 pt-1 font-medium text-secondary">
-                ★ 当前已在架 311 全自选锚定探测池（#5030601），在 311 客户端内自由自选目标，垫抽数严格计入
-                hero_precision_90 序列，绝不污染常驻池！
-              </div>
-            </Show>
-          </div>
-        </Show>
-
-        <Show when={props.meta.id === 'precision_70' && props.hasPioneer70}>
-          <div class="space-y-1 rounded-xl border border-secondary/30 bg-secondary/5 p-2.5 text-[11px] text-muted">
-            <div class="flex items-center gap-1.5 font-semibold text-secondary">
-              <Sparkles class="size-3.5 text-secondary" /> 311 全自选扩充探测在架中
-            </div>
-            <div>
-              已在架全自选扩充探测池（#5030301），支持 26 位 S 级修正者自由选定，抽数与防歪锁与当期限定 70 池严格共享。
-            </div>
           </div>
         </Show>
 

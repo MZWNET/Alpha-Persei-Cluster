@@ -30,14 +30,17 @@ print(json.dumps(dict(
 
 SHIPPED_DEFAULT = """
 import json
-import server.resource_delivery.manifests as manifests
+import server.resource_delivery.storage as resource_storage
 
-before = manifests._state()
-manifests._save(dict(before, marker=True))
+store = resource_storage.Storage()
+before = store._read()
+target = str(store.base / "custom_cache")
+store.apply(target)
 print(json.dumps(dict(
     before=before,
-    after=manifests._state(),
-    path=str(manifests.CONFIG_PATH),
+    after=store._read(),
+    path=str(store.config),
+    target=target,
 )))
 """
 
@@ -81,14 +84,12 @@ class StateDirChecks(unittest.TestCase):
         )
 
     def test_shipped_default_is_read_until_state_copy_exists(self):
-        shipped = SERVER_ROOT / "resource_delivery/data/resource_distribution.json"
+        shipped = SERVER_ROOT / "resource_delivery/data/server_config.json"
         digest = hashlib.sha256(shipped.read_bytes()).hexdigest()
         result = self.probe(SHIPPED_DEFAULT)
-        written = (
-            self.state / "server/resource_delivery/data/resource_distribution.json"
-        )
+        written = self.state / "server/resource_delivery/data/server_config.json"
         self.assertEqual(result["before"], json.loads(shipped.read_text("utf-8")))
-        self.assertTrue(result["after"]["marker"])
+        self.assertEqual(result["after"]["storage"]["cdn_cache_dir"], result["target"])
         self.assertEqual(result["path"], str(written))
         self.assertTrue(written.is_file())
         self.assertEqual(hashlib.sha256(shipped.read_bytes()).hexdigest(), digest)

@@ -2180,10 +2180,6 @@ class GMReader:
                 4080101,
             }
 
-        import server.resource_delivery.versions as res_version_manager
-
-        curr_ver = str(res_version_manager.get_current_version())
-
         cat_path = os.path.join(
             SERVER_ROOT, "domains", "gacha", "data", "expansion_pools_catalog.json"
         )
@@ -2194,9 +2190,7 @@ class GMReader:
                     cat_data = json.load(f)
                     for item in cat_data:
                         pid = item["pool_id"]
-                        is_311_exclusive = str(pid).startswith("503")
-                        is_locked = curr_ver == "229" and is_311_exclusive
-                        is_act = (pid in active_ids) and not is_locked
+                        is_act = pid in active_ids
                         hero_disp = (
                             item.get("hero_name") or item.get("pool_name") or str(pid)
                         )
@@ -2218,8 +2212,6 @@ class GMReader:
                                 "grade": item.get("grade", "A"),
                                 "hero_id": item.get("hero_id", 0),
                                 "order": item.get("order", 0),
-                                "min_version": "311" if is_311_exclusive else "229",
-                                "is_version_locked": is_locked,
                             }
                         )
             except Exception:
@@ -2278,9 +2270,7 @@ class GMReader:
                 },
             ]
             for it in default_items:
-                is_311_exclusive = str(it["id"]).startswith("503")
-                is_locked = curr_ver == "229" and is_311_exclusive
-                is_act = (it["id"] in active_ids) and not is_locked
+                is_act = it["id"] in active_ids
                 pools.append(
                     {
                         "id": it["id"],
@@ -2297,8 +2287,6 @@ class GMReader:
                         "grade": "A",
                         "hero_id": it.get("hero_id", 0),
                         "order": 0,
-                        "min_version": "311" if is_311_exclusive else "229",
-                        "is_version_locked": is_locked,
                     }
                 )
 

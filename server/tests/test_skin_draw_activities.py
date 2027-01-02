@@ -11,10 +11,6 @@ from server.tests.support.memory import NOW, UID, MemoryTests
 
 
 class SkinDrawActivitiesTests(MemoryTests):
-    def setUp(self):
-        super().setUp()
-        self.conn.resource_version = "334"
-
     def _seed_task(self, tid, *, progress=1):
         row = content.catalog("334")["tasks"][str(tid)]
         self.db.execute(
@@ -122,12 +118,6 @@ class SkinDrawActivitiesTests(MemoryTests):
         )
         self.assertEqual(rerun_story_ack["result"], 0)
         self.assertIn(68161, rerun_story_resp.scs)
-
-    def test_theme43_preserves_original_skin_draw_pools(self):
-        self.assertEqual(
-            set(skin_draw.version_config("229")["mains"]), {"4322101", "4342301"}
-        )
-        self.assertEqual(set(skin_draw.active_pools("229")), {1023, 1024, 1025, 1026})
 
     def test_stranded_unavailable_tasks_hidden_ignored_and_unclaimable(self):
         content.sync_catalogs(self.db, "334")

@@ -72,12 +72,8 @@ def metadata():
     )
 
 
-def version_config(version=None):
-    import server.resource_delivery.versions as rvm
-
-    version = str(version or rvm.get_current_version())
-    key = "311" if rvm.get_version_config(version)["theme_id"] >= 44 else "229"
-    config = metadata()["versions"][key]
+def version_config(_version=None):
+    config = metadata()["versions"]["311"]
     return {
         section: {
             aid: row

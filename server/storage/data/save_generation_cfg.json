@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "resource_version": "321",
+  "resource_version": "334",
   "source_sha256": {
     "decompiled_v2/x64/game/config/guidebasecfg.lua": "47297e3dffc9f98b93213f530da75cdbbae9df257f05c23061a3035f33cf7ec9",
     "decompiled_v2/x64/game/config/guideweakcfg.lua": "4f8aa32010117825b06ddaab8f18d4b45354cfb3e7086a27fbb7efa70aa3db5f",

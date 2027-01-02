@@ -6,12 +6,10 @@ http_routes.py — V5 HTTPS SDK/静态/证书/CDN catch-all 路由层
 不 import server_net，避免循环依赖。
 """
 
-import collections
 import contextlib
 import json
 import mimetypes
 import os
-import threading
 import time
 import uuid
 
@@ -31,7 +29,6 @@ from server.network.http.photo_storage import ALLOWED_PREFIXES, load_photo, stor
 _LATEST_CLIENT_PLATFORM = ["pc"]
 _PC_INSTALL_URLS = {
     "307": "https://packaging.ys4fun.com/packagepc/prod/307/AetherGazer_zh_cn_ali_prod_307_210_3_windows_limit_sdk_release_W12000000_5FF9A0158EA7C050D03D419F16DB8625.zip",
-    "308": "https://packaging.ys4fun.com/packagepc/prod/308/AetherGazer_zh_cn_ali_prod_308_301_6_windows_limit_sdk_release_W12000000_5A998C200FB8FBDB86E4D28EE49B942A.zip",
 }
 
 
@@ -89,40 +86,6 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
         else {}
     )
     lan_ip = host_ip
-    startup_app_versions = collections.OrderedDict()
-    startup_app_lock = threading.Lock()
-
-    def startup_peer():
-        peer = request.remote_addr or ""
-        local = gen_cert.is_loopback_ip(peer)
-        if local:
-            forwarded = request.headers.get("X-Real-IP")
-            if forwarded or request.headers.get("X-Forwarded-For"):
-                return forwarded or "", False
-        return peer, local
-
-    def remember_startup_app(platform, peer, version):
-        key = (platform, peer)
-        with startup_app_lock:
-            now = time.monotonic()
-            conflict_until = 0
-            previous = startup_app_versions.get(key)
-            if previous:
-                last_version, last_expiry, conflict_until = previous
-                if last_version != version:
-                    conflict_until = max(conflict_until, last_expiry)
-            startup_app_versions[key] = (version, now + 120, conflict_until)
-            startup_app_versions.move_to_end(key)
-            if len(startup_app_versions) > 1024:
-                startup_app_versions.popitem(last=False)
-
-    def startup_app_hint(platform, peer):
-        with startup_app_lock:
-            hint = startup_app_versions.get((platform, peer))
-            now = time.monotonic()
-            if hint and hint[1] > now:
-                return (None, "ambiguous") if hint[2] > now else (hint[0], "gateway")
-        return None, "unavailable"
 
     # SDK 账户与 Token 处理钩子（留空方法口子，方便未来对接真实注册/入库）
     def _verify_and_create_user(username, password=None):
@@ -399,65 +362,10 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                         "default_uid": _gen.DEFAULT_UID,
                         "server_time": int(time.time()),
                         "res_version": res_version_manager.get_current_version(),
-                        "client_detection": res_version_manager.get_detected_client_info(),
                         "res_version_config": res_version_manager.get_version_config(),
                     },
                 }
             )
-
-        # 6.0 GM 控制台后端 API：客户端资源版本管理与热切换 (/api/gm/system/res_version 与 /api/gm/res_version)
-        if path in ("/api/gm/system/res_version", "/api/gm/res_version"):
-            import server.resource_delivery.versions as res_version_manager
-
-            if request.method == "POST":
-                data = request.get_json(silent=True) or {}
-                ver = data.get("version") or request.args.get("version")
-                if not ver:
-                    return jsonify({"code": 10001, "msg": "缺少 version 参数"}), 200
-                ok, msg = res_version_manager.set_current_version(ver)
-                if not ok:
-                    return jsonify({"code": 10001, "msg": msg}), 200
-                curr = res_version_manager.get_current_version()
-                cfg = res_version_manager.get_version_config(curr)
-                print(
-                    f"[GM] 动态切换客户端资源版本 -> {curr} ({cfg['display_name']})",
-                    flush=True,
-                )
-                return jsonify(
-                    {
-                        "code": 0,
-                        "msg": msg,
-                        "data": {
-                            "current_version": curr,
-                            "version_name": cfg.get("version_name", ""),
-                            "display_name": cfg.get("display_name", ""),
-                            "asset_hash": cfg.get("assethash", {}).get("pc", ""),
-                            "voice_list_file": cfg.get("voice_package_list", ""),
-                            "client_detection": res_version_manager.get_detected_client_info(),
-                            "version_config": cfg,
-                        },
-                    }
-                ), 200
-            else:
-                curr = res_version_manager.get_current_version()
-                configs = res_version_manager.get_all_version_configs()
-                curr_cfg = res_version_manager.get_version_config(curr)
-                return jsonify(
-                    {
-                        "code": 0,
-                        "msg": "success",
-                        "data": {
-                            "current_version": curr,
-                            "version_name": curr_cfg.get("version_name", ""),
-                            "display_name": curr_cfg.get("display_name", ""),
-                            "asset_hash": curr_cfg.get("assethash", {}).get("pc", ""),
-                            "voice_list_file": curr_cfg.get("voice_package_list", ""),
-                            "supported_versions": res_version_manager.supported_versions(),
-                            "client_detection": res_version_manager.get_detected_client_info(),
-                            "version_details": configs,
-                        },
-                    }
-                ), 200
 
         # 6.1 GM 控制台后端 API：切换关卡进度预设 (/api/gm/stage_preset)
         if path == "/api/gm/stage_preset":
@@ -803,7 +711,6 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                     host=upstream_host,
                     query=qs,
                     headers=dict(request.headers),
-                    local_pc=startup_peer()[1],
                 )
 
         # 8. Geetest HTML 页面 (webstatic.ys4fun.com)
@@ -909,21 +816,6 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
         ):
             action = request.args.get("action", "")
             if action == "base" or "action=base" in qs:
-                from server.network.client_version import (
-                    http_platform,
-                    parse_app_version,
-                )
-
-                version = parse_app_version(request.args.get("version"))
-                peer, direct_local = startup_peer()
-                default_platform = (
-                    "pc"
-                    if direct_local and not request.args.get("platformType")
-                    else None
-                )
-                platform = http_platform(request, default=default_platform)
-                if peer and platform and version:
-                    remember_startup_app(platform, peer, version)
                 return jsonify(
                     {
                         "errorCode": "0",
@@ -1478,7 +1370,7 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
                 return jsonify(
                     {"errorCode": "1", "errorMsg": "平台与渠道不匹配", "data": []}
                 )
-            from server.network.client_version import http_platform, parse_app_version
+            from server.network.client_version import http_platform
 
             cur_plat = http_platform(request)
             is_ios, is_android = cur_plat == "ios", cur_plat == "android"
@@ -1487,24 +1379,17 @@ def register_http_routes(app, *, core, material, game_port, gw_port, host_ip):
 
             import server.resource_delivery.manifests as resource_manifests
 
-            explicit_app = (
-                parse_app_version(request.args.get("appVersion"))
-                or parse_app_version(request.form.get("appVersion"))
-                or parse_app_version(req_json.get("appVersion"))
+            raw_app = (
+                request.args.get("appVersion")
+                or request.form.get("appVersion")
+                or req_json.get("appVersion")
             )
-            peer, direct_local = startup_peer()
-            if explicit_app is None:
-                explicit_app, _ = startup_app_hint(cur_plat, peer)
             try:
-                manifests = resource_manifests.distribution_entries(
-                    cur_plat, explicit_app, local_pc=cur_plat == "pc" and direct_local
-                )
+                manifests = resource_manifests.distribution_entries(cur_plat, raw_app)
                 target_install_version = (
                     manifests[0]["install_version"]
                     if manifests
-                    else resource_manifests.get_effective_app_version(
-                        cur_plat, explicit_app
-                    )
+                    else resource_manifests.get_effective_app_version(cur_plat, raw_app)
                 )
             except (ValueError, OSError) as error:
                 return jsonify({"errorCode": "1", "errorMsg": str(error), "data": []})

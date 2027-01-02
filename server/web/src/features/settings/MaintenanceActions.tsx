@@ -122,16 +122,6 @@ export function MaintenanceActions() {
                   </span>
                 }
               />
-              <DataRow
-                label="资源分发版本"
-                value={
-                  <span class="font-mono text-xs font-semibold text-accent">
-                    {server.resVersionInfo()
-                      ? `${server.resVersionInfo()!.version_name} (Build ${server.resVersionInfo()!.current_version})`
-                      : '未读取'}
-                  </span>
-                }
-              />
               <DataRow label="存档槽位" value={server.managedSave()?.slot_id ?? '未登记'} />
               <DataRow label="选区网关端口" value={server.managedSave()?.port ?? '未登记'} />
               <DataRow label="在线玩家" value={server.status()?.online_users ?? '未读取'} />

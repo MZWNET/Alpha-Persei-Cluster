@@ -10,7 +10,6 @@ import server.domains.new_player.service as new_player_service
 import server.engine.core as core
 import server.engine.generator as generator
 import server.network.protocol.codec as codec
-import server.resource_delivery.versions as versions
 import server.tests.support.minigame_items as item_types
 from server.engine.event_bus import Events, bus
 from server.storage.account_db import AccountDB
@@ -21,7 +20,7 @@ TASKS = json.loads(
     (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
         "utf-8"
     )
-)["versions"]["229"]["tasks"]
+)["versions"]["311"]["tasks"]
 
 
 class KadasTests(MemoryTests):
@@ -56,7 +55,6 @@ class KadasTests(MemoryTests):
                 "INSERT OR REPLACE INTO item_catalog(id,type) VALUES(?,?)",
                 (iid, 1 if iid in (1, 2, 14) else item_types.ITEM_TYPES[iid][0]),
             )
-        self.conn.resource_version = "229"
 
     def add_task(self, row):
         self.db.execute(
@@ -325,20 +323,15 @@ class KadasTests(MemoryTests):
                 "INSERT INTO activity(uid,activity_id,state,start_time,stop_time,template,theme) VALUES(?,?,1,1,?,4,43)",
                 (UID, aid, NOW + 86400),
             )
-        with versions.connection_version("311"):
-            rows = generator.get_activity_list(self.db, UID)
-            self.assertFalse(race.limited_context(rows))
-            self.assertTrue(
-                all(
-                    r["state"] == 0
-                    for r in rows
-                    if r["activity_id"] in race.CFG["limited_activities"]
-                )
+        rows = generator.get_activity_list(self.db, UID)
+        self.assertFalse(race.limited_context(rows))
+        self.assertTrue(
+            all(
+                r["state"] == 0
+                for r in rows
+                if r["activity_id"] in race.CFG["limited_activities"]
             )
-        with versions.connection_version("229"):
-            self.assertTrue(
-                race.limited_context(generator.get_activity_list(self.db, UID))
-            )
+        )
 
     def test_login_restores_allowed_tasks_and_hides_limited_rows_in_both_save_paths(
         self,

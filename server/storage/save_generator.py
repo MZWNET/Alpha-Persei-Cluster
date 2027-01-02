@@ -590,7 +590,7 @@ def build_save_workspace(options, uid, *, master=None, now=None):
                     uid,
                     dict(
                         battlepass_list_id=int(
-                            get_version_config("321")["battlepass_list_id"]
+                            get_version_config()["battlepass_list_id"]
                         ),
                         pay_level=0,
                         is_start=1,

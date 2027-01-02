@@ -85,20 +85,6 @@ def _bind_save_request():
             "gm_api.post_rename_save",
         ):
             gm_save_scope.bind()
-        if (
-            not request.path.startswith(("/api/gm/system/", "/api/gm/saves"))
-            and request.path != "/api/gm/res_version"
-        ):
-            import server.network.server as server_net
-            import server.resource_delivery.versions as versions
-            import server.storage.account_db as account_db
-
-            path = getattr(g, "gm_save_path", None) or getattr(
-                account_db._db, "path", None
-            )
-            current = server_net.active_version_for_save(path)
-            if current:
-                g.gm_version_token = versions.enter_connection_version(current)
     except (ValueError, OSError):
         return err(GMErrorCode.PARAM_INVALID, "存档或账号选择无效，请刷新存档列表")
 
@@ -107,14 +93,7 @@ def _bind_save_request():
 def _close_save_request(exc):
     import server.storage.gm_save_scope as gm_save_scope
 
-    try:
-        gm_save_scope.close(exc)
-    finally:
-        token = g.pop("gm_version_token", None)
-        if token is not None:
-            import server.resource_delivery.versions as versions
-
-            versions.leave_connection_version(token)
+    gm_save_scope.close(exc)
 
 
 # 全局上下文容器（由 server_net.build_https_app 注入）
@@ -454,18 +433,9 @@ def get_overview_status():
         ctx["default_uid"] = getattr(g, "gm_save_uid", DEFAULT_UID)
         ctx["capture_enabled"] = cdn_proxy.is_capture_enabled() if cdn_proxy else False
         ctx["cdn_mode"] = cdn_proxy.get_capture_mode() if cdn_proxy else "off"
-        try:
-            import server.resource_delivery.versions as res_version_manager
-
-            ctx["res_version"] = res_version_manager.get_current_version()
-            ctx["res_version_config"] = res_version_manager.get_version_config()
-        except Exception:
-            pass
         data = reader.get_overview_view(ctx)
         if isinstance(data, dict):
             data["cdn_mode"] = ctx.get("cdn_mode", "off")
-            data["res_version"] = ctx.get("res_version")
-            data["res_version_config"] = ctx.get("res_version_config", {})
             mounted_db = get_db()
             owner = (
                 mounted_db.get_system_config("save.owner_uid")
@@ -1352,23 +1322,10 @@ def post_toggle_gacha_pool():
     active = bool(active)
 
     try:
-        import server.resource_delivery.versions as res_version_manager
         from server.domains.gacha.draw import DrawService
 
-        curr_ver = res_version_manager.get_current_version()
         db = get_db()
         svc = DrawService.get_instance(db=db)
-
-        if str(curr_ver) == "229" and active:
-            cfg = svc.load_pool_activity_cfg()
-            if (
-                str(pool_id).startswith("503")
-                or cfg.get(str(pool_id), {}).get("theme", 0) >= 44
-            ):
-                return err(
-                    GMErrorCode.PARAM_INVALID,
-                    f"当前处于 Build 229 兼容基线模式，禁止启用 Build 311 专属卡池 ({pool_id})！",
-                )
 
         cur_active = list(svc.get_active_pools())
         if active:
@@ -1471,15 +1428,6 @@ def post_apply_gacha_preset():
     req = request.get_json(silent=True) or {}
     preset_key = req.get("preset_key") or req.get("preset") or "classic_safe"
     try:
-        import server.resource_delivery.versions as res_version_manager
-
-        curr_ver = res_version_manager.get_current_version()
-        if str(curr_ver) == "229" and preset_key == "theme44_pioneer":
-            return err(
-                GMErrorCode.PARAM_INVALID,
-                "当前处于 Build 229 兼容基线模式，禁止应用 Build 311 专属先锋卡池预设！请先在版本管理中切换至 Build 311。",
-            )
-
         from server.domains.gacha.draw import DrawService
 
         db = get_db()
@@ -2623,130 +2571,6 @@ def account_login_frame_preferences(cmd):
         return err(GMErrorCode.SERVICE_ERROR, "登录帧账号偏好处理失败", status_code=500)
 
 
-@gm_bp.route("/system/res_version", methods=["GET"])
-@gm_bp.route("/server/res_version", methods=["GET"])
-@gm_bp.route("/res_version", methods=["GET"])
-def get_res_version():
-    """【只读通道】获取当前客户端资源分发版本及支持的所有版本详情。"""
-    try:
-        import server.resource_delivery.versions as res_version_manager
-
-        curr = res_version_manager.get_current_version()
-        configs = res_version_manager.get_all_version_configs()
-        curr_cfg = res_version_manager.get_version_config(curr)
-        return ok(
-            {
-                "current_version": curr,
-                "version_name": curr_cfg.get("version_name", ""),
-                "display_name": curr_cfg.get("display_name", ""),
-                "asset_hash": curr_cfg.get("assethash", {}).get("pc", ""),
-                "voice_list_file": curr_cfg.get("voice_package_list", ""),
-                "supported_versions": res_version_manager.supported_versions(),
-                "client_detection": res_version_manager.get_detected_client_info(),
-                "version_details": configs,
-            }
-        )
-    except Exception as e:
-        return err(GMErrorCode.SERVICE_ERROR, f"获取客户端版本信息失败: {e}")
-
-
-@gm_bp.route("/system/res_version", methods=["POST"])
-@gm_bp.route("/server/res_version", methods=["POST"])
-@gm_bp.route("/res_version", methods=["POST"])
-def post_set_res_version():
-    """【写通道】动态热切换客户端资源分发版本（229, 311 或 auto）。"""
-    try:
-        import server.resource_delivery.versions as res_version_manager
-
-        data = request.get_json(silent=True) or {}
-        ver = data.get("version") or request.args.get("version")
-        if not ver:
-            return err(GMErrorCode.PARAM_INVALID, "缺少 version 参数")
-        ok_flag, msg = res_version_manager.set_current_version(ver)
-        if not ok_flag:
-            return err(GMErrorCode.PARAM_INVALID, msg)
-        curr = res_version_manager.get_current_version()
-        if curr == "229":
-            try:
-                from server.domains.gacha.draw import DrawService
-
-                DrawService.get_instance(db=get_db()).sanitize_pools_for_version("229")
-            except Exception:
-                pass
-        cfg = res_version_manager.get_version_config(curr)
-        print(
-            f"[GM] 动态切换客户端资源版本 -> {curr} ({cfg.get('display_name', '')})",
-            flush=True,
-        )
-        return ok(
-            {
-                "current_version": curr,
-                "version_name": cfg.get("version_name", ""),
-                "display_name": cfg.get("display_name", ""),
-                "asset_hash": cfg.get("assethash", {}).get("pc", ""),
-                "voice_list_file": cfg.get("voice_package_list", ""),
-                "client_detection": res_version_manager.get_detected_client_info(),
-                "version_config": cfg,
-            },
-            msg=msg,
-        )
-    except Exception as e:
-        return err(GMErrorCode.SERVICE_ERROR, f"切换客户端资源版本异常: {e}")
-
-
-@gm_bp.route("/system/resource_distribution", methods=["GET", "POST"])
-def resource_distribution_config():
-    """Host-wide platform resource configuration; no save/database writes."""
-    try:
-        import server.resource_delivery.manifests as resource_manifests
-
-        if request.method == "POST":
-            return ok(
-                resource_manifests.save_platform(request.get_json(silent=True)),
-                msg="资源分发已保存，下次客户端版本检查生效",
-            )
-        return ok(resource_manifests.get_status())
-    except (ValueError, KeyError, TypeError) as error:
-        return err(GMErrorCode.PARAM_INVALID, str(error))
-    except Exception as error:
-        return err(GMErrorCode.SERVICE_ERROR, f"资源分发配置失败: {error}")
-
-
-@gm_bp.route("/system/resource_manifests/<action>", methods=["POST"])
-def resource_manifest_operation(action):
-    try:
-        import server.resource_delivery.manifests as resource_manifests
-
-        body = request.get_json(silent=True)
-        if not isinstance(body, dict):
-            return err(GMErrorCode.PARAM_INVALID, "请求体必须为JSON对象")
-        if action == "preview":
-            return ok(resource_manifests.preview_profile(body))
-        if action == "generate":
-            return ok(
-                resource_manifests.generate_profile(body), msg="副本已生成，尚未应用"
-            )
-        if action == "remove":
-            return ok(
-                resource_manifests.remove_profile(body.get("id")),
-                msg="副本已从分发移除",
-            )
-        if action == "delete":
-            return ok(
-                resource_manifests.delete_manifest(body), msg="清单删除操作已完成"
-            )
-        if action == "restore":
-            return ok(
-                resource_manifests.restore_profile(body.get("id")),
-                msg="副本已恢复，尚未应用",
-            )
-        return err(GMErrorCode.PARAM_INVALID, "未知的清单管理操作")
-    except (ValueError, KeyError, TypeError) as error:
-        return err(GMErrorCode.PARAM_INVALID, str(error))
-    except Exception as error:
-        return err(GMErrorCode.SERVICE_ERROR, f"清单操作失败: {error}")
-
-
 @gm_bp.route("/system/resource_download_settings", methods=["GET", "POST"])
 def resource_download_settings():
     """Server-local active download settings; independent of player databases."""
@@ -2768,174 +2592,6 @@ def resource_download_settings():
         return err(GMErrorCode.PARAM_INVALID, str(error))
     except Exception as error:
         return err(GMErrorCode.SERVICE_ERROR, f"下载设置保存失败: {error}")
-
-
-@gm_bp.route("/system/check_update", methods=["GET"])
-@gm_bp.route("/check_update", methods=["GET"])
-def get_check_update():
-    """【只读通道】主动穿透探测官方最新版本并计算增量差异。"""
-    try:
-        import server.resource_delivery.versions as res_version_manager
-
-        plat = request.args.get("platform", "pc")
-        import server.resource_delivery.manifests as resource_manifests
-
-        source = resource_manifests.get_platform_config(plat)
-        diff_res = res_version_manager.calculate_manifest_diff(
-            local_ver=source["version"],
-            platform=plat,
-            local_assethash=source.get("assethash", {}).get(plat),
-            allow_download=False,
-        )
-        saved = res_version_manager.manifest_download_status(
-            plat, diff_res.get("remote_assethash")
-        )
-        diff_res.update(
-            remote_manifest_present=saved["present"],
-            remote_manifest_valid=saved["valid"],
-        )
-        if not diff_res.get("success"):
-            # Version metadata is still useful when a manifest cannot be downloaded.
-            if diff_res.get("remote_assethash"):
-                return ok(
-                    {
-                        **diff_res,
-                        "success": True,
-                        "diff_ready": False,
-                        "diff_error": (
-                            "请先下载最新清单，再重新检测差异"
-                            if not saved["present"]
-                            else diff_res.get("error", "清单差异暂不可用")
-                        ),
-                        "has_update": diff_res.get("local_assethash")
-                        != diff_res.get("remote_assethash"),
-                        "total_local_assets": 0,
-                        "total_remote_assets": 0,
-                        "diff_summary": dict(
-                            added_count=0,
-                            added_total_bytes=0,
-                            removed_count=0,
-                            modified_count=0,
-                            modified_total_bytes=0,
-                            total_download_bytes=0,
-                            total_download_mb=0,
-                            modified_files=[],
-                            added_files=[],
-                            removed_files=[],
-                        ),
-                    }
-                )
-            return err(GMErrorCode.SERVICE_ERROR, diff_res.get("error", "检查更新失败"))
-        return ok(diff_res)
-    except Exception as e:
-        return err(GMErrorCode.SERVICE_ERROR, f"检查官方更新异常: {e}")
-
-
-@gm_bp.route("/system/download_manifest", methods=["POST"])
-def post_download_manifest():
-    try:
-        import server.resource_delivery.versions as res_version_manager
-
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            raise ValueError("请求体必须为JSON对象")
-        platform = data.get("platform")
-        channel = res_version_manager.PLATFORM_CHANNEL_IDS.get(platform)
-        if not channel or (
-            data.get("channel_id") is not None and str(data["channel_id"]) != channel
-        ):
-            raise ValueError("平台与渠道不匹配")
-        from server.resource_delivery.cdn.download_queue import get_manager
-
-        return ok(
-            get_manager().enqueue(
-                dict(
-                    platform=platform,
-                    filename=data.get("assethash"),
-                    kind="manifest",
-                    download=True,
-                )
-            ),
-            msg="清单准备已加入全局下载队列",
-        )
-    except ValueError as error:
-        return err(GMErrorCode.PARAM_INVALID, str(error))
-    except Exception as error:
-        return err(GMErrorCode.SERVICE_ERROR, f"下载清单失败: {error}")
-
-
-@gm_bp.route("/system/sync_update", methods=["POST"])
-@gm_bp.route("/sync_update", methods=["POST"])
-def post_sync_update():
-    """【写通道】启动官方新版本清单与增量资源后台下载同步。"""
-    try:
-        import server.resource_delivery.versions as res_version_manager
-
-        data = request.get_json(silent=True) or {}
-        from server.resource_delivery.cdn.download_queue import get_manager
-
-        plats = data.get("platforms", ["pc"])
-        if (
-            not isinstance(plats, list)
-            or not 1 <= len(plats) <= 3
-            or len(set(plats)) != len(plats)
-        ):
-            raise ValueError("请选择1至3个不同渠道")
-        plans = []
-        for platform in plats:
-            success, info, message = res_version_manager.probe_official_latest(platform)
-            if not success:
-                raise ValueError(message)
-            if (
-                data.get("target_version")
-                and str(data["target_version"]) != info["version"]
-            ):
-                raise ValueError("官方清单已变化，请重新检测")
-            plans.append(
-                dict(
-                    platform=platform,
-                    filename=info["assethash"],
-                    scope="all",
-                    download=True,
-                    kind="assets"
-                    if data.get("download_diff_assets", True)
-                    else "manifest",
-                    prepare_manifest=True,
-                )
-            )
-        ids = [get_manager().enqueue(plan)["task_id"] for plan in plans]
-        return ok(
-            dict(started=True, task_ids=ids),
-            msg="已加入全局下载队列，不改变资源分发选择",
-        )
-    except Exception as e:
-        return err(GMErrorCode.SERVICE_ERROR, f"启动更新下载异常: {e}")
-
-
-@gm_bp.route("/system/update_progress", methods=["GET"])
-@gm_bp.route("/update_progress", methods=["GET"])
-def get_update_progress():
-    """【只读通道】获取当前后台下载任务的实时状态与传输速率。"""
-    try:
-        import server.resource_delivery.versions as res_version_manager
-
-        prog = res_version_manager.update_task_manager.get_progress()
-        return ok(prog)
-    except Exception as e:
-        return err(GMErrorCode.SERVICE_ERROR, f"获取更新进度异常: {e}")
-
-
-@gm_bp.route("/system/cancel_update", methods=["POST"])
-@gm_bp.route("/cancel_update", methods=["POST"])
-def post_cancel_update():
-    """【写通道】中断取消正在运行的更新同步任务。"""
-    try:
-        import server.resource_delivery.versions as res_version_manager
-
-        res_version_manager.update_task_manager.cancel()
-        return ok({"cancelled": True}, msg="已请求中断更新任务")
-    except Exception as e:
-        return err(GMErrorCode.SERVICE_ERROR, f"取消更新任务异常: {e}")
 
 
 # ===========================================================================
@@ -3986,43 +3642,13 @@ def post_reset_cycle(kind):
 
 def _launch_config_response(replays):
     import server.admin.launch_settings as launch_settings
-    from server.resource_delivery.versions import get_detected_client_info
 
     return launch_settings.status() | dict(
         available_replays=replays,
         has_replay_material=bool(replays),
         detected_host_ip=_context.get("host_ip", "127.0.0.1"),
         windows_client_paths=os.name == "nt",
-        detected_client_dir=get_detected_client_info().get("game_dir", "")
-        if os.name == "nt"
-        else "",
     )
-
-
-@gm_bp.post("/system/client_installation")
-def inspect_client_installation():
-    from server.resource_delivery.versions import (
-        detect_client_resource_version,
-        find_client_installations,
-    )
-
-    if os.name != "nt":
-        return err(GMErrorCode.PARAM_INVALID, "此服务端不支持 Windows 本机游戏目录探测")
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return err(GMErrorCode.PARAM_INVALID, "客户端安装目录参数无效")
-    try:
-        if body.get("scan_shortcuts") is True:
-            return ok(dict(installations=find_client_installations()))
-        path = body.get("path")
-        if not isinstance(path, str):
-            return err(GMErrorCode.PARAM_INVALID, "请指定游戏安装目录")
-        info = detect_client_resource_version(path, installed_only=True, remember=False)
-        if info["detected"]:
-            return ok(dict(installations=[info]))
-        return err(GMErrorCode.PARAM_INVALID, info["detail"])
-    except (OSError, ValueError) as exc:
-        return err(GMErrorCode.PARAM_INVALID, str(exc))
 
 
 @gm_bp.get("/system/launch_config")

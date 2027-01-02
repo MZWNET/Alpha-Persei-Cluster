@@ -23,7 +23,7 @@ TASKS = json.loads(
     (ROOT / "server/domains/activities/data/activity_content_cfg.json").read_text(
         "utf-8"
     )
-)["versions"]["229"]["tasks"]
+)["versions"]["311"]["tasks"]
 
 
 class PubTests(MemoryTests):
@@ -88,7 +88,6 @@ class PubTests(MemoryTests):
         self.db.upsert(
             "hero", UID, hero_codec.initial_hero_row(1084, 100), keys=("uid", "id")
         )
-        self.conn.resource_version = "229"
 
     def state(self):
         return {
@@ -549,7 +548,7 @@ class PubTests(MemoryTests):
                 settle=lambda *a, **kw: None
             ),
             "server.resource_delivery.versions": SimpleNamespace(
-                get_current_version=lambda: "229",
+                get_current_version=lambda: "334",
                 get_version_config=lambda v: {"sign_activity_id": 4400101},
             ),
             "server.domains.rogueteam.service": SimpleNamespace(
@@ -599,8 +598,6 @@ class PubTests(MemoryTests):
         self.assertEqual(codec.decode(packets[0][11:], "sc_89011"), dict(time_state=1))
 
     def test_actual_catalog_resident_policy_under_229_and_311(self):
-        import server.resource_delivery.versions as versions
-
         self.activity_patch.stop()
         for aid in [
             pub.ACTIVITY,
@@ -612,18 +609,16 @@ class PubTests(MemoryTests):
                 "INSERT INTO activity(uid,activity_id,state,start_time,stop_time,template,theme) VALUES(?,?,?,1,?,4,35)",
                 (UID, aid, 0 if aid == pub.CFG["parent_activity"] else 1, NOW + 86400),
             )
-        for version in ["229", "311"]:
-            with versions.connection_version(version):
-                rows = generator.get_activity_list(self.db, UID)
-                self.assertFalse(pub.limited_context(rows))
-                self.assertEqual(
-                    {
-                        r["state"]
-                        for r in rows
-                        if r["activity_id"] in pub.CFG["limited_activities"]
-                    },
-                    {0},
-                )
+        rows = generator.get_activity_list(self.db, UID)
+        self.assertFalse(pub.limited_context(rows))
+        self.assertEqual(
+            {
+                r["state"]
+                for r in rows
+                if r["activity_id"] in pub.CFG["limited_activities"]
+            },
+            {0},
+        )
 
     def test_story_ack_failure_leaves_no_session_and_retry_works(self):
         self.battle()

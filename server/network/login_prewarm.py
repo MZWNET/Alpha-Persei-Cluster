@@ -115,8 +115,6 @@ class LoginPrewarm:
         registered_paths,
         version,
         log,
-        *,
-        include_channel_versions=False,
     ):
         self._thread = Thread(
             target=self._run,
@@ -125,7 +123,6 @@ class LoginPrewarm:
                 registered_paths,
                 str(version),
                 log,
-                include_channel_versions,
             ),
             name="login-prewarm",
             daemon=True,
@@ -194,9 +191,7 @@ class LoginPrewarm:
                 self._payloads.pop(key, None)
         return None
 
-    def _run(
-        self, default_path, registered_paths, version, log, include_channel_versions
-    ):
+    def _run(self, default_path, registered_paths, version, log):
         try:
             if self._stop.is_set() or not Path(default_path).is_file():
                 return
@@ -210,20 +205,8 @@ class LoginPrewarm:
                 return
             _preload_login_config(log, self._stop)
             versions = [version]
-            if include_channel_versions:
-                try:
-                    from server.resource_delivery.manifests import get_status
-
-                    for channel in get_status()["platforms"].values():
-                        native = str(
-                            channel["effective"].get("base_resource_version") or ""
-                        )
-                        if native and native not in versions:
-                            versions.append(native)
-                except Exception as error:
-                    log(f"[login-prewarm] 获取分发版本失败: {error}", "WARN")
             log(
-                f"[login-prewarm] sc_20007 Build {','.join(versions)}，{plan.target_count} 档，"
+                f"[login-prewarm] sc_20007 Build {version}，{plan.target_count} 档，"
                 f"{plan.worker_count} 个后台进程",
                 "INFO",
             )

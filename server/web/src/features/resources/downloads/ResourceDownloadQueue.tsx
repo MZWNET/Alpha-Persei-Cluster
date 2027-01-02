@@ -1,13 +1,5 @@
-import type {
-  DownloadQueueData,
-  DownloadTask,
-  EnqueuedDownload,
-  ResourceDistributionData,
-  ResourcePlatform,
-  VoiceLanguage,
-} from '../../../api/resources'
-import { X } from '@lucide/solid'
-import { createEffect, createSignal, onSettled, Show } from 'solid-js'
+import type { DownloadQueueData, ResourcePlatform } from '../../../api/resources'
+import { createEffect, createSignal, Show } from 'solid-js'
 import {
   fetchDownloadCatalogue,
   fetchDownloadQueue,
@@ -16,19 +8,11 @@ import {
   setDownloadQueueSettings,
 } from '../../../api/resources'
 import { Section } from '../../../components/layout/Section'
-import { Button } from '../../../components/ui/Button'
 import { errorMessage } from '../../../lib/errors'
-import { platformNames } from '../manifests/platformMeta'
 import { DownloadComposer, QueueOverview } from './DownloadComposer'
 import { QueueTasks } from './QueueTasks'
 
-export function ResourceDownloadQueue(props: {
-  online: boolean
-  distribution: ResourceDistributionData | null
-  queuedManifest: EnqueuedDownload | null
-  prefill: { platform: ResourcePlatform; id: string } | null
-  onCatalogueChanged: () => void
-}) {
+export function ResourceDownloadQueue(props: { online: boolean }) {
   const [queue, setQueue] = createSignal<DownloadQueueData | null>(null)
   const [files, setFiles] = createSignal<{ platform: ResourcePlatform; filename: string }[]>([])
   const [parallel, setParallel] = createSignal(1)
@@ -36,19 +20,11 @@ export function ResourceDownloadQueue(props: {
   const [error, setError] = createSignal('')
   const [catalogueError, setCatalogueError] = createSignal('')
   const [notice, setNotice] = createSignal('')
-  const [manifestResult, setManifestResult] = createSignal<DownloadTask | null>(null)
   const [history, setHistory] = createSignal(false)
 
   let pending = false
   let queueRequest = 0
   let catalogueRequest = 0
-  let previousManifestStates: Map<string, string> | null = null
-  let externalQueue: EnqueuedDownload | null = null
-  const [manifestSelection, setManifestSelection] = createSignal<{
-    platform: ResourcePlatform
-    filename: string
-    languages: VoiceLanguage[]
-  } | null>(null)
 
   const load = async () => {
     if (!props.online || pending) return
@@ -79,34 +55,14 @@ export function ResourceDownloadQueue(props: {
     }
   }
 
-  onSettled(() => {
-    if (!props.online) return
-    void load()
-    void catalogue()
-    const timer = setInterval(() => void load(), 1500)
-    return () => clearInterval(timer)
-  })
-
   createEffect(
-    () => [props.online, queue()] as const,
-    ([online, current]) => {
-      if (!online || !current) return
-      const manifests = current.tasks.filter(task => task.kind === 'manifest')
-      const previous = previousManifestStates
-      previousManifestStates = new Map(manifests.map(task => [task.id, task.state]))
-      if (!previous) return
-      const finished = manifests.filter(
-        task => (task.state === 'completed' || task.state === 'failed') && previous.get(task.id) !== task.state,
-      )
-      const latest = finished[finished.length - 1]
-      if (latest) {
-        setManifestResult(latest)
-        setNotice('')
-      }
-      if (finished.length) {
-        void catalogue()
-        props.onCatalogueChanged()
-      }
+    () => props.online,
+    online => {
+      if (!online) return
+      void load()
+      void catalogue()
+      const timer = setInterval(() => void load(), 1500)
+      return () => clearInterval(timer)
     },
   )
 
@@ -114,26 +70,6 @@ export function ResourceDownloadQueue(props: {
     () => queue()?.parallel_tasks,
     value => {
       if (value) setParallel(value)
-    },
-  )
-
-  createEffect(
-    () => props.queuedManifest,
-    enqueued => {
-      if (!enqueued || externalQueue === enqueued) return
-      externalQueue = enqueued
-      queueRequest++
-      setQueue(current => {
-        if (!current) return enqueued.queue
-        if (current.tasks.some(task => task.id === enqueued.task_id)) return current
-        const added = enqueued.queue.tasks.find(task => task.id === enqueued.task_id)
-        return added ? { ...current, tasks: [...current.tasks, added] } : current
-      })
-      setHistory(false)
-      setManifestResult(null)
-      setError('')
-      setNotice('清单任务已加入队列，点击「开始下载」确认')
-      document.getElementById('active-downloads')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     },
   )
 
@@ -188,29 +124,18 @@ export function ResourceDownloadQueue(props: {
     }
   }
 
-  const useManifest = (task: DownloadTask) => {
-    const languages = task.for_distribution ? (['zh', 'ja'] as VoiceLanguage[]) : task.voice_languages || []
-    setManifestSelection({ platform: task.platform, filename: task.source.filename, languages })
-    void catalogue()
-    document.getElementById('active-downloads')?.scrollIntoView({ behavior: 'smooth' })
-  }
-
   return (
     <div class="scroll-mt-20" id="active-downloads">
       <Section title="主动下载管理" description="资源属于本台服务器共享缓存；每份配置是一条任务，切换存档不影响下载。">
         <DownloadComposer
           online={props.online}
-          distribution={props.distribution}
           files={files()}
           busy={busy()}
-          manifestSelection={manifestSelection()}
-          prefill={props.prefill}
           onEnqueued={result => {
             updateQueue(result.queue)
             setHistory(false)
-            setNotice('已加入队列，确认开始后准备清单')
+            setNotice('已加入队列，分析完成后点击「开始下载」')
           }}
-          onManifestCleared={() => setManifestResult(null)}
         />
         <Show when={catalogueError()}>
           <p role="alert" class="mt-3 text-sm text-danger">
@@ -240,30 +165,6 @@ export function ResourceDownloadQueue(props: {
             void catalogue()
           }}
         />
-        <Show when={manifestResult()}>
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-secondary p-3 text-sm">
-            <p
-              role={manifestResult()!.state === 'failed' ? 'alert' : 'status'}
-              class={`min-w-0 flex-1 break-all ${manifestResult()!.state === 'failed' ? 'text-danger' : 'text-success'}`}
-            >
-              {platformNames[manifestResult()!.platform]} · {manifestResult()!.message} ·{' '}
-              {manifestResult()!.source.filename}
-            </p>
-            {manifestResult()!.state === 'completed' && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!props.online || busy()}
-                onClick={() => useManifest(manifestResult()!)}
-              >
-                用此清单配置下载
-              </Button>
-            )}
-            <Button size="sm" variant="ghost" aria-label="关闭清单任务提示" onClick={() => setManifestResult(null)}>
-              <X class="size-4" />
-            </Button>
-          </div>
-        </Show>
         <QueueTasks
           queue={queue()}
           history={history()}
@@ -272,7 +173,6 @@ export function ResourceDownloadQueue(props: {
           onHistoryChange={setHistory}
           onOperate={(action, id) => void perform(action, id)}
           onReport={id => void report(id)}
-          onUseManifest={useManifest}
         />
       </Section>
     </div>
