@@ -39,8 +39,7 @@ export function PoolBrowser(props: {
 }) {
   const isPoolActive = (pool: GachaPoolEntry) => Boolean(pool.enabled || pool.active)
 
-  const filterDirty = () =>
-    props.filter.keyword !== '' || props.filter.grade !== 'all' || props.filter.status !== 'all'
+  const filterDirty = () => props.filter.keyword !== '' || props.filter.grade !== 'all' || props.filter.status !== 'all'
 
   return (
     <Section

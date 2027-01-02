@@ -62,15 +62,15 @@ export function QueueTasks(props: {
                     ? '清单'
                     : `${task().kind === 'voice' ? '仅语音' : '资产'} · ${scopes[task().scope]}`}
                   {task().voice_languages?.length
-                    ? ` · ${task().voice_languages!.map(lang => voiceNames[lang]).join('、')}`
+                    ? ` · ${task()
+                        .voice_languages!.map(lang => voiceNames[lang])
+                        .join('、')}`
                     : ''}{' '}
                   · {task().id.slice(0, 8)}
-                  {task().group_id ? ` · 执行组 ${task().group_id!.slice(0, 6)}` : ''}
+                  {task().group_id ? ` · 执行组 ${task().group_id.slice(0, 6)}` : ''}
                 </p>
               </div>
-              <Badge
-                tone={task().state === 'failed' ? 'danger' : task().state === 'warnings' ? 'warning' : 'default'}
-              >
+              <Badge tone={task().state === 'failed' ? 'danger' : task().state === 'warnings' ? 'warning' : 'default'}>
                 {states[task().state] || task().state}
               </Badge>
             </div>
